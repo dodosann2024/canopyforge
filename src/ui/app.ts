@@ -1,0 +1,684 @@
+import { applySpecies, clampParam, cloneParams, defaultParams, PARAM_LIMITS } from "../core/params";
+import { SPECIES_IDS } from "../core/species";
+import type { GrowResult, LeafForm, SpeciesId, TreeParams, WindKeyframe } from "../core/types";
+import { nextGustId, sampleWindCurve, windSpeedAt } from "../core/windclip";
+import {
+  CANOPY_EXT,
+  createDocument,
+  downloadBuffer,
+  downloadText,
+  parseDocument,
+  serializeDocument,
+} from "../io/canopy";
+import { exportGlb } from "../io/glb";
+import { Viewport } from "../render/viewport";
+import { I18n } from "./i18n";
+
+type NumKey = Exclude<keyof TreeParams, "species" | "leafForm">;
+
+const TREE_KEYS: NumKey[] = ["age", "seed"];
+const TRUNK_KEYS: NumKey[] = ["addAngle", "addFork", "favorBright", "growLength", "bendMass"];
+const ADV_KEYS: NumKey[] = [
+  "detail",
+  "addSideBranches",
+  "addChance",
+  "addChanceReduce",
+  "addOnlyOnEnd",
+  "addBudLife",
+  "addRegenerate",
+  "addTwist",
+  "addHorizontal",
+  "addUp",
+  "favorEnd",
+  "favorEndReduce",
+  "favorRising",
+  "growNodes",
+  "thickenTips",
+  "thickenTipsReduce",
+  "thickenJoin",
+  "thickenDeadwood",
+  "turnRandom",
+  "turnToLight",
+  "turnUp",
+  "turnToHorizon",
+  "shadeArea",
+  "shadeAreaDepth",
+  "shadeAreaReduce",
+];
+
+const UNITS: Partial<Record<NumKey, string>> = {
+  age: "y",
+  addAngle: "°",
+  growLength: "m",
+  addBudLife: "y",
+  addTwist: "°",
+  thickenTips: "m",
+  turnRandom: "°",
+};
+
+export function startApp(root: HTMLElement): void {
+  const i18n = new I18n();
+  let doc = createDocument();
+  let result: GrowResult | null = null;
+  let growId = 0;
+  let playingGrowth = false;
+  let growthYear = 0;
+  let growthStarted = 0;
+  let windTime = 0;
+  let windPlaying = true;
+  let selectedGust: string | null = null;
+  let drag: null | { kind: "gust" | "scrub"; id?: string; ox: number; oy: number } = null;
+  const logs: string[] = [];
+
+  root.innerHTML = `
+    <div class="shell">
+      <div class="menubar" id="menubar"></div>
+      <div class="toolbar" id="toolbar"></div>
+      <div class="workspace">
+        <div class="viewport-wrap" id="viewport">
+          <div class="stats" id="stats"></div>
+          <div class="ruler-label" id="rulerLabel"></div>
+        </div>
+        <aside class="side">
+          <div class="tabs">
+            <button data-tab="details" class="active"></button>
+            <button data-tab="log"></button>
+          </div>
+          <div class="panel" id="details"></div>
+          <div class="panel log hidden" id="log"></div>
+        </aside>
+      </div>
+      <div class="timeline">
+        <div class="tl-tools">
+          <div class="rowbtns">
+            <button id="playBtn" title="play"></button>
+            <button id="addGust" title="add">+</button>
+            <button id="loopBtn" title="loop">↻</button>
+            <button id="delGust" title="delete">⌫</button>
+          </div>
+          <div class="gust-readout" id="gustReadout"></div>
+        </div>
+        <canvas class="tl-canvas" id="windCanvas"></canvas>
+        <div class="tl-scale"><span id="stormLbl"></span><span id="windReadout"></span><span id="windyLbl"></span></div>
+      </div>
+      <div class="status"><span id="statusLeft"></span><span id="statusRight"></span></div>
+    </div>
+    <input id="fileOpen" type="file" accept=".canopy,application/json" hidden />
+  `;
+
+  const viewportEl = root.querySelector("#viewport") as HTMLElement;
+  const viewport = new Viewport(viewportEl);
+  const worker = new Worker(new URL("../core/growWorker.ts", import.meta.url), { type: "module" });
+
+  const $ = <T extends HTMLElement>(sel: string) => root.querySelector(sel) as T;
+
+  function log(msg: string): void {
+    logs.unshift(`${new Date().toLocaleTimeString()}  ${msg}`);
+    if (logs.length > 80) logs.pop();
+    $("#log").textContent = logs.join("\n");
+  }
+
+  function requestGrow(animate: boolean): void {
+    const id = ++growId;
+    playingGrowth = animate;
+    growthYear = 0;
+    growthStarted = performance.now();
+    result = null;
+    $("#statusLeft").textContent = i18n.t("growing");
+    viewport.setLeafy(false);
+    worker.postMessage({ id, params: cloneParams(doc.params) });
+    log(`${i18n.t("growing")} ${doc.params.species} seed=${doc.params.seed} age=${doc.params.age}`);
+  }
+
+  worker.onerror = (err) => {
+    log(`worker error: ${err.message}`);
+    $("#statusLeft").textContent = err.message;
+  };
+  worker.onmessage = (ev: MessageEvent<{ id: number; result: GrowResult }>) => {
+    if (ev.data.id !== growId) return;
+    result = ev.data.result;
+    if (!playingGrowth) {
+      finishGrowth();
+    } else {
+      viewport.showSnapshot(result.snapshots[0]);
+    }
+  };
+
+  function finishGrowth(): void {
+    if (!result) return;
+    playingGrowth = false;
+    viewport.setResult(result, doc.view.leafy);
+    const ms = result.growMs;
+    const time = ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`;
+    $("#statusLeft").textContent = `${i18n.t("grownIn")} ${time}   ${result.age} ${i18n.t("years")}`;
+    log(`${i18n.t("grownIn")} ${time}, ${result.nodeCount} nodes, ${result.height.toFixed(1)} m`);
+    refreshStats();
+  }
+
+  function refreshStats(): void {
+    const stats = $("#stats");
+    if (!result) {
+      stats.textContent = "";
+      return;
+    }
+    const poly = viewport.getStats();
+    if (playingGrowth || !doc.view.leafy) {
+      const snap = result.snapshots[Math.min(growthYear, result.snapshots.length - 1)];
+      stats.textContent =
+        `TREE\nage          ${playingGrowth ? Math.max(1, growthYear) : result.age} ${i18n.t("years")}\n` +
+        `height       ${(playingGrowth ? snap.height : result.height).toFixed(1)} m\n` +
+        `SKELETON\nunits        ${playingGrowth ? snap.nodeCount : result.unitCount}\n` +
+        `nodes        ${playingGrowth ? snap.nodeCount : result.nodeCount}`;
+    } else {
+      stats.textContent =
+        `TREE\nage          ${result.age} ${i18n.t("years")}\n` +
+        `height       ${result.height.toFixed(1)} m\n` +
+        `POLYGONS\nwood         ${poly.wood.toLocaleString()}\n` +
+        `leaves       ${poly.leaves.toLocaleString()}\n` +
+        `total        ${poly.total.toLocaleString()}`;
+    }
+    $("#rulerLabel").textContent = `${result.height.toFixed(1)} m`;
+    $("#rulerLabel").style.top = "18px";
+  }
+
+  function renderChrome(): void {
+    const menus: [string, [string, () => void][]][] = [
+      ["file", [
+        ["newTree", () => { doc = createDocument(defaultParams(doc.params.species)); rebuildDetails(); requestGrow(true); }],
+        ["open", () => $("#fileOpen").click()],
+        ["save", saveDoc],
+        ["exportGlb", () => void doExport()],
+      ]],
+      ["edit", [["undo", () => { doc.params = defaultParams(doc.params.species); rebuildDetails(); requestGrow(true); }]]],
+      ["view", [
+        ["frame", () => viewport.frameTree()],
+        ["studio", () => setEnv("studio")],
+        ["outdoor", () => setEnv("outdoor")],
+        ["leafy", () => setLeafy(true)],
+        ["skeleton", () => setLeafy(false)],
+      ]],
+      ["window", [["details", () => showTab("details")], ["log", () => showTab("log")]]],
+      ["help", [["help", showHelp]]],
+    ];
+    $("#menubar").innerHTML =
+      menus.map(([name]) => `<div class="menu" data-menu="${name}"><button>${i18n.t(name)}</button><div class="menu-pop"></div></div>`).join("") +
+      `<button class="tool" id="langBtn" style="margin-left:auto">${i18n.t("lang")}</button>` +
+      `<span class="doc-name">${doc.name}</span>`;
+    for (const [name, items] of menus) {
+      const pop = root.querySelector(`[data-menu="${name}"] .menu-pop`)!;
+      pop.innerHTML = items.map(([key], i) => `<button data-act="${name}-${i}">${i18n.t(key)}</button>`).join("");
+      items.forEach(([, fn], i) => {
+        pop.querySelector(`[data-act="${name}-${i}"]`)!.addEventListener("click", () => {
+          fn();
+          closeMenus();
+        });
+      });
+    }
+    $("#langBtn").addEventListener("click", () => {
+      i18n.toggle();
+      renderChrome();
+      rebuildDetails();
+      refreshStats();
+    });
+    root.querySelectorAll(".menu > button").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        const menu = (e.currentTarget as HTMLElement).parentElement!;
+        const open = menu.classList.contains("open");
+        closeMenus();
+        if (!open) menu.classList.add("open");
+      });
+    });
+
+    $("#toolbar").innerHTML = [
+      ["skeleton", "skeleton"],
+      ["leafy", "leafy"],
+      ["grid", "grid"],
+      ["ruler", "ruler"],
+      ["studio", "studio"],
+      ["outdoor", "outdoor"],
+      ["wind", "wind"],
+      ["blur", "blur"],
+      ["frame", "frame"],
+    ].map(([id, key]) => `<button class="tool" data-tool="${id}" title="${i18n.t(key)}">${icon(id)}</button>`).join("");
+    $("#toolbar").querySelectorAll("[data-tool]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = (btn as HTMLElement).dataset.tool!;
+        if (id === "skeleton") setLeafy(false);
+        if (id === "leafy") setLeafy(true);
+        if (id === "grid") { gridOn = !gridOn; viewport.setGrid(gridOn); }
+        if (id === "ruler") { rulerOn = !rulerOn; viewport.setRuler(rulerOn); }
+        if (id === "studio") setEnv("studio");
+        if (id === "outdoor") setEnv("outdoor");
+        if (id === "wind") { windOn = !windOn; viewport.setWindEnabled(windOn); }
+        if (id === "blur") { blurOn = !blurOn; viewport.setMotionBlur(blurOn); }
+        if (id === "frame") viewport.frameTree();
+        syncTools();
+      });
+    });
+
+    root.querySelectorAll(".tabs button").forEach((btn) => {
+      const tab = (btn as HTMLElement).dataset.tab!;
+      btn.textContent = i18n.t(tab);
+      btn.addEventListener("click", () => showTab(tab));
+    });
+    $("#statusRight").textContent = i18n.t("hint");
+    $("#stormLbl").textContent = i18n.t("storm");
+    $("#windyLbl").textContent = i18n.t("windy");
+    $("#playBtn").textContent = windPlaying ? "❚❚" : "▶";
+    syncTools();
+  }
+
+  let gridOn = true;
+  let rulerOn = true;
+  let windOn = true;
+  let blurOn = true;
+
+  function icon(id: string): string {
+    const map: Record<string, string> = {
+      skeleton: "⌘",
+      leafy: "❀",
+      grid: "#",
+      ruler: "↕",
+      studio: "◐",
+      outdoor: "☀",
+      wind: "≋",
+      blur: "◌",
+      frame: "⛶",
+    };
+    return map[id] ?? "•";
+  }
+
+  function syncTools(): void {
+    $("#toolbar").querySelectorAll("[data-tool]").forEach((btn) => {
+      const id = (btn as HTMLElement).dataset.tool!;
+      const on =
+        (id === "leafy" && doc.view.leafy) ||
+        (id === "skeleton" && !doc.view.leafy) ||
+        (id === "grid" && gridOn) ||
+        (id === "ruler" && rulerOn) ||
+        (id === "studio" && doc.view.environment === "studio") ||
+        (id === "outdoor" && doc.view.environment === "outdoor") ||
+        (id === "wind" && windOn) ||
+        (id === "blur" && blurOn);
+      btn.classList.toggle("active", on);
+    });
+  }
+
+  function closeMenus(): void {
+    root.querySelectorAll(".menu").forEach((m) => m.classList.remove("open"));
+  }
+
+  function showTab(tab: string): void {
+    root.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", (b as HTMLElement).dataset.tab === tab));
+    $("#details").classList.toggle("hidden", tab !== "details");
+    $("#log").classList.toggle("hidden", tab !== "log");
+  }
+
+  function setEnv(env: "studio" | "outdoor"): void {
+    doc.view.environment = env;
+    viewport.setEnvironment(env);
+    syncTools();
+  }
+
+  function setLeafy(leafy: boolean): void {
+    doc.view.leafy = leafy;
+    if (!playingGrowth) viewport.setLeafy(leafy);
+    refreshStats();
+    syncTools();
+  }
+
+  function showHelp(): void {
+    const modal = document.createElement("div");
+    modal.className = "help-modal";
+    modal.innerHTML = `<div class="help-card"><h3>${i18n.t("app")}</h3><p>${i18n.t("helpBody")}</p><button id="helpClose">OK</button></div>`;
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal || (e.target as HTMLElement).id === "helpClose") modal.remove();
+    });
+    document.body.appendChild(modal);
+  }
+
+  function formatValue(key: NumKey, value: number): string {
+    const step = PARAM_LIMITS[key]?.step ?? 0.001;
+    const digits = step >= 1 ? 0 : step >= 0.1 ? 1 : step >= 0.01 ? 2 : step >= 0.001 ? 3 : 5;
+    return value.toFixed(digits);
+  }
+
+  function rebuildDetails(): void {
+    const panel = $("#details");
+    const speciesOpts = SPECIES_IDS.map((id) => `<option value="${id}" ${doc.params.species === id ? "selected" : ""}>${i18n.t(id)}</option>`).join("");
+    const leafOpts = (["cards", "needles", "clusters"] as LeafForm[])
+      .map((id) => `<option value="${id}" ${doc.params.leafForm === id ? "selected" : ""}>${i18n.t(id)}</option>`)
+      .join("");
+    const rows = (keys: NumKey[]) =>
+      keys.map((key) => {
+        const unit = UNITS[key] ? ` ${UNITS[key]}` : "";
+        return `<div class="row" data-key="${key}"><label>${i18n.t(key)}</label><input type="number" data-param="${key}" value="${formatValue(key, doc.params[key])}" step="${PARAM_LIMITS[key].step}" min="${PARAM_LIMITS[key].min}" max="${PARAM_LIMITS[key].max}" title="${unit}" /></div>`;
+      }).join("");
+    panel.innerHTML = `
+      <div class="details-head">
+        <h2>${i18n.t("tree")}  ${i18n.t(doc.params.species)}, ${doc.params.age} ${i18n.t("years")}</h2>
+        <input class="search" id="paramSearch" placeholder="${i18n.t("search")}" />
+      </div>
+      <details class="group" open data-group="tree"><summary>${i18n.t("tree")}</summary>
+        <div class="row" data-key="species"><label>${i18n.t("species")}</label><select data-param="species">${speciesOpts}</select></div>
+        <div class="row" data-key="leafForm"><label>${i18n.t("leafForm")}</label><select data-param="leafForm">${leafOpts}</select></div>
+        ${rows(TREE_KEYS)}
+      </details>
+      <details class="group" open data-group="trunk"><summary>${i18n.t("trunk")}</summary>${rows(TRUNK_KEYS)}</details>
+      <details class="group" open data-group="advanced"><summary><span>${i18n.t("advanced")}</span><span>${ADV_KEYS.length + 5} ${i18n.t("values")}</span></summary>${rows(ADV_KEYS)}</details>
+    `;
+    panel.querySelectorAll("[data-param]").forEach((el) => {
+      el.addEventListener("change", onParam);
+      if (el instanceof HTMLInputElement && el.type === "number") {
+        el.addEventListener("pointerdown", (ev) => beginScrub(ev, el));
+      }
+    });
+    $("#paramSearch").addEventListener("input", () => {
+      const q = ($("#paramSearch") as HTMLInputElement).value.trim().toLowerCase();
+      panel.querySelectorAll(".row").forEach((row) => {
+        const key = (row as HTMLElement).dataset.key ?? "";
+        const label = i18n.t(key).toLowerCase();
+        (row as HTMLElement).style.display = !q || key.includes(q) || label.includes(q) ? "" : "none";
+      });
+    });
+  }
+
+  let scrub: { key: NumKey; startX: number; startVal: number } | null = null;
+  function beginScrub(ev: PointerEvent, input: HTMLInputElement): void {
+    const key = input.dataset.param as NumKey;
+    scrub = { key, startX: ev.clientX, startVal: doc.params[key] };
+    input.setPointerCapture(ev.pointerId);
+  }
+  window.addEventListener("pointermove", (ev) => {
+    if (!scrub) return;
+    const lim = PARAM_LIMITS[scrub.key];
+    const delta = (ev.clientX - scrub.startX) * lim.step * 2;
+    setParam(scrub.key, scrub.startVal + delta, false);
+    const input = root.querySelector(`[data-param="${scrub.key}"]`) as HTMLInputElement | null;
+    if (input) input.value = formatValue(scrub.key, doc.params[scrub.key]);
+  });
+  window.addEventListener("pointerup", () => {
+    if (!scrub) return;
+    scrub = null;
+    requestGrow(true);
+  });
+
+  let growTimer = 0;
+  function onParam(ev: Event): void {
+    const el = ev.target as HTMLInputElement | HTMLSelectElement;
+    const key = el.dataset.param!;
+    if (key === "species") {
+      doc.params = applySpecies(doc.params, el.value as SpeciesId);
+      doc.name = `${doc.params.species}${CANOPY_EXT}`;
+      rebuildDetails();
+      renderChrome();
+      requestGrow(true);
+      return;
+    }
+    if (key === "leafForm") {
+      doc.params.leafForm = el.value as LeafForm;
+      requestGrow(true);
+      return;
+    }
+    setParam(key as NumKey, Number(el.value), true);
+  }
+
+  function setParam(key: NumKey, value: number, growNow: boolean): void {
+    doc.params[key] = clampParam(key, value) as never;
+    if (growNow) {
+      window.clearTimeout(growTimer);
+      growTimer = window.setTimeout(() => requestGrow(true), 80);
+    }
+  }
+
+  function saveDoc(): void {
+    downloadText(doc.name.endsWith(CANOPY_EXT) ? doc.name : `${doc.params.species}${CANOPY_EXT}`, serializeDocument(doc));
+    log(i18n.t("saved"));
+  }
+
+  async function doExport(): Promise<void> {
+    if (!result) return;
+    const buf = await exportGlb(result);
+    downloadBuffer(`${doc.params.species}.glb`, buf, "model/gltf-binary");
+    log(i18n.t("exported"));
+  }
+
+  $("#fileOpen").addEventListener("change", async (ev) => {
+    const file = (ev.target as HTMLInputElement).files?.[0];
+    if (!file) return;
+    try {
+      const parsed = parseDocument(await file.text());
+      doc = parsed;
+      viewport.setEnvironment(doc.view.environment);
+      rebuildDetails();
+      renderChrome();
+      requestGrow(true);
+      log(`${i18n.t("loaded")} ${file.name}`);
+    } catch {
+      log(i18n.t("invalid"));
+    }
+    (ev.target as HTMLInputElement).value = "";
+  });
+
+  $("#playBtn").addEventListener("click", () => {
+    windPlaying = !windPlaying;
+    $("#playBtn").textContent = windPlaying ? "❚❚" : "▶";
+  });
+  $("#loopBtn").addEventListener("click", () => {
+    doc.wind.loop = !doc.wind.loop;
+    $("#loopBtn").classList.toggle("active", doc.wind.loop);
+  });
+  $("#addGust").addEventListener("click", () => {
+    const g: WindKeyframe = { id: nextGustId(doc.wind), time: windTime, peak: 16, length: 1.8 };
+    doc.wind.gusts.push(g);
+    selectedGust = g.id;
+  });
+  $("#delGust").addEventListener("click", () => {
+    if (!selectedGust) return;
+    doc.wind.gusts = doc.wind.gusts.filter((g) => g.id !== selectedGust);
+    selectedGust = null;
+  });
+
+  const canvas = $("#windCanvas") as HTMLCanvasElement;
+  function canvasPos(ev: PointerEvent): { x: number; y: number; t: number; speed: number } {
+    const r = canvas.getBoundingClientRect();
+    const x = ev.clientX - r.left;
+    const y = ev.clientY - r.top;
+    const t = (x / r.width) * doc.wind.duration;
+    let maxSpeed = 22;
+    for (const g of doc.wind.gusts) maxSpeed = Math.max(maxSpeed, g.peak * 1.2);
+    maxSpeed = Math.min(80, Math.max(22, maxSpeed));
+    const speed = (1 - y / r.height) * maxSpeed;
+    return { x, y, t, speed };
+  }
+
+  canvas.addEventListener("pointerdown", (ev) => {
+    const p = canvasPos(ev);
+    let hit: WindKeyframe | null = null;
+    let best = 0.28;
+    for (const g of doc.wind.gusts) {
+      const d = Math.abs(g.time - p.t);
+      if (d < best) {
+        best = d;
+        hit = g;
+      }
+    }
+    if (hit && Math.abs(hit.peak - p.speed) < 18) {
+      selectedGust = hit.id;
+      drag = { kind: "gust", id: hit.id, ox: p.x, oy: p.y };
+    } else {
+      selectedGust = hit?.id ?? null;
+      drag = { kind: "scrub", ox: p.x, oy: p.y };
+      windTime = Math.max(0, Math.min(doc.wind.duration, p.t));
+      windPlaying = false;
+      $("#playBtn").textContent = "▶";
+    }
+    canvas.setPointerCapture(ev.pointerId);
+  });
+  canvas.addEventListener("pointermove", (ev) => {
+    if (!drag) return;
+    const p = canvasPos(ev);
+    if (drag.kind === "scrub") {
+      windTime = Math.max(0, Math.min(doc.wind.duration, p.t));
+    } else if (drag.id) {
+      const g = doc.wind.gusts.find((x) => x.id === drag!.id);
+      if (!g) return;
+      g.time = Math.max(0.1, Math.min(doc.wind.duration - 0.1, p.t));
+      g.peak = Math.max(1, Math.min(72, p.speed));
+    }
+  });
+  canvas.addEventListener("pointerup", () => {
+    drag = null;
+  });
+  canvas.addEventListener("wheel", (ev) => {
+    if (!selectedGust) return;
+    ev.preventDefault();
+    const g = doc.wind.gusts.find((x) => x.id === selectedGust);
+    if (!g) return;
+    g.length = Math.max(0.4, Math.min(6, g.length + (ev.deltaY > 0 ? -0.1 : 0.1)));
+  }, { passive: false });
+
+  function drawTimeline(): void {
+    const dpr = Math.min(window.devicePixelRatio, 2);
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    if (w < 2 || h < 2) return;
+    if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+    }
+    const ctx = canvas.getContext("2d")!;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = "#121417";
+    ctx.fillRect(0, 0, w, h);
+    let maxSpeed = 22;
+    for (const g of doc.wind.gusts) maxSpeed = Math.max(maxSpeed, g.peak * 1.2, windSpeedAt(doc.wind, g.time) * 1.05);
+    maxSpeed = Math.min(80, Math.max(22, maxSpeed));
+    const xOf = (t: number) => (t / doc.wind.duration) * w;
+    const yOf = (s: number) => h - (s / maxSpeed) * (h - 8) - 4;
+
+    const selected = doc.wind.gusts.find((g) => g.id === selectedGust);
+    if (selected) {
+      ctx.fillStyle = "rgba(216,162,74,0.18)";
+      ctx.fillRect(xOf(selected.time - selected.length / 2), 0, xOf(selected.length), h);
+    }
+
+    const curve = sampleWindCurve(doc.wind, Math.max(64, Math.floor(w)));
+    ctx.beginPath();
+    ctx.moveTo(0, h);
+    for (let i = 0; i < curve.length; i++) {
+      const t = (i / (curve.length - 1)) * doc.wind.duration;
+      ctx.lineTo(xOf(t), yOf(curve[i]));
+    }
+    ctx.lineTo(w, h);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(70,130,190,0.45)";
+    ctx.fill();
+    ctx.beginPath();
+    for (let i = 0; i < curve.length; i++) {
+      const t = (i / (curve.length - 1)) * doc.wind.duration;
+      const x = xOf(t);
+      const y = yOf(curve[i]);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = "#7eb6e8";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = "#8b919a";
+    ctx.font = "10px sans-serif";
+    for (let t = 0; t <= doc.wind.duration; t += 0.5) {
+      const x = xOf(t);
+      ctx.fillRect(x, h - 8, 1, 8);
+      if (t % 1 === 0) ctx.fillText(String(t), x + 2, 12);
+    }
+
+    for (const g of doc.wind.gusts) {
+      const x = xOf(g.time);
+      const y = yOf(windSpeedAt(doc.wind, g.time));
+      ctx.strokeStyle = g.id === selectedGust ? "#e0a24a" : "#d0d4da";
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x, h);
+      ctx.stroke();
+      ctx.fillStyle = g.id === selectedGust ? "#e0a24a" : "#f2f2f2";
+      ctx.beginPath();
+      ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const px = xOf(windTime);
+    ctx.strokeStyle = "#f4f1ea";
+    ctx.beginPath();
+    ctx.moveTo(px, 0);
+    ctx.lineTo(px, h);
+    ctx.stroke();
+
+    const speed = windSpeedAt(doc.wind, windTime);
+    $("#windReadout").textContent = `${speed.toFixed(1)} m/s  ${windTime.toFixed(1)} / ${doc.wind.duration.toFixed(1)} s`;
+    if (selected) {
+      $("#gustReadout").textContent = `${i18n.t("peak")} ${selected.peak.toFixed(2)} m/s   ${i18n.t("length")} ${selected.length.toFixed(1)} s`;
+    } else {
+      $("#gustReadout").textContent = "";
+    }
+  }
+
+  function resize(): void {
+    viewport.resize(viewportEl.clientWidth, viewportEl.clientHeight);
+  }
+  window.addEventListener("resize", resize);
+  window.addEventListener("keydown", (ev) => {
+    if (ev.key === "f" || ev.key === "F") viewport.frameTree();
+    if (ev.key === " ") {
+      ev.preventDefault();
+      windPlaying = !windPlaying;
+      $("#playBtn").textContent = windPlaying ? "❚❚" : "▶";
+    }
+    if ((ev.key === "Delete" || ev.key === "Backspace") && selectedGust && !(ev.target instanceof HTMLInputElement)) {
+      doc.wind.gusts = doc.wind.gusts.filter((g) => g.id !== selectedGust);
+      selectedGust = null;
+    }
+  });
+  window.addEventListener("click", (ev) => {
+    if (!(ev.target as HTMLElement).closest(".menu")) closeMenus();
+  });
+
+  renderChrome();
+  rebuildDetails();
+  viewport.setEnvironment(doc.view.environment);
+  requestGrow(true);
+  log(`${i18n.t("app")} ready`);
+
+  let last = performance.now();
+  const loop = (now: number) => {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (playingGrowth && result?.snapshots?.length) {
+      const years = result.snapshots.length - 1;
+      const yearDur = 0.08;
+      const growthClock = Math.max(0, (performance.now() - growthStarted) / 1000);
+      const nextYear = Math.max(0, Math.min(years, Math.floor(growthClock / yearDur)));
+      const snap = result.snapshots[nextYear];
+      if (snap && (nextYear !== growthYear || growthYear === 0)) {
+        growthYear = nextYear;
+        viewport.showSnapshot(snap);
+        $("#statusLeft").textContent = `${i18n.t("yearN", { n: Math.max(1, growthYear) })}   ${result.age} ${i18n.t("years")}`;
+        refreshStats();
+      }
+      if (growthYear >= years && growthClock > years * yearDur + 0.12) finishGrowth();
+    }
+    if (windPlaying) {
+      windTime += dt;
+      if (windTime > doc.wind.duration) windTime = doc.wind.loop ? windTime % doc.wind.duration : doc.wind.duration;
+      if (!doc.wind.loop && windTime >= doc.wind.duration) windPlaying = false;
+    }
+    const speed = windOn ? windSpeedAt(doc.wind, windTime) : 0;
+    viewport.update(dt, now / 1000, playingGrowth ? 0 : speed);
+    drawTimeline();
+    requestAnimationFrame(loop);
+  };
+  resize();
+  requestAnimationFrame(loop);
+}

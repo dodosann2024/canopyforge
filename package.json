@@ -1,0 +1,22 @@
+{
+  "name": "canopyforge",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CanopyForge — procedural 3D tree growth and wind simulation in the browser",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "node --experimental-strip-types scripts/test-growth.mjs"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.188.0",
+    "typescript": "^5.9.0",
+    "vite": "^7.0.0"
+  }
+}
