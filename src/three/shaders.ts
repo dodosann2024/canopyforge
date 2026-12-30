@@ -281,9 +281,9 @@ float cfOcclusion = 1.0;
 const WOOD_COLOR = /* glsl */ `
 #include <color_fragment>
 {
-  float thin = 1.0 - smoothstep(0.004, 0.035, cfVar.y);
+  float thin = 1.0 - smoothstep(0.004, 0.05, cfVar.y);
   // Young wood is smooth and browner than the furrowed trunk.
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.150, 0.112, 0.078), thin * 0.72);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.080, 0.063, 0.048), thin * 0.82);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.042, 0.045, 0.052), cfPlain * 0.9);
   cfOcclusion = mix(0.5, 1.1, cfVar.x) * mix(0.45, 1.0, smoothstep(-0.05, 0.5, cfVar.z));
 }
