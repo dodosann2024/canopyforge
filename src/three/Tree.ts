@@ -211,8 +211,15 @@ export class Tree {
     for (const part of this.leafParts) {
       const { geometry } = part.mesh;
       // Stalks are too thin to matter in a shadow map unless the tree is bare.
-      part.mesh.onBeforeShadow = () => this.display === "leafy" && geometry.setDrawRange(part.template.stalkIndices, Infinity);
-      part.mesh.onAfterShadow = () => this.setLeafRange(part);
+      const count = part.shoots.length;
+      part.mesh.onBeforeShadow = () => {
+        geometry.instanceCount = Math.ceil(count * budget.shadowShare);
+        if (this.display === "leafy") geometry.setDrawRange(part.template.stalkIndices, Infinity);
+      };
+      part.mesh.onAfterShadow = () => {
+        geometry.instanceCount = count;
+        this.setLeafRange(part);
+      };
       this.owned.push(geometry);
       this.object.add(part.mesh);
     }
@@ -286,6 +293,23 @@ export class Tree {
     this.growthSpeed = yearsPerSecond;
     this.growthPlaying = true;
     this.applyGrowth(0);
+  }
+
+  /** Free the shed branches and earlier foliage that only growth playback draws. The finished tree is unaffected. */
+  releasePlayback(): void {
+    // Spray templates are shared with the living foliage, so detach them before freeing the rest.
+    for (const { mesh, template } of this.leafParts.slice(this.foliage.length)) {
+      for (const name of Object.keys(template.geometry.attributes)) mesh.geometry.deleteAttribute(name);
+      mesh.geometry.setIndex(null);
+    }
+    for (const mesh of [...this.past, ...this.pastLeaves.map((part) => part.mesh)]) {
+      mesh.removeFromParent();
+      mesh.geometry.dispose();
+      this.owned.splice(this.owned.indexOf(mesh.geometry), 1);
+    }
+    this.past.length = 0;
+    this.pastLeaves.length = 0;
+    this.leafParts.length = this.foliage.length;
   }
 
   get growthProgress(): number {

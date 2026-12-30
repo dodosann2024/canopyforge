@@ -102,8 +102,10 @@ class NodeStore {
  * Borchert-Honda model from Palubicki et al. 2009). Bright shoots extend toward
  * light, shaded branches are shed. Crown shape, foliage clumps and bare inner
  * limbs all follow from that competition; nothing fits the tree to an envelope.
+ *
+ * `onYear` is called after each simulated year, for progress display.
  */
-export function growTree(params: TreeParams): GrowResult {
+export function growTree(params: TreeParams, onYear?: (year: number, age: number) => void): GrowResult {
   const started = now();
   const p = params;
   const age = Math.max(1, Math.round(p.age));
@@ -267,6 +269,7 @@ export function growTree(params: TreeParams): GrowResult {
     }
     heights[year] = top;
     nodeCounts[year] = alive;
+    onYear?.(year, age);
   }
 
   function clearStem(year: number): number {

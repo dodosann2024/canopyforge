@@ -188,7 +188,7 @@ export function buildWood(result: GrowResult, rig: WindRig, budget: QualityBudge
     }
     for (let k = 0; k < chain.length; k++) {
       const i = chain[k];
-      if (s.radius[i] < TWIG && k < chain.length - 1 && k % budget.twigStep !== 0) continue;
+      if (s.radius[i] < TWIG && k < chain.length - 1 && (k % budget.twigStep !== 0 || budget.twigStep === Infinity)) continue;
       const from = rings[rings.length - 1];
       const to = ringAt(i, 0, s.radius[i]);
       const cuts = trunk && to.y < 2.4 ? 4 : 1;

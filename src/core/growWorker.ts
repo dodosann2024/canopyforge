@@ -6,10 +6,18 @@ export interface GrowRequest {
   params: TreeParams;
 }
 
+/** One message per simulated year, then the result. */
+export interface GrowReply {
+  id: number;
+  year?: number;
+  result?: GrowResult;
+}
+
 self.onmessage = (ev: MessageEvent<GrowRequest>) => {
   const { id, params } = ev.data;
-  const result = growTree(params);
-  (self as unknown as Worker).postMessage({ id, result }, buffers(result));
+  const port = self as unknown as Worker;
+  const result = growTree(params, (year) => port.postMessage({ id, year } satisfies GrowReply));
+  port.postMessage({ id, result } satisfies GrowReply, buffers(result));
 };
 
 /** Every typed array in the result can be handed over without a copy. */
