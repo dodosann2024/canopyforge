@@ -2,11 +2,11 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { GrowResult, Quality } from "../core/types";
 import { Tree } from "../three/Tree";
-import { addVelocity } from "../three/shaders";
+import { addVelocity, type VelocityUniforms } from "../three/shaders";
 import { makeGroundTexture, makeHumanTexture } from "../three/textures";
 import { QUALITY_BUDGET } from "../core/quality";
 import { MotionBlurRenderer } from "./motionBlur";
-import { LOOKS, makeGround, makeSky, type EnvironmentId } from "./stage";
+import { LOOKS, makeGround, makeSky, toneMapped, type EnvironmentId } from "./stage";
 
 export type { EnvironmentId } from "./stage";
 
@@ -14,6 +14,19 @@ export type { EnvironmentId } from "./stage";
 const WIND: [number, number, number] = [-1, 0, 0.18];
 /** Turns the default tree so that its broadest side with clear limbs faces the camera. */
 const FACING = 3.93;
+
+/** Pixels drawn at most on a light viewport; phones pack far more than the eye resolves. */
+const LITE_PIXELS = 1.1e6;
+/** A light viewport redraws its shadow map every this many frames. */
+const LITE_SHADOW_EVERY = 3;
+
+export interface ViewportOptions {
+  /**
+   * For phones and tablets: draws straight to the screen without HDR or motion blur
+   * buffers, refreshes shadows less often, and lowers its resolution if frames run slow.
+   */
+  lite?: boolean;
+}
 
 export class Viewport {
   readonly renderer: THREE.WebGLRenderer;
@@ -24,8 +37,10 @@ export class Viewport {
   private readonly sun = new THREE.DirectionalLight();
   private readonly hemi = new THREE.HemisphereLight();
   readonly frame = new MotionBlurRenderer(4);
-  private readonly sky = makeSky();
-  private readonly ground = makeGround(this.frame.view);
+  private readonly lite: boolean;
+  private readonly velocity: VelocityUniforms | undefined;
+  private readonly sky: ReturnType<typeof makeSky>;
+  private readonly ground: ReturnType<typeof makeGround>;
   private readonly human: THREE.Mesh;
   private readonly ruler: THREE.Group;
   private readonly rulerMaterial = new THREE.LineBasicMaterial({ color: 0xe7e1d4 });
@@ -37,11 +52,22 @@ export class Viewport {
   private motionBlur = true;
   private heightM = 16;
   private rulerX = 5.2;
+  private frames = 0;
+  private slowness = 0;
+  private maxRatio = 2;
+  private framedYear: number | undefined;
+  /** The user has moved the camera since the tree was last framed. */
+  private moved = false;
   environment: EnvironmentId = "outdoor";
   quality: Quality = "medium";
 
-  constructor(container: HTMLElement) {
-    this.renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, preserveDrawingBuffer: true });
+  constructor(container: HTMLElement, { lite = false }: ViewportOptions = {}) {
+    this.lite = lite;
+    this.velocity = lite ? undefined : this.frame.view;
+    this.sky = makeSky(!lite);
+    this.ground = makeGround(this.velocity ?? null);
+    this.renderer = new THREE.WebGLRenderer({ antialias: lite, alpha: false, preserveDrawingBuffer: !lite });
+    this.renderer.shadowMap.autoUpdate = !lite;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -63,6 +89,10 @@ export class Viewport {
       RIGHT: THREE.MOUSE.DOLLY,
     };
 
+    this.controls.addEventListener("start", () => (this.moved = true));
+    // A finger easily drags the view below the ground.
+    if (lite) this.controls.maxPolarAngle = Math.PI * 0.54;
+
     this.sun.castShadow = true;
     this.sun.shadow.bias = -0.0002;
     this.sun.shadow.normalBias = 0.03;
@@ -70,11 +100,11 @@ export class Viewport {
     this.scene.add(this.sky, this.sun, this.sun.target, this.hemi, this.ground.mesh);
 
     const figure = new THREE.MeshBasicMaterial({ map: makeHumanTexture(), alphaTest: 0.5, side: THREE.DoubleSide });
-    addVelocity(figure, this.frame.view);
+    if (this.velocity) addVelocity(figure, this.velocity);
     this.human = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 1.7), figure);
     this.scene.add(this.human);
 
-    addVelocity(this.rulerMaterial, this.frame.view);
+    if (this.velocity) addVelocity(this.rulerMaterial, this.velocity);
     this.ruler = new THREE.Group();
     this.scene.add(this.ruler);
     this.ground.mesh.material.map = makeGroundTexture();
@@ -89,7 +119,10 @@ export class Viewport {
     sky.uZenith.value.set(look.zenith);
     sky.uHorizon.value.set(look.horizon);
     sky.uBelow.value.set(look.below);
-    this.scene.fog = new THREE.Fog(look.horizon, ...look.fog);
+    const fog = new THREE.Fog(look.horizon, ...look.fog);
+    if (this.lite) fog.color.copy(toneMapped(fog.color, look.exposure));
+    this.scene.fog = fog;
+    this.placeFog();
     const mat = this.ground.mesh.material;
     mat.color.set(look.ground);
     this.ground.line.value.set(look.line);
@@ -121,6 +154,7 @@ export class Viewport {
     this.showRuler = v;
     this.ruler.visible = v;
     this.human.visible = v;
+    if (this.lite) this.reframe();
   }
 
   setWindEnabled(v: boolean): void {
@@ -166,7 +200,7 @@ export class Viewport {
   showGrowth(result: GrowResult, year: number): void {
     if (!this.tree || this.tree.result !== result) {
       this.clearTree();
-      this.tree = Tree.fromResult(result, { quality: this.quality, velocity: this.frame.view });
+      this.tree = Tree.fromResult(result, { quality: this.quality, velocity: this.velocity });
       this.tree.object.rotation.y = FACING;
       this.scene.add(this.tree.object);
       this.fitShadow(result);
@@ -178,10 +212,15 @@ export class Viewport {
   }
 
   setResult(result: GrowResult, leafy: boolean): void {
-    this.clearTree();
-    this.tree = Tree.fromResult(result, { quality: this.quality, velocity: this.frame.view });
-    this.tree.object.rotation.y = FACING;
-    this.scene.add(this.tree.object);
+    // Growth playback has already built this tree.
+    if (this.tree?.result === result && this.tree.quality === this.quality) this.tree.setGrowthTime(result.age);
+    else {
+      this.clearTree();
+      this.tree = Tree.fromResult(result, { quality: this.quality, velocity: this.velocity });
+      this.tree.object.rotation.y = FACING;
+      this.scene.add(this.tree.object);
+    }
+    if (this.lite) this.tree.releasePlayback();
     this.leafy = leafy;
     this.tree.setDisplay(leafy ? "leafy" : "skeleton");
     this.tree.setWind({ enabled: this.windEnabled, direction: WIND });
@@ -210,6 +249,8 @@ export class Viewport {
 
   frameTree(year = this.tree?.growthProgress ?? 0): void {
     const turn = 0.42;
+    this.framedYear = year;
+    this.moved = false;
     const result = this.tree?.result;
     const share = this.tree && result ? (result.heights[Math.max(1, Math.round(year))] ?? result.height) / result.height : 1;
     const h = (result?.height ?? this.heightM) * share;
@@ -225,13 +266,33 @@ export class Viewport {
         high = Math.max(high, across);
       }
     }
-    const width = Math.max(2, (high - low) * share);
-    const middle = ((high + low) / 2) * share;
+    low *= share;
+    high *= share;
+    // A narrow screen has no spare room beside the tree, so make some for the ruler.
+    if (this.lite && this.showRuler) high = Math.max(high, (this.rulerX + 0.4) * Math.cos(turn));
+    const width = Math.max(2, high - low);
+    const middle = (high + low) / 2;
     const tan = Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5));
     const dist = Math.max(4, (h * 0.58) / tan, (width * 0.55) / (tan * this.camera.aspect)) + width * 0.18;
     this.controls.target.set(middle * Math.cos(turn), h * 0.47, -middle * Math.sin(turn));
     this.camera.position.set(Math.sin(turn) * dist, Math.max(1.6, h * 0.36), Math.cos(turn) * dist).add(this.controls.target).setY(Math.max(1.6, h * 0.36));
     this.controls.update();
+    this.placeFog();
+  }
+
+  /** Fit the tree again after the viewport changed shape, unless the user has chosen a view. */
+  reframe(): void {
+    if (!this.moved) this.frameTree(this.framedYear);
+  }
+
+  /** A narrow screen views the tree from farther away; keep the haze behind it. */
+  private placeFog(): void {
+    const { fog } = this.scene;
+    if (!this.lite || !(fog instanceof THREE.Fog)) return;
+    const extra = Math.max(0, this.camera.position.distanceTo(this.controls.target) - 45);
+    const [near, far] = LOOKS[this.environment].fog;
+    fog.near = near + extra;
+    fog.far = far + extra;
   }
 
   resize(w: number, h: number): void {
@@ -239,8 +300,9 @@ export class Viewport {
     const height = Math.max(1, h);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
+    if (this.lite) this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.maxRatio, Math.sqrt(LITE_PIXELS / (width * height))));
     this.renderer.setSize(width, height, false);
-    this.frame.setSize(width, height, this.renderer.getPixelRatio());
+    if (!this.lite) this.frame.setSize(width, height, this.renderer.getPixelRatio());
   }
 
   /** Resolves when textures are decoded. */
@@ -259,8 +321,24 @@ export class Viewport {
     this.controls.update();
     this.simulate(dt, time, windSpeed, windTime);
     this.human.rotation.y = Math.atan2(this.camera.position.x - this.human.position.x, this.camera.position.z - this.human.position.z);
+    if (this.lite) {
+      if (this.frames++ % LITE_SHADOW_EVERY === 0) this.renderer.shadowMap.needsUpdate = true;
+      this.renderer.render(this.scene, this.camera);
+      this.keepPace(dt);
+      return;
+    }
     this.frame.shutter = this.motionBlur ? 1 / 40 : 0;
     this.frame.render(this.renderer, this.scene, this.camera, dt);
+  }
+
+  /** Trade resolution for speed once a device proves too slow. Long gaps are stalls or hidden tabs, not slow frames. */
+  private keepPace(dt: number): void {
+    if (!this.tree || this.growing || dt > 0.2) return;
+    this.slowness += (dt - this.slowness) * 0.04;
+    if (this.slowness < 1 / 27 || this.maxRatio <= 1) return;
+    this.slowness = 0;
+    this.maxRatio = Math.max(1, Math.min(this.maxRatio, this.renderer.getPixelRatio()) * 0.8);
+    this.resize(this.canvas.clientWidth, this.canvas.clientHeight);
   }
 
   private fitShadow(result: GrowResult): void {

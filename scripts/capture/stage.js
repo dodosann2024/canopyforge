@@ -41,6 +41,7 @@ const api = {
     view.resize(shot.width, shot.height);
     const params = { ...defaultParams(shot.species ?? "sycamore"), ...shot.params };
     if (!result || JSON.stringify(result.params) !== JSON.stringify(params)) result = growTree(params);
+    view.clearTree();
     view.setResult(result, shot.view !== "skeleton");
     if (shot.yaw !== undefined) view.tree.object.rotation.y = shot.yaw;
     view.setRuler(shot.ruler ?? false);
