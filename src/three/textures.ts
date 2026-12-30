@@ -1,6 +1,9 @@
 import * as THREE from "three";
 import { SPECIES } from "../core/species";
-import type { SpeciesId, SpeciesLook } from "../core/types";
+import type { SpeciesId } from "../core/types";
+import barkColorUrl from "../assets/bark_color.webp";
+import barkNormalUrl from "../assets/bark_normal.webp";
+import { PETIOLE } from "./foliage";
 
 function canvas(size: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement("canvas");
@@ -42,178 +45,199 @@ function fbm(x: number, y: number, s: number): number {
   return v;
 }
 
-export function makeBarkTexture(species: SpeciesId): THREE.CanvasTexture {
-  const look = SPECIES[species].look;
-  const size = 512;
-  const [c, ctx] = canvas(size);
-  const img = ctx.createImageData(size, size);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const u = x / size;
-      const v = y / size;
-      let n = fbm(u * 5, v * 16, species.length * 3);
-      if (species === "birch") {
-        const band = Math.abs(Math.sin(v * 46 + fbm(u * 3, v * 8, 2) * 5));
-        const fleck = fbm(u * 18, v * 30, 4);
-        n = band > 0.9 ? 0.12 : 0.78 + n * 0.16 - (fleck > 0.72 ? 0.25 : 0);
-      } else if (species === "sycamore") {
-        const flake = fbm(u * 3.2, v * 4.4, 8);
-        const crack = Math.abs(Math.sin(u * 18 + fbm(u * 2, v * 6, 3) * 3));
-        n = flake > 0.48 ? 0.86 + n * 0.12 : 0.48 + n * 0.2;
-        if (crack > 0.94) n *= 0.7;
-      } else if (species === "pine") {
-        const plate = Math.abs(Math.sin(u * 22 + n * 5));
-        n = 0.28 + plate * 0.28 + n * 0.22;
-      } else {
-        const ridge = Math.abs(Math.sin(u * 26 + fbm(u * 2, v * 3, 5) * 4));
-        n = 0.22 + n * 0.4 + ridge * 0.16;
+/** Textures for the bark material. Any map can be replaced or left out. */
+export interface BarkTextures {
+  map: THREE.Texture;
+  normalMap?: THREE.Texture;
+  /** Resolves once the images are usable. */
+  ready?: Promise<void>;
+}
+
+/**
+ * Default bark: "Bark Willow 02" by Charlotte Baglioni, Poly Haven, CC0.
+ * Colour has ambient occlusion baked in. Loads asynchronously.
+ */
+export function loadBarkTextures(): BarkTextures {
+  const loader = new THREE.TextureLoader();
+  const pending: Promise<void>[] = [];
+  const load = (url: string): THREE.Texture => {
+    let done = (): void => {};
+    pending.push(new Promise((resolve) => (done = resolve)));
+    const t = loader.load(url, () => done(), undefined, () => done());
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 8;
+    return t;
+  };
+  const map = load(barkColorUrl);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const normalMap = load(barkNormalUrl);
+  return { map, normalMap, ready: Promise.all(pending).then(() => {}) };
+}
+
+type Point = [number, number];
+
+/** Right half of the leaf outline from stalk to tip, x 0..0.5, y 0..1 along the blade. */
+function outline(species: SpeciesId): Point[] {
+  switch (species) {
+    case "oak":
+      return [[0, 0], [0.09, 0.1], [0.2, 0.2], [0.15, 0.29], [0.33, 0.4], [0.22, 0.48], [0.42, 0.6], [0.27, 0.68], [0.36, 0.82], [0.2, 0.86], [0.13, 0.98], [0, 1]];
+    case "birch":
+      return [[0, 0], [0.2, 0.03], [0.4, 0.2], [0.42, 0.33], [0.3, 0.55], [0.15, 0.78], [0, 1]];
+    case "willow":
+      return [[0, 0], [0.12, 0.12], [0.2, 0.35], [0.18, 0.6], [0.09, 0.85], [0, 1]];
+    default:
+      // Five lobes with pointed teeth, as on sycamore and plane.
+      return [[0, 0.06], [0.12, 0.0], [0.26, 0.06], [0.33, 0.15], [0.45, 0.17], [0.38, 0.24], [0.31, 0.3], [0.36, 0.38], [0.49, 0.5], [0.43, 0.53], [0.44, 0.62], [0.33, 0.58], [0.2, 0.55], [0.19, 0.62], [0.24, 0.72], [0.17, 0.76], [0.13, 0.86], [0.07, 0.88], [0, 1]];
+  }
+}
+
+/**
+ * Leaf sprite: neutral detail in RGB (tinted by the material), shape in alpha.
+ * The petiole fills the bottom of the sprite, so a leaf is visibly joined to its shoot.
+ */
+export function makeLeafTexture(species: SpeciesId): THREE.DataTexture {
+  const size = 256;
+  const [, ctx] = canvas(size);
+  const needle = SPECIES[species].look.needle;
+  const foot = size * PETIOLE;
+  const blade = size - foot - 4;
+  const X = (x: number): number => size * 0.5 + x * (size - 6);
+  const Y = (y: number): number => size - foot - y * blade;
+
+  const shape = (): void => {
+    ctx.beginPath();
+    if (needle) {
+      for (let i = -7; i <= 7; i++) {
+        const tip = i * 16;
+        ctx.moveTo(size / 2 - 2, size - 6);
+        ctx.quadraticCurveTo(size / 2 + tip * 0.4, size * 0.5, size / 2 + tip, 10 + Math.abs(i) * 7);
+        ctx.quadraticCurveTo(size / 2 + tip * 0.4 + 5, size * 0.5, size / 2 + 2, size - 6);
       }
-      const i = (y * size + x) * 4;
-      const dark = look.barkDark;
-      const lite = look.bark;
-      img.data[i] = Math.round((dark[0] + (lite[0] - dark[0]) * n) * 255);
-      img.data[i + 1] = Math.round((dark[1] + (lite[1] - dark[1]) * n) * 255);
-      img.data[i + 2] = Math.round((dark[2] + (lite[2] - dark[2]) * n) * 255);
-      img.data[i + 3] = 255;
+      return;
     }
-  }
-  ctx.putImageData(img, 0, 0);
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  return tex;
-}
-
-function leafFill(look: SpeciesLook, shade: number): string {
-  const lift = 1.02 + shade * 0.22;
-  return `rgb(${Math.round(Math.min(255, look.leaf[0] * 255 * lift))},${Math.round(Math.min(255, look.leaf[1] * 255 * lift))},${Math.round(Math.min(255, look.leaf[2] * 255 * lift))})`;
-}
-
-function drawLeafShape(ctx: CanvasRenderingContext2D, look: SpeciesLook, species: SpeciesId): void {
-  const w = ctx.canvas.width;
-  const h = ctx.canvas.height;
-  ctx.clearRect(0, 0, w, h);
-  ctx.save();
-  ctx.translate(w * 0.5, h * 0.94);
-
-  if (species === "pine" || look.needle) {
-    for (let i = -4; i <= 4; i++) {
-      ctx.fillStyle = leafFill(look, 0.35 + (i + 4) * 0.06);
-      ctx.beginPath();
-      ctx.moveTo(i * 6, 0);
-      ctx.quadraticCurveTo(i * 9, -h * 0.48, i * 3.2, -h * 0.9);
-      ctx.quadraticCurveTo(i * 1.4, -h * 0.46, i * 6 - 2.4, 0);
-      ctx.fill();
-    }
-  } else if (species === "willow") {
-    ctx.fillStyle = leafFill(look, 0.55);
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.quadraticCurveTo(w * 0.14, -h * 0.42, 0, -h * 0.88);
-    ctx.quadraticCurveTo(-w * 0.14, -h * 0.42, 0, 0);
-    ctx.fill();
-  } else if (species === "oak") {
-    ctx.fillStyle = leafFill(look, 0.5);
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    for (let i = 0; i <= 12; i++) {
-      const t = i / 12;
-      const y = -t * h * 0.86;
-      const lobe = Math.sin(t * Math.PI * 5) * w * 0.07;
-      const width = Math.sin(t * Math.PI) * w * 0.3 + lobe;
-      ctx.lineTo(width, y);
-    }
-    for (let i = 12; i >= 0; i--) {
-      const t = i / 12;
-      const y = -t * h * 0.86;
-      const lobe = Math.sin(t * Math.PI * 5) * w * 0.07;
-      const width = Math.sin(t * Math.PI) * w * 0.3 + lobe;
-      ctx.lineTo(-width, y);
-    }
+    const half = outline(species);
+    const full = [...half.map(([x, y]): Point => [X(x), Y(y)]), ...half.slice(1, -1).reverse().map(([x, y]): Point => [X(-x), Y(y)])];
+    ctx.moveTo(...full[0]);
+    for (let i = 1; i < full.length; i++) ctx.lineTo(...full[i]);
     ctx.closePath();
-    ctx.fill();
-  } else if (species === "birch") {
-    ctx.fillStyle = leafFill(look, 0.6);
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.quadraticCurveTo(w * 0.3, -h * 0.32, w * 0.1, -h * 0.68);
-    ctx.quadraticCurveTo(0, -h * 0.92, -w * 0.1, -h * 0.68);
-    ctx.quadraticCurveTo(-w * 0.3, -h * 0.32, 0, 0);
-    ctx.fill();
-  } else {
-    ctx.fillStyle = leafFill(look, 0.48);
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    const tips = [
-      [-0.36, -0.4],
-      [-0.24, -0.68],
-      [0, -0.9],
-      [0.24, -0.68],
-      [0.36, -0.4],
-    ];
-    ctx.lineTo(-w * 0.07, -h * 0.16);
-    for (const [tx, ty] of tips) {
-      ctx.quadraticCurveTo(tx * w * 0.62, ty * h * 0.62, tx * w, ty * h);
-      ctx.quadraticCurveTo(tx * w * 0.4, ty * h * 0.5, tx * w * 0.1, -h * 0.26);
-    }
-    ctx.lineTo(w * 0.07, -h * 0.16);
-    ctx.closePath();
-    ctx.fill();
-  }
+  };
 
-  ctx.strokeStyle = "rgba(255, 244, 190, 0.28)";
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.moveTo(0, -2);
-  ctx.lineTo(0, -h * 0.78);
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, size, size);
+  ctx.fillStyle = "#fff";
+  ctx.strokeStyle = "#fff";
+  ctx.lineJoin = "round";
+  shape();
+  ctx.fill();
+  ctx.lineWidth = 5;
   ctx.stroke();
-  ctx.strokeStyle = "rgba(40, 52, 18, 0.22)";
-  ctx.lineWidth = 1;
-  for (let i = 1; i <= 4; i++) {
-    const y = -h * (0.18 + i * 0.12);
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(w * 0.16, y - h * 0.06);
-    ctx.moveTo(0, y);
-    ctx.lineTo(-w * 0.16, y - h * 0.06);
-    ctx.stroke();
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.moveTo(size / 2, size);
+  ctx.lineTo(size / 2, size - foot - 6);
+  ctx.stroke();
+  const mask = ctx.getImageData(0, 0, size, size).data;
+
+  // Colour detail: soft mottling, darker between veins, pale veins.
+  ctx.fillStyle = "rgb(196,196,196)";
+  ctx.fillRect(0, 0, size, size);
+  if (!needle) {
+    const vein = (x0: number, y0: number, x1: number, y1: number, w: number, alpha: number): void => {
+      ctx.strokeStyle = `rgba(255,255,236,${alpha})`;
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      ctx.moveTo(X(x0), Y(y0));
+      ctx.quadraticCurveTo(X((x0 + x1) / 2), Y((y0 + y1) / 2 - 0.02), X(x1), Y(y1));
+      ctx.stroke();
+    };
+    const lobes: Point[] = species === "sycamore" ? [[0.43, 0.17], [0.46, 0.5]] : [];
+    vein(0, -0.2, 0, 0.98, 5, 0.75);
+    for (const sx of [-1, 1]) {
+      for (const [x, y] of lobes) {
+        vein(0, 0.06, x * sx, y, 3.5, 0.6);
+        for (const t of [0.4, 0.6, 0.8]) {
+          vein(x * sx * t, 0.06 + (y - 0.06) * t, x * sx * (t + 0.12), 0.06 + (y - 0.06) * t + 0.13, 1.6, 0.35);
+          vein(x * sx * t, 0.06 + (y - 0.06) * t, x * sx * (t + 0.2), 0.06 + (y - 0.06) * t - 0.06, 1.6, 0.35);
+        }
+      }
+      for (let i = 0; i < 7; i++) vein(0, 0.2 + i * 0.1, 0.3 * sx, 0.34 + i * 0.1, 1.8, 0.4);
+    }
   }
-  ctx.restore();
+  const detail = ctx.getImageData(0, 0, size, size).data;
+
+  const base = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const from = ((size - 1 - y) * size + x) * 4;
+      const to = (y * size + x) * 4;
+      const m = 0.86 + 0.28 * fbm(x / 26, y / 26, 5);
+      base[to] = Math.min(255, detail[from] * m);
+      base[to + 1] = Math.min(255, detail[from + 1] * m);
+      base[to + 2] = Math.min(255, detail[from + 2] * m);
+      base[to + 3] = mask[from];
+    }
+  }
+  const texture = new THREE.DataTexture(base, size, size, THREE.RGBAFormat);
+  texture.mipmaps = coverageMips(base, size, 0.5);
+  texture.generateMipmaps = false;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.anisotropy = 4;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.needsUpdate = true;
+  return texture;
 }
 
-export function makeLeafTexture(species: SpeciesId): THREE.CanvasTexture {
-  const look = SPECIES[species].look;
-  const [c, ctx] = canvas(256);
-  drawLeafShape(ctx, look, species);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  tex.premultiplyAlpha = false;
-  return tex;
+/**
+ * Mip chain that keeps the share of texels passing the alpha test.
+ * Plain averaging shrinks cut-out leaves with distance until the crown goes thin.
+ */
+function coverageMips(base: Uint8Array, size: number, threshold: number): { data: Uint8Array; width: number; height: number }[] {
+  const cut = threshold * 255;
+  const covered = (d: Uint8Array | Float32Array, scale: number): number => {
+    let n = 0;
+    for (let i = 3; i < d.length; i += 4) if (d[i] * scale > cut) n++;
+    return n / (d.length / 4);
+  };
+  const target = covered(base, 1);
+  const chain = [{ data: base, width: size, height: size }];
+  let from = Float32Array.from(base);
+  for (let s = size >> 1; s >= 1; s >>= 1) {
+    const next = new Float32Array(s * s * 4);
+    for (let y = 0; y < s; y++) {
+      for (let x = 0; x < s; x++) {
+        for (let c = 0; c < 4; c++) {
+          const a = (y * 2 * s * 2 + x * 2) * 4 + c;
+          const b = a + s * 2 * 4;
+          next[(y * s + x) * 4 + c] = (from[a] + from[a + 4] + from[b] + from[b + 4]) / 4;
+        }
+      }
+    }
+    let lo = 0.5;
+    let hi = 4;
+    for (let i = 0; i < 12; i++) {
+      const mid = (lo + hi) / 2;
+      if (covered(next, mid) < target) lo = mid;
+      else hi = mid;
+    }
+    const data = new Uint8Array(next.length);
+    for (let i = 0; i < next.length; i++) data[i] = Math.min(255, i % 4 === 3 ? next[i] * hi : next[i]);
+    chain.push({ data, width: s, height: s });
+    from = next;
+  }
+  return chain;
 }
 
-export function makeGroundTexture(outdoor: boolean): THREE.CanvasTexture {
+/** Near-white soil mottling, meant to be tinted by the material colour. */
+export function makeGroundTexture(): THREE.CanvasTexture {
   const size = 512;
   const [c, ctx] = canvas(size);
   const img = ctx.createImageData(size, size);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const n = fbm(x / 42, y / 42, outdoor ? 3 : 9);
-      const grit = fbm(x / 9, y / 9, 11);
-      const i = (y * size + x) * 4;
-      if (outdoor) {
-        img.data[i] = Math.round(142 + n * 36 + grit * 10);
-        img.data[i + 1] = Math.round(124 + n * 28 + grit * 8);
-        img.data[i + 2] = Math.round(88 + n * 18 + grit * 6);
-      } else {
-        const g = Math.round(26 + n * 12 + grit * 4);
-        img.data[i] = g;
-        img.data[i + 1] = g;
-        img.data[i + 2] = g + 2;
-      }
-      img.data[i + 3] = 255;
+      const g = Math.round(206 + fbm(x / 42, y / 42, 3) * 34 + fbm(x / 9, y / 9, 11) * 14);
+      img.data.set([g, g, g, 255], (y * size + x) * 4);
     }
   }
   ctx.putImageData(img, 0, 0);

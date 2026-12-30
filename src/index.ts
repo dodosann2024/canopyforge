@@ -1,8 +1,6 @@
 export {
   growTree,
   sampleGrowth,
-  childrenMap,
-  liveBounds,
   defaultParams,
   cloneParams,
   applySpecies,
@@ -12,6 +10,8 @@ export {
   SPECIES,
   SPECIES_IDS,
   QUALITY_BUDGET,
+  buildWindRig,
+  SwaySolver,
   createLeafFall,
   stepLeafFall,
   foliageColor,
@@ -25,11 +25,10 @@ export {
 
 export type {
   TreeParams,
-  TreeNode,
+  Skeleton,
+  Shoots,
+  Bounds,
   GrowResult,
-  GrowOptions,
-  YearSnapshot,
-  LeafInstance,
   SpeciesId,
   LeafForm,
   Quality,
@@ -38,8 +37,12 @@ export type {
   FallingLeaf,
   LeafFallState,
   LeafFallOptions,
+  WindRig,
+  QualityBudget,
 } from "./core/index";
 
 export { Tree, createTree } from "./three/Tree";
-export type { TreeOptions, TreeStats, WindControl } from "./three/Tree";
-export { makeBarkTexture, makeLeafTexture, makeGroundTexture, makeHumanTexture } from "./three/textures";
+export type { TreeOptions, TreeRenderOptions, TreeStats, WindControl } from "./three/Tree";
+export type { VelocityUniforms } from "./three/shaders";
+export type { BarkTextures } from "./three/textures";
+export { loadBarkTextures, makeLeafTexture, makeGroundTexture, makeHumanTexture } from "./three/textures";
