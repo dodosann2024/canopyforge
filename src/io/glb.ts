@@ -70,7 +70,7 @@ export function buildExportScene(result: GrowResult): THREE.Scene {
 
   const leafCount = result.leaves.length;
   if (leafCount > 0) {
-    const card = new THREE.PlaneGeometry(0.16, 0.2);
+    const card = new THREE.PlaneGeometry(0.7, 1);
     const leaves = new THREE.InstancedMesh(
       card,
       new THREE.MeshStandardMaterial({
@@ -88,7 +88,7 @@ export function buildExportScene(result: GrowResult): THREE.Scene {
       const lf = result.leaves[i];
       p.set(lf.x, lf.y, lf.z);
       q.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(lf.nx, lf.ny, lf.nz).normalize());
-      s.setScalar(lf.scale / 0.18);
+      s.setScalar(lf.scale);
       m.compose(p, q, s);
       leaves.setMatrixAt(i, m);
     }

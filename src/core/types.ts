@@ -2,6 +2,11 @@ import type { Vec3 } from "./math";
 
 export type SpeciesId = "sycamore" | "oak" | "pine" | "birch" | "willow";
 export type LeafForm = "cards" | "needles" | "clusters";
+export type Quality = "low" | "medium" | "high";
+
+export interface GrowOptions {
+  quality?: Quality;
+}
 
 export interface TreeParams {
   species: SpeciesId;
@@ -79,6 +84,8 @@ export interface LeafInstance {
   scale: number;
   node: number;
   twist: number;
+  year: number;
+  light: number;
 }
 
 export interface GrowResult {
@@ -91,6 +98,8 @@ export interface GrowResult {
   unitCount: number;
   nodeCount: number;
   growMs: number;
+  quality: Quality;
+  bounds: { minX: number; minY: number; minZ: number; maxX: number; maxY: number; maxZ: number };
 }
 
 export interface SpeciesLook {

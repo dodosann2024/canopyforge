@@ -63,7 +63,6 @@ export function startApp(root: HTMLElement): void {
   let growId = 0;
   let playingGrowth = false;
   let growthYear = 0;
-  let growthStarted = 0;
   let windTime = 0;
   let windPlaying = true;
   let selectedGust: string | null = null;
@@ -122,11 +121,12 @@ export function startApp(root: HTMLElement): void {
     const id = ++growId;
     playingGrowth = animate;
     growthYear = 0;
-    growthStarted = performance.now();
     result = null;
     $("#statusLeft").textContent = i18n.t("growing");
     viewport.setLeafy(false);
-    worker.postMessage({ id, params: cloneParams(doc.params) });
+    const qualityParam = new URLSearchParams(location.search).get("quality");
+    if (qualityParam === "low" || qualityParam === "medium" || qualityParam === "high") viewport.setQuality(qualityParam);
+    worker.postMessage({ id, params: cloneParams(doc.params), quality: viewport.quality });
     log(`${i18n.t("growing")} ${doc.params.species} seed=${doc.params.seed} age=${doc.params.age}`);
   }
 
@@ -140,7 +140,7 @@ export function startApp(root: HTMLElement): void {
     if (!playingGrowth) {
       finishGrowth();
     } else {
-      viewport.showSnapshot(result.snapshots[0]);
+      viewport.playGrowth(result);
     }
   };
 
@@ -148,9 +148,28 @@ export function startApp(root: HTMLElement): void {
     if (!result) return;
     playingGrowth = false;
     viewport.setResult(result, doc.view.leafy);
+    const boot = new URLSearchParams(location.search);
+    if (boot.get("fall") === "autumn") {
+      viewport.setLeafFall(true, "autumn");
+      viewport.setSeason(Number(boot.get("season") ?? 0.72));
+      if (boot.has("settle")) viewport.settleSeason();
+    } else if (boot.has("season")) {
+      viewport.setSeason(Number(boot.get("season")));
+    }
+    const growthParam = Number(boot.get("growth"));
+    if (Number.isFinite(growthParam) && growthParam > 0) {
+      viewport.showGrowth(result, growthParam);
+      viewport.setLeafy(boot.get("view") !== "skeleton");
+      viewport.frameTree();
+      growthYear = growthParam;
+      playingGrowth = true;
+      refreshStats();
+    }
     const ms = result.growMs;
     const time = ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`;
-    $("#statusLeft").textContent = `${i18n.t("grownIn")} ${time}   ${result.age} ${i18n.t("years")}`;
+    $("#statusLeft").textContent = playingGrowth
+      ? `${i18n.t("yearN", { n: Math.max(1, Math.round(growthYear)) })}   ${result.age} ${i18n.t("years")}`
+      : `${i18n.t("grownIn")} ${time}   ${result.age} ${i18n.t("years")}`;
     log(`${i18n.t("grownIn")} ${time}, ${result.nodeCount} nodes, ${result.height.toFixed(1)} m`);
     refreshStats();
   }
@@ -163,19 +182,19 @@ export function startApp(root: HTMLElement): void {
     }
     const poly = viewport.getStats();
     if (playingGrowth || !doc.view.leafy) {
-      const snap = result.snapshots[Math.min(growthYear, result.snapshots.length - 1)];
+      const snap = result.snapshots[Math.min(Math.max(1, Math.round(growthYear)), result.snapshots.length - 1)];
       stats.textContent =
-        `TREE\nage          ${playingGrowth ? Math.max(1, growthYear) : result.age} ${i18n.t("years")}\n` +
-        `height       ${(playingGrowth ? snap.height : result.height).toFixed(1)} m\n` +
-        `SKELETON\nunits        ${playingGrowth ? snap.nodeCount : result.unitCount}\n` +
-        `nodes        ${playingGrowth ? snap.nodeCount : result.nodeCount}`;
+        `${i18n.t("tree").toUpperCase()}\n${i18n.t("age").padEnd(12, " ")}${playingGrowth ? Math.max(1, Math.round(growthYear)) : result.age} ${i18n.t("years")}\n` +
+        `${i18n.t("height").padEnd(12, " ")}${(playingGrowth ? snap.height : result.height).toFixed(1)} m\n` +
+        `${i18n.t("skeleton").toUpperCase()}\n${i18n.t("skeletonUnits").padEnd(12, " ")}${playingGrowth ? snap.nodeCount : result.unitCount}\n` +
+        `${i18n.t("nodes").padEnd(12, " ")}${playingGrowth ? snap.nodeCount : result.nodeCount}`;
     } else {
       stats.textContent =
-        `TREE\nage          ${result.age} ${i18n.t("years")}\n` +
-        `height       ${result.height.toFixed(1)} m\n` +
-        `POLYGONS\nwood         ${poly.wood.toLocaleString()}\n` +
-        `leaves       ${poly.leaves.toLocaleString()}\n` +
-        `total        ${poly.total.toLocaleString()}`;
+        `${i18n.t("tree").toUpperCase()}\n${i18n.t("age").padEnd(12, " ")}${result.age} ${i18n.t("years")}\n` +
+        `${i18n.t("height").padEnd(12, " ")}${result.height.toFixed(1)} m\n` +
+        `${i18n.t("polygons")}\n${i18n.t("wood").padEnd(12, " ")}${poly.wood.toLocaleString()}\n` +
+        `${i18n.t("leaves").padEnd(12, " ")}${poly.leaves.toLocaleString()}\n` +
+        `${i18n.t("total").padEnd(12, " ")}${poly.total.toLocaleString()}`;
     }
     $("#rulerLabel").textContent = `${result.height.toFixed(1)} m`;
     $("#rulerLabel").style.top = "18px";
@@ -238,6 +257,8 @@ export function startApp(root: HTMLElement): void {
       ["outdoor", "outdoor"],
       ["wind", "wind"],
       ["blur", "blur"],
+      ["autumn", "autumn"],
+      ["regrow", "regrow"],
       ["frame", "frame"],
     ].map(([id, key]) => `<button class="tool" data-tool="${id}" title="${i18n.t(key)}">${icon(id)}</button>`).join("");
     $("#toolbar").querySelectorAll("[data-tool]").forEach((btn) => {
@@ -251,6 +272,16 @@ export function startApp(root: HTMLElement): void {
         if (id === "outdoor") setEnv("outdoor");
         if (id === "wind") { windOn = !windOn; viewport.setWindEnabled(windOn); }
         if (id === "blur") { blurOn = !blurOn; viewport.setMotionBlur(blurOn); }
+        if (id === "autumn") {
+          autumnOn = !autumnOn;
+          viewport.setLeafFall(true, autumnOn ? "autumn" : "occasional");
+          viewport.setSeason(autumnOn ? 0.82 : 0);
+        }
+        if (id === "regrow") {
+          autumnOn = false;
+          viewport.regrowFoliage();
+          viewport.setLeafFall(true, "occasional");
+        }
         if (id === "frame") viewport.frameTree();
         syncTools();
       });
@@ -272,6 +303,7 @@ export function startApp(root: HTMLElement): void {
   let rulerOn = true;
   let windOn = true;
   let blurOn = true;
+  let autumnOn = false;
 
   function icon(id: string): string {
     const map: Record<string, string> = {
@@ -283,6 +315,8 @@ export function startApp(root: HTMLElement): void {
       outdoor: "☀",
       wind: "≋",
       blur: "◌",
+      autumn: "🍂",
+      regrow: "↺",
       frame: "⛶",
     };
     return map[id] ?? "•";
@@ -299,7 +333,8 @@ export function startApp(root: HTMLElement): void {
         (id === "studio" && doc.view.environment === "studio") ||
         (id === "outdoor" && doc.view.environment === "outdoor") ||
         (id === "wind" && windOn) ||
-        (id === "blur" && blurOn);
+        (id === "blur" && blurOn) ||
+        (id === "autumn" && autumnOn);
       btn.classList.toggle("active", on);
     });
   }
@@ -648,35 +683,39 @@ export function startApp(root: HTMLElement): void {
   renderChrome();
   rebuildDetails();
   viewport.setEnvironment(doc.view.environment);
-  requestGrow(true);
+  const boot = new URLSearchParams(location.search);
+  if (boot.get("view") === "skeleton") setLeafy(false);
+  requestGrow(!boot.has("instant"));
+  if (boot.has("season")) viewport.setSeason(Number(boot.get("season")));
+  if (boot.get("fall") === "autumn") {
+    autumnOn = true;
+    viewport.setLeafFall(true, "autumn");
+    viewport.setSeason(Number(boot.get("season") ?? 0.85));
+    if (boot.has("settle")) viewport.settleSeason();
+  }
   log(`${i18n.t("app")} ready`);
 
   let last = performance.now();
   const loop = (now: number) => {
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const dt = Math.min(0.25, (now - last) / 1000);
     last = now;
-    if (playingGrowth && result?.snapshots?.length) {
-      const years = result.snapshots.length - 1;
-      const yearDur = 0.08;
-      const growthClock = Math.max(0, (performance.now() - growthStarted) / 1000);
-      const nextYear = Math.max(0, Math.min(years, Math.floor(growthClock / yearDur)));
-      const snap = result.snapshots[nextYear];
-      if (snap && (nextYear !== growthYear || growthYear === 0)) {
-        growthYear = nextYear;
-        viewport.showSnapshot(snap);
-        $("#statusLeft").textContent = `${i18n.t("yearN", { n: Math.max(1, growthYear) })}   ${result.age} ${i18n.t("years")}`;
-        refreshStats();
-      }
-      if (growthYear >= years && growthClock > years * yearDur + 0.12) finishGrowth();
+    if (playingGrowth && result) {
+      growthYear = viewport.growthYear;
+      $("#statusLeft").textContent = `${i18n.t("yearN", { n: Math.max(1, Math.round(growthYear)) })}   ${result.age} ${i18n.t("years")}`;
+      refreshStats();
+      if (!viewport.growing && growthYear >= result.age - 0.01) finishGrowth();
     }
     if (windPlaying) {
       windTime += dt;
       if (windTime > doc.wind.duration) windTime = doc.wind.loop ? windTime % doc.wind.duration : doc.wind.duration;
       if (!doc.wind.loop && windTime >= doc.wind.duration) windPlaying = false;
     }
-    const speed = windOn ? windSpeedAt(doc.wind, windTime) : 0;
-    viewport.update(dt, now / 1000, playingGrowth ? 0 : speed);
+    const windParam = new URLSearchParams(location.search).get("wind");
+    const forcedWind = windParam == null ? Number.NaN : Number(windParam);
+    const speed = windOn ? (Number.isFinite(forcedWind) ? Math.max(0, forcedWind) : windSpeedAt(doc.wind, windTime)) : 0;
+    viewport.update(dt, now / 1000, playingGrowth ? 0 : speed, windTime);
     drawTimeline();
+    if (Number.isFinite(forcedWind)) $("#windReadout").textContent = `${speed.toFixed(1)} m/s  ${windTime.toFixed(1)} / ${doc.wind.duration.toFixed(1)} s`;
     requestAnimationFrame(loop);
   };
   resize();

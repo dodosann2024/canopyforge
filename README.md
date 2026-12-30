@@ -1,57 +1,113 @@
-# 冠层工坊 CanopyForge
+# CanopyForge
 
-冠层工坊是一个独立的开源浏览器应用，用于**单株树木的逐年程序化生长**和**层级风力模拟**。界面默认简体中文，可切换英文。
+CanopyForge is an MIT library for procedural tree growth, hierarchical wind, and falling leaves in Three.js. The growth simulation runs without a renderer. The editor in this repository is a demo built on the public API.
 
-它根据公开的树木生长思路自行实现：芽的逐年伸长与分枝、光照竞争与遮荫、向光性等转向、重力弯曲，以及管道模型增粗。它不是任何现有商业或未公开软件的源码移植。
+冠层工坊是一个 MIT 许可的程序化树木库，用于 Three.js 中的逐年生长、层级风力和落叶。生长模拟可以脱离渲染单独使用。本仓库中的编辑器是基于公开 API 的演示。
 
-## 功能
-
-- 由种子决定的逐年生长，结果可复现
-- 树种预设：悬铃木、橡树、松树、桦树、柳树
-- 生长回放：先显示骨架并按年推进，完成后长出叶片
-- 修改参数后自动重新生长
-- 细节面板：搜索、分组参数，所有暴露控件都会影响模拟或叶片形态
-- 实时风力：枝条顺风弯曲并摆动，子枝继承父枝运动，叶片颤动且保持附着
-- 底部风速时间轴：播放/暂停、循环、拖动播放头、添加/删除/拖动阵风，显示峰值与时长
-- 视口：影棚与户外环境、地面网格、阴影、高度标尺与人体比例、统计信息、骨架/叶片切换
-- 轨道旋转、平移、缩放，`F` 框显树木
-- 保存/载入 `.canopy` 设置文件，导出 GLB
-
-## 运行
-
-需要 Node.js 20 或更高版本。
+## Quick start
 
 ```bash
 npm install
+npm run build
 npm run dev
 ```
 
-浏览器打开提示的本地地址。生产构建：
+The demo opens at the local Vite URL. `npm test` checks deterministic growth, crown response, wind sampling, and leaf fall. `npm run pack:check` installs the packed library into a separate project and imports it.
 
-```bash
-npm run build
-npm run preview
+## Preview
+
+These images are rendered by this repository.
+
+![Mature sycamore](docs/preview/mature.png)
+
+![Skeleton](docs/preview/skeleton.png)
+
+![Mid growth](docs/preview/midgrowth.png)
+
+![Strong wind](docs/preview/wind.png)
+
+![Autumn leaf fall](docs/preview/autumn.png)
+
+A short preview of staged growth, strong wind, and autumn leaf fall is in `docs/preview/growth_wind_leaf_fall.mp4`.
+
+```js
+import * as THREE from "three";
+import { createTree, growTree, defaultParams } from "canopyforge";
+
+// Simulation only. No renderer required.
+const grown = growTree(defaultParams("sycamore"), { quality: "medium" });
+
+// Render into an existing scene.
+const tree = createTree({ species: "oak", seed: 2, age: 28, quality: "high" });
+scene.add(tree.object);
+tree.setWind({ direction: [1, 0, 0.25], strength: 8 });
+tree.setSeason(0.7);
+tree.setLeafFall({ enabled: true, mode: "autumn", rate: 1.2 });
+
+function frame(dt, time) {
+  tree.update(dt, time);
+}
 ```
 
-生长核心与界面分离，位于 `src/core/`，可单独复用。`npm test` 会检查生长的确定性，以及分枝角度对冠幅的影响。
+`three` is a peer dependency. The published build is ESM.
 
-## 文件格式
+## API
 
-`.canopy` 是 JSON 文档，包含格式名 `canopyforge`、版本号、生长参数、风力曲线和视图选项。
+### Simulation
 
-## 操作
+- `growTree(params, { quality })` returns nodes, leaves, yearly snapshots, height, bounds, and timing.
+- `sampleGrowth(result, year)` interpolates the skeleton at a fractional year.
+- `defaultParams(species)` returns a preset for `sycamore`, `oak`, `pine`, `birch`, or `willow`.
+- Quality is `low`, `medium`, or `high`. It changes node and leaf budgets, not the random seed.
 
-- 拖拽视口：旋转
-- 中键拖拽：平移
-- 滚轮：缩放
-- `F`：框显树木
-- 空格：播放/暂停风力
-- 时间轴：点击选择阵风，拖动改变时刻与峰值，滚轮改变时长，`Delete` 删除
+Growth is deterministic for a given seed and parameter set. Each year, buds extend, lateral branches compete for light, shaded twigs are shed, and the pipe model thickens the wood.
 
-## 许可
+### Tree
 
-MIT。第三方许可见 `THIRD_PARTY_NOTICES.md`。树皮、叶片和地面纹理均为程序生成。
+`createTree(options)` grows a tree and returns a `Tree`.
 
-## English
+- `tree.object` is a `THREE.Group` you add to your scene.
+- `tree.update(dt, time)` advances growth playback, wind, and falling leaves.
+- `tree.setGrowthTime(year)` shows the skeleton and foliage at a fractional age.
+- `tree.playGrowth(yearsPerSecond)` animates extension, thickening, and leaf unfurling.
+- `tree.setWind({ direction, strength, curve, time, enabled })` sets direction, steady speed, or a gust curve.
+- `tree.setSeason(0..1)` shifts foliage from summer green toward autumn color.
+- `tree.setLeafFall({ enabled, mode, rate, gustThreshold, maxAirborne })` controls shedding. `occasional` drops a few leaves; `autumn` defoliates as the season advances. Stronger gusts detach more leaves. Fallen leaves flutter, drift, and settle.
+- `tree.regrowFoliage()` restores attached leaves and clears fallen ones.
+- `tree.defoliateToSeason()` detaches leaves immediately until the attached fraction matches the current autumn season.
+- `tree.setDisplay("leafy" | "skeleton")` switches the view.
+- `tree.getStats()` reports age, height, nodes, and triangle counts.
+- `tree.dispose()` releases geometries, materials, and textures. Remove `tree.object` from the scene if you still hold it.
 
-CanopyForge is an MIT-licensed browser app for year-by-year procedural tree growth and hierarchical wind. The growth core lives in `src/core/` and does not depend on the UI. Settings are saved as `.canopy` files; trees can be exported as GLB.
+Several `Tree` instances can share one scene. Each keeps its own wind and leaf-fall state.
+
+### Files
+
+The demo saves settings as `.canopy` JSON (`format: "canopyforge"`) and can export a GLB. Bark, leaf, and ground textures are generated procedurally.
+
+## Demo
+
+`npm run dev` starts the editor demo: species presets, growth playback, a searchable parameter panel, wind timeline, autumn leaf fall, and GLB export. The interface defaults to Simplified Chinese and can switch to English.
+
+## 中文说明
+
+```bash
+npm install
+npm run build
+npm run dev
+```
+
+- `growTree` 只做生长模拟，不依赖渲染。
+- `createTree` 生成可加入现有 Three.js 场景的树木。
+- `setWind` 控制风向、风速或阵风曲线。
+- `setSeason` 与 `setLeafFall` 控制秋色和落叶，`regrowFoliage` 重新长叶。
+- `quality` 可选 `low`、`medium`、`high`。
+- 同一场景可以放置多棵树。用完后调用 `dispose()`。
+
+演示支持参数修改后重新生长、骨架与叶片切换、风力时间轴、保存 `.canopy` 和导出 GLB。
+
+预览图由本仓库渲染：成熟树、骨架、生长中、强风和秋日落叶，见上方 Preview。
+
+## License
+
+MIT. See `LICENSE` and `THIRD_PARTY_NOTICES.md`.

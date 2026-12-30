@@ -1,14 +1,15 @@
 import { growTree } from "./grow";
-import type { TreeParams } from "./types";
+import type { Quality, TreeParams } from "./types";
 
 export interface GrowRequest {
   id: number;
   params: TreeParams;
+  quality?: Quality;
 }
 
 self.onmessage = (ev: MessageEvent<GrowRequest>) => {
-  const { id, params } = ev.data;
-  const result = growTree(params);
+  const { id, params, quality } = ev.data;
+  const result = growTree(params, { quality });
   const snapshots = result.snapshots.map((s) => ({
     year: s.year,
     nodeCount: s.nodeCount,
