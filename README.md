@@ -94,9 +94,9 @@ Quality changes how a tree is drawn, never its shape. For the default 40-year sy
 
 | Quality | Triangles | Leaves | Simulated joints | Suggested shadow map |
 | --- | --- | --- | --- | --- |
-| `low` | 1.3 M | 376 k | 2000 | 1024 |
-| `medium` (default) | 2.5 M | 677 k | 4500 | 2048 |
-| `high` | 7.6 M | 1.35 M | 8000 | 4096 |
+| `low` | 1.5 M | 432 k | 2000 | 1024 |
+| `medium` (default) | 2.8 M | 778 k | 4500 | 2048 |
+| `high` | 8.5 M | 1.56 M | 8000 | 4096 |
 
 `high` is meant for stills, close-ups, and strong GPUs.
 
