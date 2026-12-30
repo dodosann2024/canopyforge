@@ -44,8 +44,23 @@ export const LOOKS: Record<EnvironmentId, Look> = {
   },
 };
 
-/** Gradient sky. Writes zero velocity so the background never smears. */
-export function makeSky(): THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial> {
+/**
+ * Three.js mixes fog in after tone mapping when it draws straight to the screen.
+ * This is the fog colour that then meets a tone-mapped sky without a seam.
+ */
+export function toneMapped(color: THREE.Color, exposure: number): THREE.Color {
+  const k = exposure / 0.6;
+  const { r, g, b } = color;
+  const fit = (v: number): number => (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.432951) + 0.238081);
+  const x = fit(k * (0.59719 * r + 0.35458 * g + 0.04823 * b));
+  const y = fit(k * (0.076 * r + 0.90834 * g + 0.01566 * b));
+  const z = fit(k * (0.0284 * r + 0.13383 * g + 0.83777 * b));
+  const clamp = (v: number): number => Math.min(1, Math.max(0, v));
+  return new THREE.Color(clamp(1.60475 * x - 0.53108 * y - 0.07367 * z), clamp(-0.10208 * x + 1.10813 * y - 0.00605 * z), clamp(-0.00327 * x - 0.07276 * y + 1.07602 * z));
+}
+
+/** Gradient sky. With `velocity` it also writes zero motion, so the background never smears. */
+export function makeSky(velocity: boolean): THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial> {
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
@@ -63,7 +78,7 @@ export function makeSky(): THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial
       }
     `,
     fragmentShader: /* glsl */ `
-      layout(location = 1) out highp vec4 cfVelocity;
+      ${velocity ? "layout(location = 1) out highp vec4 cfVelocity;" : ""}
       uniform vec3 uZenith;
       uniform vec3 uHorizon;
       uniform vec3 uBelow;
@@ -73,7 +88,9 @@ export function makeSky(): THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial
         vec3 c = mix(uHorizon, uZenith, pow(smoothstep(0.0, 0.75, h), 0.65));
         c = mix(c, uBelow, smoothstep(0.0, -0.05, h));
         gl_FragColor = vec4(c, 1.0);
-        cfVelocity = vec4(0.0, 0.0, 1000.0, 1.0);
+        ${velocity ? "cfVelocity = vec4(0.0, 0.0, 1000.0, 1.0);" : ""}
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   });
@@ -90,7 +107,7 @@ export interface Ground {
 }
 
 /** Ground disc with a one-metre grid drawn unlit in the shader, so it shows through the shadow and distant lines fade instead of aliasing. */
-export function makeGround(view: VelocityUniforms): Ground {
+export function makeGround(view: VelocityUniforms | null): Ground {
   const line = { value: new THREE.Color() };
   const strength = { value: 0 };
   const material = new THREE.MeshLambertMaterial();
@@ -115,7 +132,7 @@ export function makeGround(view: VelocityUniforms): Ground {
         #include <opaque_fragment>`,
       );
   };
-  addVelocity(material, view);
+  if (view) addVelocity(material, view);
   const mesh = new THREE.Mesh(new THREE.CircleGeometry(260, 96), material);
   mesh.rotation.x = -Math.PI / 2;
   mesh.receiveShadow = true;

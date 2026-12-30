@@ -1,6 +1,6 @@
 export type SpeciesId = "sycamore" | "oak" | "pine" | "birch" | "willow";
 export type LeafForm = "cards" | "needles" | "clusters";
-export type Quality = "low" | "medium" | "high";
+export type Quality = "mobile" | "low" | "medium" | "high";
 
 export interface TreeParams {
   species: SpeciesId;

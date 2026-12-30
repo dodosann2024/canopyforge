@@ -99,6 +99,16 @@ const zh: Record<string, string> = {
   saved: "已保存",
   exported: "已导出 GLB",
   invalid: "无法读取该文件",
+  menu: "菜单",
+  close: "收起",
+  switchLang: "English",
+  autumnShort: "秋叶",
+  regrowShort: "长叶",
+  frameShort: "框显",
+  triangles: "三角形",
+  building: "正在生成树木",
+  hintTouch: "单指旋转，双指缩放和平移",
+  helpTouch: "单指旋转，双指缩放和平移。在风力曲线上拖动圆点可改变阵风的时间和强度，拖动选中区域的两端可改变时长，点按空白处可移动播放位置。",
   viewport: "视口",
 };
 
@@ -201,6 +211,16 @@ const en: Record<string, string> = {
   saved: "Saved",
   exported: "Exported GLB",
   invalid: "Could not read that file",
+  menu: "Menu",
+  close: "Close",
+  switchLang: "中文",
+  autumnShort: "Autumn",
+  regrowShort: "Regrow",
+  frameShort: "Frame",
+  triangles: "triangles",
+  building: "Building the tree",
+  hintTouch: "One finger orbits, two fingers zoom and pan",
+  helpTouch: "One finger orbits, two fingers zoom and pan. On the wind curve, drag a dot to change when a gust comes and how strong it is, drag the ends of the selected band to change its length, and tap elsewhere to move the playhead.",
   viewport: "Viewport",
 };
 
