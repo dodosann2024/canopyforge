@@ -1,6 +1,7 @@
 import { applySpecies, clampParam, cloneParams, defaultParams, PARAM_LIMITS } from "../core/params";
 import { SPECIES_IDS } from "../core/species";
-import type { GrowResult, LeafForm, SpeciesId, TreeParams, WindKeyframe } from "../core/types";
+import { QUALITY_BUDGET } from "../core/quality";
+import type { GrowResult, LeafForm, Quality, SpeciesId, TreeParams, WindKeyframe } from "../core/types";
 import { nextGustId, sampleWindCurve, windSpeedAt } from "../core/windclip";
 import {
   CANOPY_EXT,
@@ -12,7 +13,11 @@ import {
 } from "../io/canopy";
 import { exportGlb } from "../io/glb";
 import { Viewport } from "../render/viewport";
+import type { GrowReply } from "../core/growWorker";
+import { NARROW, readDevice } from "./device";
 import { I18n } from "./i18n";
+import { svgIcon } from "./icons";
+import { dragGust, hitGust, touchScale, type WindHit, type WindPlot } from "./windTouch";
 
 type NumKey = Exclude<keyof TreeParams, "species" | "leafForm">;
 
@@ -56,6 +61,20 @@ const UNITS: Partial<Record<NumKey, string>> = {
   turnRandom: "°",
 };
 
+/** Tools of the compact toolbar and their labels. */
+const COMPACT_TOOLS = [
+  ["skeleton", "skeleton"],
+  ["studio", "studio"],
+  ["wind", "wind"],
+  ["autumn", "autumnShort"],
+  ["regrow", "regrowShort"],
+  ["frame", "frameShort"],
+  ["grid", "grid"],
+  ["ruler", "ruler"],
+];
+
+const isQuality = (value: string | null): value is Quality => value !== null && value in QUALITY_BUDGET;
+
 export function startApp(root: HTMLElement): void {
   const i18n = new I18n();
   let doc = createDocument();
@@ -66,6 +85,11 @@ export function startApp(root: HTMLElement): void {
   let windTime = 0;
   let windPlaying = true;
   let selectedGust: string | null = null;
+  const device = readDevice();
+  const narrow = matchMedia(NARROW);
+  /** Phone and tablet layout. Desktop windows get it too once they are too small for the full one. */
+  let compact = device.touch || narrow.matches;
+  let sheetOpen = false;
   let drag: null | { kind: "gust" | "scrub"; id?: string; ox: number; oy: number } = null;
   const logs: string[] = [];
 
@@ -77,11 +101,17 @@ export function startApp(root: HTMLElement): void {
         <div class="viewport-wrap" id="viewport">
           <div class="stats" id="stats"></div>
           <div class="ruler-label" id="rulerLabel"></div>
+          <div class="loading hidden" id="loading" role="status">
+            <div class="loading-row"><span class="spinner"></span><span id="loadingText"></span></div>
+            <div class="loading-bar"><i id="loadingBar"></i></div>
+            <div class="loading-hint" id="loadingHint"></div>
+          </div>
         </div>
         <aside class="side">
           <div class="tabs">
             <button data-tab="details" class="active"></button>
             <button data-tab="log"></button>
+            <button class="sheet-close" id="sheetClose">${svgIcon("close")}</button>
           </div>
           <div class="panel" id="details"></div>
           <div class="panel log hidden" id="log"></div>
@@ -106,8 +136,8 @@ export function startApp(root: HTMLElement): void {
   `;
 
   const viewportEl = root.querySelector("#viewport") as HTMLElement;
-  const viewport = new Viewport(viewportEl);
-  const worker = new Worker(new URL("../core/growWorker.ts", import.meta.url), { type: "module" });
+  const viewport = new Viewport(viewportEl, { lite: device.touch });
+  let worker: Worker | null = null;
 
   const $ = <T extends HTMLElement>(sel: string) => root.querySelector(sel) as T;
 
@@ -119,30 +149,60 @@ export function startApp(root: HTMLElement): void {
 
   function requestGrow(animate: boolean): void {
     const id = ++growId;
+    showLoading(0);
     playingGrowth = animate;
     growthYear = 0;
     result = null;
     $("#statusLeft").textContent = i18n.t("growing");
     if (new URLSearchParams(location.search).get("view") !== "leafy") viewport.setLeafy(false);
     const qualityParam = new URLSearchParams(location.search).get("quality");
-    if (qualityParam === "low" || qualityParam === "medium" || qualityParam === "high") viewport.setQuality(qualityParam);
+    viewport.setQuality(isQuality(qualityParam) ? qualityParam : device.quality);
+    // A new worker per tree drops growth that is no longer wanted and hands its memory back.
+    worker?.terminate();
+    worker = new Worker(new URL("../core/growWorker.ts", import.meta.url), { type: "module" });
+    worker.onerror = onGrowError;
+    worker.onmessage = onGrown;
     worker.postMessage({ id, params: cloneParams(doc.params) });
     log(`${i18n.t("growing")} ${doc.params.species} seed=${doc.params.seed} age=${doc.params.age}`);
   }
 
-  worker.onerror = (err) => {
+  function onGrowError(err: ErrorEvent): void {
     log(`worker error: ${err.message}`);
     $("#statusLeft").textContent = err.message;
-  };
-  worker.onmessage = (ev: MessageEvent<{ id: number; result: GrowResult }>) => {
-    if (ev.data.id !== growId) return;
-    result = ev.data.result;
-    if (!playingGrowth) {
-      finishGrowth();
-    } else {
-      viewport.playGrowth(result);
+    showLoading(null);
+  }
+
+  function onGrown({ data }: MessageEvent<GrowReply>): void {
+    if (data.id !== growId) return;
+    const grown = data.result;
+    if (!grown) {
+      // Later years have more branches to simulate and take longer.
+      showLoading(((data.year ?? 0) / doc.params.age) ** 2 * 0.9);
+      return;
     }
-  };
+    worker?.terminate();
+    worker = null;
+    const build = (): void => {
+      if (data.id !== growId) return;
+      result = grown;
+      if (playingGrowth) viewport.playGrowth(result);
+      else finishGrowth();
+      showLoading(null);
+    };
+    if (!compact) return build();
+    // Building the meshes blocks the page for a moment, so let the message appear first.
+    showLoading(0.95);
+    requestAnimationFrame(() => setTimeout(build, 0));
+  }
+
+  /** Growth progress from 0 to 1 over the viewport of the compact layout, null when done. */
+  function showLoading(progress: number | null): void {
+    $("#loading").classList.toggle("hidden", progress === null);
+    if (progress === null) return;
+    $("#loadingText").textContent = i18n.t(progress < 0.95 ? "growing" : "building");
+    $("#loadingBar").style.transform = `scaleX(${Math.max(0.03, progress)})`;
+    $("#loadingHint").textContent = i18n.t("hintTouch");
+  }
 
   function finishGrowth(): void {
     if (!result) return;
@@ -158,6 +218,8 @@ export function startApp(root: HTMLElement): void {
     }
     const growthParam = Number(boot.get("growth"));
     if (Number.isFinite(growthParam) && growthParam > 0) {
+      // A light viewport has already dropped what earlier years need.
+      viewport.clearTree();
       viewport.showGrowth(result, growthParam);
       viewport.setLeafy(boot.get("view") !== "skeleton");
       viewport.frameTree();
@@ -181,6 +243,15 @@ export function startApp(root: HTMLElement): void {
       return;
     }
     const poly = viewport.getStats();
+    if (compact) {
+      const year = playingGrowth ? Math.min(Math.max(1, Math.round(growthYear)), result.age) : result.age;
+      const height = playingGrowth ? result.heights[year] : result.height;
+      const size = `${i18n.t("height")} ${height.toFixed(1)} m`;
+      stats.textContent = playingGrowth
+        ? `${i18n.t("yearN", { n: year })} / ${result.age}\n${size}`
+        : `${size}\n${i18n.t("triangles")} ${poly.total.toLocaleString()}`;
+      return;
+    }
     if (playingGrowth || !doc.view.leafy) {
       const year = Math.min(Math.max(1, Math.round(growthYear)), result.age);
       stats.textContent =
@@ -219,10 +290,14 @@ export function startApp(root: HTMLElement): void {
       ["window", [["details", () => showTab("details")], ["log", () => showTab("log")]]],
       ["help", [["help", showHelp]]],
     ];
+    const help: [string, () => void] = ["help", showHelp];
+    if (compact) menus.splice(0, menus.length, ["menu", [...menus[0][1], ...menus[1][1], ["switchLang", switchLang], help]]);
     $("#menubar").innerHTML =
-      menus.map(([name]) => `<div class="menu" data-menu="${name}"><button>${i18n.t(name)}</button><div class="menu-pop"></div></div>`).join("") +
-      `<button class="tool" id="langBtn" style="margin-left:auto">${i18n.t("lang")}</button>` +
-      `<span class="doc-name">${doc.name}</span>`;
+      menus.map(([name]) => `<div class="menu" data-menu="${name}"><button${name === "menu" ? ` aria-label="${i18n.t("menu")}">${svgIcon("menu")}` : `>${i18n.t(name)}`}</button><div class="menu-pop"></div></div>`).join("") +
+      (compact
+        ? `<span class="title" id="title"></span><button class="sheet-btn" id="sheetBtn">${svgIcon("sliders")}<span>${i18n.t("details")}</span></button>`
+        : `<button class="tool" id="langBtn" style="margin-left:auto">${i18n.t("lang")}</button>` +
+          `<span class="doc-name">${doc.name}</span>`);
     for (const [name, items] of menus) {
       const pop = root.querySelector(`[data-menu="${name}"] .menu-pop`)!;
       pop.innerHTML = items.map(([key], i) => `<button data-act="${name}-${i}">${i18n.t(key)}</button>`).join("");
@@ -233,12 +308,11 @@ export function startApp(root: HTMLElement): void {
         });
       });
     }
-    $("#langBtn").addEventListener("click", () => {
-      i18n.toggle();
-      renderChrome();
-      rebuildDetails();
-      refreshStats();
-    });
+    if (compact) $("#sheetBtn").addEventListener("click", () => openSheet(!sheetOpen));
+    else $("#langBtn").addEventListener("click", switchLang);
+    $("#sheetClose").setAttribute("aria-label", i18n.t("close"));
+    openSheet(sheetOpen);
+    syncTitle();
     root.querySelectorAll(".menu > button").forEach((btn) => {
       btn.addEventListener("click", (e) => {
         const menu = (e.currentTarget as HTMLElement).parentElement!;
@@ -248,7 +322,8 @@ export function startApp(root: HTMLElement): void {
       });
     });
 
-    $("#toolbar").innerHTML = [
+    $("#toolbar").innerHTML = compact ? COMPACT_TOOLS.map(([id, key]) =>
+      `<button class="tool" data-tool="${id}">${svgIcon(id)}<span>${i18n.t(key)}</span></button>`).join("") : [
       ["skeleton", "skeleton"],
       ["leafy", "leafy"],
       ["grid", "grid"],
@@ -264,11 +339,12 @@ export function startApp(root: HTMLElement): void {
     $("#toolbar").querySelectorAll("[data-tool]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const id = (btn as HTMLElement).dataset.tool!;
-        if (id === "skeleton") setLeafy(false);
+        // The compact toolbar has one switch for each of these pairs.
+        if (id === "skeleton") setLeafy(compact && !doc.view.leafy);
         if (id === "leafy") setLeafy(true);
         if (id === "grid") { gridOn = !gridOn; viewport.setGrid(gridOn); }
         if (id === "ruler") { rulerOn = !rulerOn; viewport.setRuler(rulerOn); }
-        if (id === "studio") setEnv("studio");
+        if (id === "studio") setEnv(compact && doc.view.environment === "studio" ? "outdoor" : "studio");
         if (id === "outdoor") setEnv("outdoor");
         if (id === "wind") { windOn = !windOn; viewport.setWindEnabled(windOn); }
         if (id === "blur") { blurOn = !blurOn; viewport.setMotionBlur(blurOn); }
@@ -287,7 +363,7 @@ export function startApp(root: HTMLElement): void {
       });
     });
 
-    root.querySelectorAll(".tabs button").forEach((btn) => {
+    root.querySelectorAll(".tabs [data-tab]").forEach((btn) => {
       const tab = (btn as HTMLElement).dataset.tab!;
       btn.textContent = i18n.t(tab);
       btn.addEventListener("click", () => showTab(tab));
@@ -295,12 +371,41 @@ export function startApp(root: HTMLElement): void {
     $("#statusRight").textContent = i18n.t("hint");
     $("#stormLbl").textContent = i18n.t("storm");
     $("#windyLbl").textContent = i18n.t("windy");
-    $("#playBtn").textContent = windPlaying ? "❚❚" : "▶";
+    syncPlay();
     syncTools();
   }
 
+  function switchLang(): void {
+    i18n.toggle();
+    renderChrome();
+    rebuildDetails();
+    refreshStats();
+  }
+
+  function syncTitle(): void {
+    if (compact) $("#title").textContent = `${i18n.t(doc.params.species)} · ${doc.params.age} ${i18n.t("years")}`;
+  }
+
+  /** The selector keeps the play sign from turning into an emoji. */
+  function syncPlay(): void {
+    $("#playBtn").textContent = windPlaying ? "❚❚" : "▶\uFE0E";
+  }
+
+  /** The parameter panel: a bottom sheet in portrait, a drawer in landscape. */
+  function openSheet(open: boolean): void {
+    sheetOpen = open;
+    root.querySelector(".shell")!.classList.toggle("sheet-open", open);
+    root.querySelector("#sheetBtn")?.setAttribute("aria-expanded", String(open));
+  }
+
+  function applyLayout(): void {
+    root.querySelector(".shell")!.classList.toggle("compact", compact);
+    document.documentElement.classList.toggle("compact-page", compact);
+  }
+
   let gridOn = true;
-  let rulerOn = true;
+  // There is no room beside the tree for the ruler on a phone, so it starts off there.
+  let rulerOn = !compact;
   let windOn = true;
   let blurOn = true;
   let autumnOn = false;
@@ -344,7 +449,7 @@ export function startApp(root: HTMLElement): void {
   }
 
   function showTab(tab: string): void {
-    root.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", (b as HTMLElement).dataset.tab === tab));
+    root.querySelectorAll(".tabs [data-tab]").forEach((b) => b.classList.toggle("active", (b as HTMLElement).dataset.tab === tab));
     $("#details").classList.toggle("hidden", tab !== "details");
     $("#log").classList.toggle("hidden", tab !== "log");
   }
@@ -365,7 +470,7 @@ export function startApp(root: HTMLElement): void {
   function showHelp(): void {
     const modal = document.createElement("div");
     modal.className = "help-modal";
-    modal.innerHTML = `<div class="help-card"><h3>${i18n.t("app")}</h3><p>${i18n.t("helpBody")}</p><button id="helpClose">OK</button></div>`;
+    modal.innerHTML = `<div class="help-card"><h3>${i18n.t("app")}</h3><p>${i18n.t("helpBody")}</p>${compact ? `<p>${i18n.t("helpTouch")}</p>` : ""}<button id="helpClose">OK</button></div>`;
     modal.addEventListener("click", (e) => {
       if (e.target === modal || (e.target as HTMLElement).id === "helpClose") modal.remove();
     });
@@ -387,7 +492,9 @@ export function startApp(root: HTMLElement): void {
     const rows = (keys: NumKey[]) =>
       keys.map((key) => {
         const unit = UNITS[key] ? ` ${UNITS[key]}` : "";
-        return `<div class="row" data-key="${key}"><label>${i18n.t(key)}</label><input type="number" data-param="${key}" value="${formatValue(key, doc.params[key])}" step="${PARAM_LIMITS[key].step}" min="${PARAM_LIMITS[key].min}" max="${PARAM_LIMITS[key].max}" title="${unit}" /></div>`;
+        const range = `min="${PARAM_LIMITS[key].min}" max="${PARAM_LIMITS[key].max}" step="${PARAM_LIMITS[key].step}"`;
+        const slider = compact ? `<input type="range" data-slide="${key}" value="${doc.params[key]}" ${range} aria-label="${i18n.t(key)}" />` : "";
+        return `<div class="row" data-key="${key}"><label>${i18n.t(key)}</label>${slider}<input type="number"${compact ? ' inputmode="decimal"' : ""} data-param="${key}" value="${formatValue(key, doc.params[key])}" step="${PARAM_LIMITS[key].step}" min="${PARAM_LIMITS[key].min}" max="${PARAM_LIMITS[key].max}" title="${unit}" /></div>`;
       }).join("");
     panel.innerHTML = `
       <div class="details-head">
@@ -400,7 +507,7 @@ export function startApp(root: HTMLElement): void {
         ${rows(TREE_KEYS)}
       </details>
       <details class="group" open data-group="trunk"><summary>${i18n.t("trunk")}</summary>${rows(TRUNK_KEYS)}</details>
-      <details class="group" open data-group="advanced"><summary><span>${i18n.t("advanced")}</span><span>${ADV_KEYS.length + 5} ${i18n.t("values")}</span></summary>${rows(ADV_KEYS)}</details>
+      <details class="group" ${compact ? "" : "open"} data-group="advanced"><summary><span>${i18n.t("advanced")}</span><span>${ADV_KEYS.length + 5} ${i18n.t("values")}</span></summary>${rows(ADV_KEYS)}</details>
     `;
     panel.querySelectorAll("[data-param]").forEach((el) => {
       el.addEventListener("change", onParam);
@@ -408,8 +515,17 @@ export function startApp(root: HTMLElement): void {
         el.addEventListener("pointerdown", (ev) => beginScrub(ev, el));
       }
     });
+    panel.querySelectorAll<HTMLInputElement>("[data-slide]").forEach((slider) => {
+      const key = slider.dataset.slide as NumKey;
+      const number = panel.querySelector(`[data-param="${key}"]`) as HTMLInputElement;
+      slider.addEventListener("input", () => (number.value = formatValue(key, Number(slider.value))));
+      slider.addEventListener("change", () => setParam(key, Number(slider.value), true));
+      number.addEventListener("change", () => (slider.value = String(doc.params[key])));
+    });
+    syncTitle();
     $("#paramSearch").addEventListener("input", () => {
       const q = ($("#paramSearch") as HTMLInputElement).value.trim().toLowerCase();
+      if (compact && q) panel.querySelectorAll("details").forEach((group) => (group.open = true));
       panel.querySelectorAll(".row").forEach((row) => {
         const key = (row as HTMLElement).dataset.key ?? "";
         const label = i18n.t(key).toLowerCase();
@@ -420,6 +536,8 @@ export function startApp(root: HTMLElement): void {
 
   let scrub: { key: NumKey; startX: number; startVal: number } | null = null;
   function beginScrub(ev: PointerEvent, input: HTMLInputElement): void {
+    // Fingers scroll the panel and use the sliders instead.
+    if (ev.pointerType === "touch") return;
     const key = input.dataset.param as NumKey;
     scrub = { key, startX: ev.clientX, startVal: doc.params[key] };
     input.setPointerCapture(ev.pointerId);
@@ -460,6 +578,7 @@ export function startApp(root: HTMLElement): void {
 
   function setParam(key: NumKey, value: number, growNow: boolean): void {
     doc.params[key] = clampParam(key, value) as never;
+    syncTitle();
     if (growNow) {
       window.clearTimeout(growTimer);
       growTimer = window.setTimeout(() => requestGrow(true), 80);
@@ -497,7 +616,7 @@ export function startApp(root: HTMLElement): void {
 
   $("#playBtn").addEventListener("click", () => {
     windPlaying = !windPlaying;
-    $("#playBtn").textContent = windPlaying ? "❚❚" : "▶";
+    syncPlay();
   });
   $("#loopBtn").addEventListener("click", () => {
     doc.wind.loop = !doc.wind.loop;
@@ -527,7 +646,30 @@ export function startApp(root: HTMLElement): void {
     return { x, y, t, speed };
   }
 
+  /** A drag on the compact timeline. The scale is held so the curve does not run away from the finger. */
+  let touch: null | { hit: WindHit | null; plot: WindPlot; start: WindKeyframe | null; from: [number, number] } = null;
+  function plot(): WindPlot {
+    return { width: canvas.clientWidth, height: canvas.clientHeight, scale: touch?.plot.scale ?? touchScale(doc.wind) };
+  }
+  function scrubTo(x: number): void {
+    windTime = Math.max(0, Math.min(doc.wind.duration, (x / canvas.clientWidth) * doc.wind.duration));
+  }
+
   canvas.addEventListener("pointerdown", (ev) => {
+    if (compact) {
+      if (touch) return;
+      const { x, y } = canvasPos(ev);
+      const hit = hitGust(doc.wind, plot(), selectedGust, x, y);
+      touch = { hit, plot: plot(), start: hit && { ...hit.gust }, from: [x, y] };
+      selectedGust = hit?.gust.id ?? null;
+      if (!hit) {
+        windPlaying = false;
+        syncPlay();
+        scrubTo(x);
+      }
+      canvas.setPointerCapture(ev.pointerId);
+      return;
+    }
     const p = canvasPos(ev);
     let hit: WindKeyframe | null = null;
     let best = 0.28;
@@ -546,11 +688,17 @@ export function startApp(root: HTMLElement): void {
       drag = { kind: "scrub", ox: p.x, oy: p.y };
       windTime = Math.max(0, Math.min(doc.wind.duration, p.t));
       windPlaying = false;
-      $("#playBtn").textContent = "▶";
+      syncPlay();
     }
     canvas.setPointerCapture(ev.pointerId);
   });
   canvas.addEventListener("pointermove", (ev) => {
+    if (touch && canvas.hasPointerCapture(ev.pointerId)) {
+      const { x, y } = canvasPos(ev);
+      if (touch.hit) dragGust(doc.wind, touch.plot, touch.hit, touch.start!, touch.from, [x, y]);
+      else scrubTo(x);
+      return;
+    }
     if (!drag) return;
     const p = canvasPos(ev);
     if (drag.kind === "scrub") {
@@ -562,9 +710,12 @@ export function startApp(root: HTMLElement): void {
       g.peak = Math.max(1, Math.min(72, p.speed));
     }
   });
-  canvas.addEventListener("pointerup", () => {
-    drag = null;
-  });
+  for (const end of ["pointerup", "pointercancel"] as const) {
+    canvas.addEventListener(end, (ev) => {
+      drag = null;
+      if (canvas.hasPointerCapture(ev.pointerId)) touch = null;
+    });
+  }
   canvas.addEventListener("wheel", (ev) => {
     if (!selectedGust) return;
     ev.preventDefault();
@@ -590,6 +741,7 @@ export function startApp(root: HTMLElement): void {
     let maxSpeed = 22;
     for (const g of doc.wind.gusts) maxSpeed = Math.max(maxSpeed, g.peak * 1.2, windSpeedAt(doc.wind, g.time) * 1.05);
     maxSpeed = Math.min(80, Math.max(22, maxSpeed));
+    if (compact) maxSpeed = plot().scale;
     const xOf = (t: number) => (t / doc.wind.duration) * w;
     const yOf = (s: number) => h - (s / maxSpeed) * (h - 8) - 4;
 
@@ -597,6 +749,14 @@ export function startApp(root: HTMLElement): void {
     if (selected) {
       ctx.fillStyle = "rgba(216,162,74,0.18)";
       ctx.fillRect(xOf(selected.time - selected.length / 2), 0, xOf(selected.length), h);
+      if (compact) {
+        ctx.fillStyle = "#d8a24a";
+        for (const side of [-0.5, 0.5]) {
+          ctx.beginPath();
+          ctx.roundRect(xOf(selected.time + selected.length * side) - 2.5, h / 2 - 12, 5, 24, 2.5);
+          ctx.fill();
+        }
+      }
     }
 
     const curve = sampleWindCurve(doc.wind, Math.max(64, Math.floor(w)));
@@ -640,7 +800,7 @@ export function startApp(root: HTMLElement): void {
       ctx.stroke();
       ctx.fillStyle = g.id === selectedGust ? "#e0a24a" : "#f2f2f2";
       ctx.beginPath();
-      ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+      ctx.arc(x, y, compact ? 7 : 4.5, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -654,22 +814,51 @@ export function startApp(root: HTMLElement): void {
     const speed = windSpeedAt(doc.wind, windTime);
     $("#windReadout").textContent = `${speed.toFixed(1)} m/s  ${windTime.toFixed(1)} / ${doc.wind.duration.toFixed(1)} s`;
     if (selected) {
-      $("#gustReadout").textContent = `${i18n.t("peak")} ${selected.peak.toFixed(2)} m/s   ${i18n.t("length")} ${selected.length.toFixed(1)} s`;
+      $("#gustReadout").textContent = compact
+        ? `${i18n.t("peak")} ${selected.peak.toFixed(1)} · ${i18n.t("length")} ${selected.length.toFixed(1)} s`
+        : `${i18n.t("peak")} ${selected.peak.toFixed(2)} m/s   ${i18n.t("length")} ${selected.length.toFixed(1)} s`;
     } else {
       $("#gustReadout").textContent = "";
     }
+    ($("#delGust") as HTMLButtonElement).disabled = compact && !selected;
   }
 
   function resize(): void {
     viewport.resize(viewportEl.clientWidth, viewportEl.clientHeight);
   }
-  window.addEventListener("resize", resize);
+  // Applied between frames, because resizing clears the canvas.
+  let resized = false;
+  new ResizeObserver(() => (resized = true)).observe(viewportEl);
+  narrow.addEventListener("change", () => {
+    const next = device.touch || narrow.matches;
+    if (next === compact) return;
+    compact = next;
+    applyLayout();
+    renderChrome();
+    rebuildDetails();
+    refreshStats();
+  });
+  $("#sheetClose").addEventListener("click", () => openSheet(false));
+  // Pull the sheet's header down, or the drawer's to the right, to put it away.
+  const header = root.querySelector(".tabs") as HTMLElement;
+  let pull: [number, number] | null = null;
+  header.addEventListener("pointerdown", (ev) => (pull = [ev.clientX, ev.clientY]));
+  header.addEventListener("pointermove", (ev) => {
+    if (!compact || !pull || Math.max(ev.clientX - pull[0], ev.clientY - pull[1]) < 48) return;
+    pull = null;
+    openSheet(false);
+  });
+  if (device.touch) {
+    // iOS Safari ignores user-scalable=no, and can leave the page shifted after the keyboard closes.
+    document.addEventListener("gesturestart", (ev) => ev.preventDefault());
+    document.addEventListener("focusout", () => window.scrollTo(0, 0));
+  }
   window.addEventListener("keydown", (ev) => {
     if (ev.key === "f" || ev.key === "F") viewport.frameTree();
     if (ev.key === " ") {
       ev.preventDefault();
       windPlaying = !windPlaying;
-      $("#playBtn").textContent = windPlaying ? "❚❚" : "▶";
+      syncPlay();
     }
     if ((ev.key === "Delete" || ev.key === "Backspace") && selectedGust && !(ev.target instanceof HTMLInputElement)) {
       doc.wind.gusts = doc.wind.gusts.filter((g) => g.id !== selectedGust);
@@ -680,8 +869,10 @@ export function startApp(root: HTMLElement): void {
     if (!(ev.target as HTMLElement).closest(".menu")) closeMenus();
   });
 
+  applyLayout();
   renderChrome();
   rebuildDetails();
+  viewport.setRuler(rulerOn);
   viewport.setEnvironment(doc.view.environment);
   const boot = new URLSearchParams(location.search);
   if (boot.get("view") === "skeleton") setLeafy(false);
@@ -724,7 +915,12 @@ export function startApp(root: HTMLElement): void {
     if (Number.isFinite(forcedWind)) $("#windReadout").textContent = `${speed.toFixed(1)} m/s  ${windTime.toFixed(1)} / ${doc.wind.duration.toFixed(1)} s`;
   };
   const loop = (now: number) => {
-    const dt = fixedDt > 0 ? fixedDt : Math.min(0.25, (now - last) / 1000);
+    if (resized) {
+      resized = false;
+      resize();
+      if (compact) viewport.reframe();
+    }
+    const dt = fixedDt > 0 ? fixedDt : Math.min(0.25, Math.max(0, now - last) / 1000);
     last = now;
     simTime += dt;
     stepFrame(dt, fixedDt > 0 ? simTime : now / 1000);
