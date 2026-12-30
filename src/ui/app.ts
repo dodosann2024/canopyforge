@@ -684,6 +684,12 @@ export function startApp(root: HTMLElement): void {
   rebuildDetails();
   viewport.setEnvironment(doc.view.environment);
   const boot = new URLSearchParams(location.search);
+  const speciesBoot = boot.get("species");
+  if (speciesBoot && SPECIES_IDS.includes(speciesBoot as SpeciesId)) {
+    doc.params = applySpecies(doc.params, speciesBoot as SpeciesId);
+    doc.name = `${doc.params.species}${CANOPY_EXT}`;
+    rebuildDetails();
+  }
   if (boot.get("view") === "skeleton") setLeafy(false);
   requestGrow(!boot.has("instant"));
   if (boot.has("season")) viewport.setSeason(Number(boot.get("season")));
@@ -744,6 +750,12 @@ export function startApp(root: HTMLElement): void {
           simTime += dt;
           stepFrame(dt, simTime);
         }
+      },
+      close: () => {
+        const url = new URL(location.href);
+        url.searchParams.set("close", "1");
+        history.replaceState(null, "", url);
+        viewport.frameTree();
       },
     };
     (window as unknown as { __canopyCapture: typeof captureApi }).__canopyCapture = captureApi;

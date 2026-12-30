@@ -72,6 +72,7 @@ export class Tree {
   private windTime = 0;
   private windTimeExternal = false;
   private clock = 0;
+  private motionBlur = 1;
   private disposed = false;
   private attachedCount: number;
   private skeletonMat: THREE.MeshStandardMaterial;
@@ -163,6 +164,11 @@ export class Tree {
     return this.growthPlaying;
   }
 
+  /** 0 disables foliage streaks; 1 is the default motion-blur amount. */
+  setMotionBlur(amount: number): void {
+    this.motionBlur = Math.max(0, Math.min(1.5, amount));
+  }
+
   setWind(control: WindControl): void {
     if (control.enabled !== undefined) this.windEnabled = control.enabled;
     if (control.direction) {
@@ -219,10 +225,12 @@ export class Tree {
     const leaves = this.result.leaves;
     const want = Math.round(target * leaves.length);
     let guard = 0;
-    while (this.attachedCount > want && guard < leaves.length) {
+    while (this.attachedCount > want && guard < leaves.length * 2) {
       const i = guard % leaves.length;
+      const strict = guard < leaves.length;
       guard++;
       if (attached[i * 4 + 2] < 0.5) continue;
+      if (strict && !this.prefersShed(i)) continue;
       this.detachLeaf(i, attached, this.currentWindSpeed());
     }
     attr.needsUpdate = true;
@@ -254,7 +262,14 @@ export class Tree {
     } else if (!this.growthPlaying) {
       this.writeNodes(this.wind.rest, this.currentRadii());
     }
-    setLeafMotion(this.built.leaves, this.clock, this.windEnabled ? speed : 0);
+    setLeafMotion(
+      this.built.leaves,
+      this.clock,
+      this.windEnabled ? speed : 0,
+      this.windDir.x,
+      this.windDir.z,
+      this.motionBlur,
+    );
     this.updateLeafFall(step, speed);
     this.syncFallingMesh();
   }
@@ -342,6 +357,7 @@ export class Tree {
         for (let k = 0; k < leaves.length && dropped < budget; k++) {
           const i = (start + k * 17) % leaves.length;
           if (attached[i * 4 + 2] < 0.5) continue;
+          if (!this.prefersShed(i)) continue;
           this.detachLeaf(i, attached, speed);
           dropped++;
         }
@@ -363,6 +379,24 @@ export class Tree {
     }
     if (dirty) attr.needsUpdate = true;
     stepLeafFall(this.fall, dt, this.windDir.x, this.windDir.z, speed, this.clock);
+  }
+
+  /** Interior and shaded leaves leave first, so autumn does not hollow the crown from the outside. */
+  private prefersShed(index: number): boolean {
+    const lf = this.result.leaves[index];
+    const height = Math.max(1, this.result.height);
+    const radial = Math.hypot(lf.x, lf.z);
+    let crown = 1;
+    const b = this.result.bounds;
+    crown = Math.max(crown, Math.hypot(Math.max(Math.abs(b.minX), Math.abs(b.maxX)), Math.max(Math.abs(b.minZ), Math.abs(b.maxZ))));
+    const interior = 1 - Math.min(1, radial / crown);
+    const shade = 1 - lf.light;
+    const low = 1 - Math.min(1, lf.y / height);
+    const score = shade * 0.5 + interior * 0.32 + low * 0.18;
+    const gate = this.season < 0.55 ? 0.42 : this.season < 0.8 ? 0.28 : 0.12;
+    if (score >= gate) return true;
+    // A minority of outer leaves still drop so the edge thins instead of staying a shell.
+    return ((index * 17) % 100) / 100 < 0.18 + this.season * 0.25;
   }
 
   private detachLeaf(index: number, attached: Float32Array, speed: number): void {

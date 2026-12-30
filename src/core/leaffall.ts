@@ -45,7 +45,7 @@ export const DEFAULT_LEAF_FALL: LeafFallOptions = {
   enabled: true,
   mode: "occasional",
   rate: 1,
-  gustThreshold: 11,
+  gustThreshold: 26,
   maxAirborne: 1800,
   seed: 1,
 };
@@ -88,8 +88,8 @@ export function foliageRetention(season: number): number {
 export function detachChance(options: LeafFallOptions, windSpeed: number, season: number, dt: number): number {
   if (!options.enabled) return 0;
   const gust = Math.max(0, windSpeed - options.gustThreshold);
-  const gustRate = gust * gust * 0.00055;
-  const breeze = options.mode === "occasional" ? 0.004 : 0.0015;
+  const gustRate = gust * gust * 0.00008;
+  const breeze = options.mode === "occasional" ? 0.0004 : 0.00025;
   const autumn = options.mode === "autumn" ? (1 - foliageRetention(season)) * 0.085 : 0;
   return Math.min(0.35, (breeze + gustRate + autumn) * options.rate * dt);
 }

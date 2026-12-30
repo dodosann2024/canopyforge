@@ -194,25 +194,86 @@ function thicken(nodes: TreeNode[], params: TreeParams): void {
   }
   // Root flare: the lowest trunk thickens toward the ground instead of ending in a collar.
   for (const n of nodes) {
-    if (!n.alive || n.order !== 0 || n.y > 1.7) continue;
-    const u = 1 - n.y / 1.7;
-    n.radius *= 1 + u * u * 0.55;
+    if (!n.alive || n.order !== 0 || n.y > 2.4) continue;
+    const u = 1 - n.y / 2.4;
+    n.radius *= 1 + u * u * 1.35;
   }
 }
 
-function pruneLowLimbs(nodes: TreeNode[], year: number): void {
-  if (year < 7) return;
+/** Horizontal reach of the leafy crown at a given height. Angle still widens or narrows it. */
+function crownRadiusAt(params: TreeParams, height: number, y: number): number {
+  const floor = crownFloor(params.species, params.age, height);
+  const bias = SPECIES[params.species].look.crownBias;
+  const angle = clamp(params.addAngle / 68, 0.42, 1.2);
+  const maxR = Math.max(2.0, height * 0.42 * bias * angle);
+  const top = Math.max(floor + 1.2, height);
+  const u = clamp((y - floor * 0.35) / Math.max(0.4, top - floor * 0.35), 0, 1);
+  if (params.species === "pine") return maxR * (1.02 - u * 0.78);
+  if (params.species === "willow") return maxR * (0.55 + 0.55 * Math.sin(Math.pow(u, 0.7) * Math.PI));
+  const profile = Math.sin(Math.pow(clamp(u, 0.02, 0.98), 0.78) * Math.PI);
+  return maxR * (0.34 + 0.66 * profile);
+}
+
+function containCrown(nodes: TreeNode[], params: TreeParams): void {
+  let height = 1;
+  for (const n of nodes) if (n.alive && n.y > height) height = n.y;
   const kids = childrenOf(nodes);
   const kill = (i: number): void => {
+    nodes[i].alive = false;
+    nodes[i].leaf = false;
+    for (const c of kids[i] ?? []) kill(c);
+  };
+  for (let i = 1; i < nodes.length; i++) {
+    const n = nodes[i];
+    if (!n.alive) continue;
+    if (n.order === 0 || n.y > height * 0.82) continue;
+    const limit = crownRadiusAt(params, height, n.y);
+    const radial = Math.hypot(n.x, n.z);
+    if (radial <= limit * 1.08) continue;
+    if (n.order <= 1 && radial < limit * 1.28) continue;
+    kill(i);
+  }
+}
+
+function crownFloor(species: TreeParams["species"], year: number, height: number): number {
+  const mature = species === "willow" ? 2.1 : species === "pine" ? 2.4 : species === "birch" ? 2.2 : 2.8;
+  const risen = 0.55 + year * 0.065;
+  return Math.min(mature, Math.max(1.15, risen), Math.max(1.05, height * 0.16));
+}
+
+function pruneLowLimbs(nodes: TreeNode[], year: number, species: TreeParams["species"]): void {
+  if (year < 5) return;
+  let height = 1;
+  for (const n of nodes) if (n.alive && n.y > height) height = n.y;
+  const floor = crownFloor(species, year, height);
+  if (height < floor + 1.4) return;
+  const kids = childrenOf(nodes);
+  const stem = new Uint8Array(nodes.length);
+  let cursor = 0;
+  stem[0] = 1;
+  while (cursor >= 0) {
+    let next = -1;
+    let best = -1;
+    for (const c of kids[cursor]) {
+      if (!nodes[c].alive || nodes[c].order !== 0) continue;
+      if (nodes[c].y >= nodes[next < 0 ? c : next].y && nodes[c].radius >= best) {
+        best = nodes[c].radius;
+        next = c;
+      }
+    }
+    if (next < 0) break;
+    stem[next] = 1;
+    cursor = next;
+  }
+  const kill = (i: number): void => {
+    if (stem[i]) return;
     nodes[i].alive = false;
     nodes[i].leaf = false;
     for (const c of kids[i]) kill(c);
   };
   for (let i = 1; i < nodes.length; i++) {
-    const n = nodes[i];
-    if (!n.alive || n.order === 0) continue;
-    const p = nodes[n.parent];
-    if (p && p.order === 0 && n.y < 1.55) kill(i);
+    if (!nodes[i].alive || stem[i]) continue;
+    if (nodes[i].y < floor) kill(i);
   }
 }
 
@@ -249,27 +310,91 @@ function sproutTwigs(
   maxNodes: number,
   passes: number,
 ): void {
+  let height = 1;
+  for (const n of nodes) if (n.alive && n.y > height) height = n.y;
+  const floor = crownFloor(params.species, params.age, height);
   for (let pass = 0; pass < passes; pass++) {
     const start = nodes.length;
-    const chance = (pass === 0 ? 0.96 : 0.84) * Math.min(1.25, params.detail);
+    const chance = (pass === 0 ? 0.9 : 0.72) * Math.min(1.15, params.detail);
     for (let i = 1; i < start && nodes.length < maxNodes; i++) {
       const n = nodes[i];
-      if (!n.alive || n.y < 2.05 || n.light < 0.08) continue;
-      if (n.order < 1 && n.y < 3.4) continue;
+      if (!n.alive || n.y < floor + 0.15 || n.light < 0.12) continue;
+      if (n.order < 2 && n.y < floor + 1.4) continue;
+      if (n.radius > 0.045) continue;
       if (!rng.chance(chance)) continue;
-      const shoots = pass === 0 ? 3 : 2;
+      const shoots = 4;
       const dir = normalize(v3(n.dx, n.dy, n.dz));
       for (let s = 0; s < shoots && nodes.length < maxNodes; s++) {
         const side = lateralDirection(dir, rng.range(0, Math.PI * 2), params, rng);
-        const len = params.growLength * rng.range(pass === 0 ? 0.12 : 0.08, pass === 0 ? 0.28 : 0.18);
+        // Short leafy spurs. Long sprouts were the bare wires outside the crown.
+        const len = params.growLength * rng.range(0.06, 0.15);
         const pos = addScaled(v3(n.x, n.y, n.z), side, len);
-        if (pos.y < 1.5) continue;
+        if (pos.y < floor) continue;
         const twig = makeNode(i, pos, side, Math.max(1, params.age - (pass === 0 ? 1 : 0)), n.order + 1);
         twig.light = n.light;
-        twig.radius = params.thickenTips * (pass === 0 ? 0.92 : 0.78);
+        twig.radius = params.thickenTips * (pass === 0 ? 0.85 : 0.7);
         nodes.push(twig);
       }
     }
+  }
+}
+
+/** Pull long bare tips back so a leaf tuft can cover the end of the shoot. */
+function shortenBareTips(nodes: TreeNode[]): void {
+  const kids = childrenOf(nodes);
+  for (let i = 1; i < nodes.length; i++) {
+    const n = nodes[i];
+    if (!n.alive || n.order < 2) continue;
+    if (!kids[i].every((c) => !nodes[c].alive)) continue;
+    const p = nodes[n.parent];
+    if (!p) continue;
+    const dx = n.x - p.x;
+    const dy = n.y - p.y;
+    const dz = n.z - p.z;
+    const len = Math.hypot(dx, dy, dz);
+    if (len <= 0.34) continue;
+    const s = 0.3 / len;
+    n.x = p.x + dx * s;
+    n.y = p.y + dy * s;
+    n.z = p.z + dz * s;
+  }
+}
+
+/** Drop thin outer whips that stick past the leafy crown. */
+function trimStrayShoots(nodes: TreeNode[], params: TreeParams): void {
+  let height = 1;
+  for (const n of nodes) if (n.alive && n.y > height) height = n.y;
+  const floor = crownFloor(params.species, params.age, height);
+  const radii: number[] = [];
+  let cx = 0;
+  let cz = 0;
+  let count = 0;
+  for (const n of nodes) {
+    if (!n.alive || n.y < floor || n.order < 1) continue;
+    cx += n.x;
+    cz += n.z;
+    count++;
+  }
+  if (count < 8) return;
+  cx /= count;
+  cz /= count;
+  for (const n of nodes) {
+    if (!n.alive || n.y < floor || n.order < 1) continue;
+    radii.push(Math.hypot(n.x - cx, n.z - cz));
+  }
+  radii.sort((a, b) => a - b);
+  const limit = radii[Math.floor(radii.length * 0.86)] * 1.02;
+  const kids = childrenOf(nodes);
+  const kill = (i: number): void => {
+    nodes[i].alive = false;
+    nodes[i].leaf = false;
+    for (const c of kids[i]) kill(c);
+  };
+  for (let i = 1; i < nodes.length; i++) {
+    const n = nodes[i];
+    if (!n.alive || n.order < 2) continue;
+    const radial = Math.hypot(n.x - cx, n.z - cz);
+    if (n.order >= 1 && n.radius < 0.06 && radial > limit) kill(i);
   }
 }
 
@@ -286,6 +411,55 @@ function markLeaves(nodes: TreeNode[]): void {
   }
 }
 
+/** Remove limbs that still stick out past the leafy hull. */
+function cutWoodPastFoliage(nodes: TreeNode[], leaves: LeafInstance[]): void {
+  if (leaves.length === 0) return;
+  let maxR = 0;
+  let maxY = 0;
+  for (const leaf of leaves) {
+    maxR = Math.max(maxR, Math.hypot(leaf.x, leaf.z));
+    maxY = Math.max(maxY, leaf.y);
+  }
+  const kids = childrenOf(nodes);
+  const kill = (i: number): void => {
+    nodes[i].alive = false;
+    nodes[i].leaf = false;
+    for (const c of kids[i]) kill(c);
+  };
+  const cell = 0.7;
+  const bins = new Map<string, number>();
+  const keyOf = (x: number, y: number, z: number) =>
+    `${Math.floor(x / cell)},${Math.floor(y / cell)},${Math.floor(z / cell)}`;
+  for (const leaf of leaves) {
+    const key = keyOf(leaf.x, leaf.y, leaf.z);
+    bins.set(key, (bins.get(key) ?? 0) + 1);
+  }
+  const nearbyLeaves = (x: number, y: number, z: number) => {
+    let sum = 0;
+    const ix = Math.floor(x / cell);
+    const iy = Math.floor(y / cell);
+    const iz = Math.floor(z / cell);
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dz = -1; dz <= 1; dz++) sum += bins.get(`${ix + dx},${iy + dy},${iz + dz}`) ?? 0;
+      }
+    }
+    return sum;
+  };
+  for (let i = 1; i < nodes.length; i++) {
+    const n = nodes[i];
+    if (!n.alive) continue;
+    const radial = Math.hypot(n.x, n.z);
+    if (n.order === 0 && radial < 0.75) continue;
+    if (radial > maxR + 0.18 || n.y > maxY + 0.25) {
+      kill(i);
+      continue;
+    }
+    // A far limb with almost no leaves reads as a bare shoot.
+    if (radial > maxR - 0.35 && nearbyLeaves(n.x, n.y, n.z) < 8) kill(i);
+  }
+}
+
 function placeLeaves(
   nodes: TreeNode[],
   params: TreeParams,
@@ -296,74 +470,114 @@ function placeLeaves(
   const look = SPECIES[params.species].look;
   const leaves: LeafInstance[] = [];
   const kids = childrenOf(nodes);
-  const density = leavesPerTwig * params.detail * (params.leafForm === "clusters" ? 1.15 : params.leafForm === "needles" ? 1.05 : 1);
+  let height = 1;
+  for (const n of nodes) if (n.alive && n.y > height) height = n.y;
+  const floor = crownFloor(params.species, params.age, height);
+  const density = leavesPerTwig * params.detail * (params.leafForm === "clusters" ? 1.2 : params.leafForm === "needles" ? 1.35 : 1);
   const candidates: number[] = [];
   for (let i = 1; i < nodes.length; i++) {
     const n = nodes[i];
-    if (!n.alive) continue;
+    if (!n.alive || n.y < floor) continue;
     const liveKids = kids[i].filter((c) => nodes[c].alive).length;
-    const outer = liveKids <= 1 || n.order >= 1;
-    if (!outer) continue;
-    if (n.y < 1.9) continue;
-    if (n.light < 0.05 && n.order >= 4) continue;
+    const leafy = liveKids === 0 || n.order >= 1 || n.radius < 0.04;
+    if (!leafy) continue;
+    if (n.order === 0 && n.radius > 0.06) continue;
+    if (n.light < 0.04 && n.order >= 5) continue;
     candidates.push(i);
   }
-  // Spread the leaf budget across the whole crown. Walking nodes in creation
-  // order used to spend every leaf on the oldest wood and leave the top bare.
-  const want = Math.max(2, Math.round(density));
-  const perNode = candidates.length === 0 ? want : Math.max(4, Math.min(want + 6, Math.ceil(maxLeaves / Math.max(1, candidates.length))));
-  const addLeaves = (i: number, count: number) => {
+  const want = Math.max(3, Math.round(density));
+  const perNode =
+    candidates.length === 0
+      ? want
+      : Math.max(5, Math.min(want + 8, Math.ceil(maxLeaves / Math.max(1, candidates.length))));
+
+    const addCluster = (i: number, count: number) => {
     const n = nodes[i];
     const parent = nodes[n.parent] ?? n;
-    const dir = normalize(v3(n.dx, n.dy, n.dz));
+    const dir = normalize(v3(n.x - parent.x, n.y - parent.y, n.z - parent.z));
     const { t, b } = orthonormal(dir);
-    for (let k = 0; k < count && leaves.length < maxLeaves; k++) {
-      // Cover the twig itself so bare tips do not stick out of the crown.
-      const along = rng.range(0.15, 1);
-      const spin = rng.range(0, Math.PI * 2);
-      const radial = 0.01 + rng.range(0, look.leafSize * 0.72);
-      const ox = t.x * Math.cos(spin) * radial + b.x * Math.sin(spin) * radial;
-      const oy = t.y * Math.cos(spin) * radial + b.y * Math.sin(spin) * radial;
-      const oz = t.z * Math.cos(spin) * radial + b.z * Math.sin(spin) * radial;
-      let nx = dir.x * 0.25 + rng.signed() * 0.55;
-      let ny = 0.62 + rng.signed() * 0.22;
-      let nz = dir.z * 0.25 + rng.signed() * 0.55;
-      if (params.species === "willow") ny -= 0.35;
-      const nlen = Math.hypot(nx, ny, nz) || 1;
-      leaves.push({
-        x: parent.x + (n.x - parent.x) * along + ox,
-        y: parent.y + (n.y - parent.y) * along + oy,
-        z: parent.z + (n.z - parent.z) * along + oz,
-        nx: nx / nlen,
-        ny: ny / nlen,
-        nz: nz / nlen,
-        tx: t.x,
-        ty: t.y,
-        tz: t.z,
-        scale: look.leafSize * rng.range(0.86, 1.28) * (params.leafForm === "clusters" ? 1.2 : 1),
-        node: i,
-        twist: rng.range(0, Math.PI * 2),
-        year: n.year,
-        light: n.light,
-      });
+    const outward = normalize(v3(n.x + 0.001, 0.15, n.z));
+    const pine = params.species === "pine" || look.needle;
+    const willow = params.species === "willow";
+    const stations = Math.max(3, Math.ceil(count / 4));
+    let placed = 0;
+    for (let s = 0; s < stations && leaves.length < maxLeaves; s++) {
+      const along = stations <= 1 ? 1 : s / (stations - 1);
+      const around = pine ? 5 : s === stations - 1 ? 5 : 4;
+      for (let k = 0; k < around && placed < count && leaves.length < maxLeaves; k++) {
+        const spin = s * 2.399963 + (k / around) * Math.PI * 2 + n.year * 0.11;
+        const cs = Math.cos(spin);
+        const sn = Math.sin(spin);
+        const radialDirX = t.x * cs + b.x * sn;
+        const radialDirY = t.y * cs + b.y * sn;
+        const radialDirZ = t.z * cs + b.z * sn;
+        // Short petiole. Leaves stay on the twig instead of floating in a halo.
+        const radial = pine ? 0.03 : look.leafSize * (0.08 + rng.range(0, 0.22));
+        const tipExtend = s === stations - 1 ? look.leafSize * 0.12 : 0;
+        let nx = outward.x * 0.82 + radialDirX * 0.28 + rng.signed() * 0.22;
+        let ny = (willow ? 0.22 : 0.38) + rng.signed() * 0.2;
+        let nz = outward.z * 0.82 + radialDirZ * 0.28 + rng.signed() * 0.22;
+        if (pine) {
+          nx = radialDirX;
+          ny = radialDirY * 0.35 + 0.42;
+          nz = radialDirZ;
+        }
+        const nlen = Math.hypot(nx, ny, nz) || 1;
+        nx /= nlen;
+        ny /= nlen;
+        nz /= nlen;
+        // Blade points outward along the shoot so the face stays toward the sky.
+        let lx = outward.x * 0.55 + dir.x * 0.5 + radialDirX * 0.18;
+        let ly = (willow ? -0.55 : 0.22) + dir.y * 0.2;
+        let lz = outward.z * 0.55 + dir.z * 0.5 + radialDirZ * 0.18;
+        const llen = Math.hypot(lx, ly, lz) || 1;
+        lx /= llen;
+        ly /= llen;
+        lz /= llen;
+        let tx = ny * lz - nz * ly;
+        let ty = nz * lx - nx * lz;
+        let tz = nx * ly - ny * lx;
+        const tlen = Math.hypot(tx, ty, tz) || 1;
+        tx /= tlen;
+        ty /= tlen;
+        tz /= tlen;
+        const shade = Math.min(1, n.light * (0.72 + along * 0.28));
+        leaves.push({
+          x: parent.x + (n.x - parent.x) * along + radialDirX * radial + dir.x * tipExtend,
+          y: parent.y + (n.y - parent.y) * along + radialDirY * radial + dir.y * tipExtend + (willow ? -look.leafSize * 0.15 : 0),
+          z: parent.z + (n.z - parent.z) * along + radialDirZ * radial + dir.z * tipExtend,
+          nx,
+          ny,
+          nz,
+          tx,
+          ty,
+          tz,
+          scale: look.leafSize * rng.range(0.78, 1.16) * (params.leafForm === "clusters" ? 1.2 : 1),
+          node: i,
+          twist: rng.signed() * 0.7,
+          year: n.year,
+          light: shade,
+        });
+        placed++;
+      }
     }
   };
-  // Every live tip gets leaves first. Spending the budget in node order left
-  // thousands of bare twigs sticking out of the crown.
+
+  // Cover every live tip first so the silhouette has no bare wires.
   for (let c = 0; c < candidates.length && leaves.length < maxLeaves; c++) {
     const i = candidates[c];
     const liveKids = kids[i].filter((child) => nodes[child].alive).length;
-    if (liveKids === 0) addLeaves(i, 4);
+    if (liveKids === 0) addCluster(i, Math.max(8, Math.round(want * 0.7)));
   }
-  // Spend the leaf budget. One pass over the twigs used to stop early and leave the crown open.
-  for (let pass = 0; pass < 4 && leaves.length < maxLeaves && candidates.length > 0; pass++) {
-  for (let c = 0; c < candidates.length && leaves.length < maxLeaves; c++) {
-    const i = candidates[(c + pass * 17) % candidates.length];
-    const n = nodes[i];
-    const liveKids = kids[i].filter((child) => nodes[child].alive).length;
-    const count = Math.max(2, Math.round(perNode * (pass === 0 ? 1 : 0.7) * (liveKids === 0 ? 1.1 : 0.95) * (0.75 + n.light * 0.4)));
-    addLeaves(i, count);
-  }
+  for (let pass = 0; pass < 5 && leaves.length < maxLeaves && candidates.length > 0; pass++) {
+    for (let c = 0; c < candidates.length && leaves.length < maxLeaves; c++) {
+      const i = candidates[(c + pass * 17) % candidates.length];
+      const n = nodes[i];
+      const liveKids = kids[i].filter((child) => nodes[child].alive).length;
+      const sun = 0.7 + n.light * 0.55;
+      const count = Math.max(2, Math.round(perNode * (pass === 0 ? 0.42 : 0.22) * (liveKids === 0 ? 1.05 : 0.7) * sun));
+      addCluster(i, count);
+    }
   }
   return leaves;
 }
@@ -384,7 +598,8 @@ function sagBranches(nodes: TreeNode[], params: TreeParams): void {
     const orderScale = n.order === 1 ? 0.35 : 1;
     const sag = params.bendMass * thin * 0.01 * orderScale * (kids[i].length === 0 ? 1.1 : 0.55);
     n.y -= sag * len;
-    if (n.y < 0.04) n.y = 0.04;
+    const floor = n.order === 0 ? 0.04 : 1.05;
+    if (n.y < floor) n.y = floor;
     const nd = normalize(v3(n.x - p.x, n.y - p.y, n.z - p.z));
     n.dx = nd.x;
     n.dy = nd.y;
@@ -572,7 +787,8 @@ export function growTree(params: TreeParams, options: GrowOptions = {}): GrowRes
     }
 
     shed(nodes, { ...params, age: year }, rng);
-    pruneLowLimbs(nodes, year);
+    pruneLowLimbs(nodes, year, params.species);
+    containCrown(nodes, { ...params, age: year });
     markLeaves(nodes);
     thicken(nodes, params);
     sagBranches(nodes, params);
@@ -582,6 +798,11 @@ export function growTree(params: TreeParams, options: GrowOptions = {}): GrowRes
   fillShade(grid, nodes, params);
   for (const n of nodes) n.light = grid.light(n.x, n.y, n.z);
   sproutTwigs(nodes, params, rng, maxNodes, budget.twigPasses);
+  trimStrayShoots(nodes, params);
+  shortenBareTips(nodes);
+  sagBranches(nodes, params);
+  pruneLowLimbs(nodes, params.age, params.species);
+  containCrown(nodes, params);
   markLeaves(nodes);
   thicken(nodes, params);
   let crownHeight = 1;
@@ -635,7 +856,9 @@ export function growTree(params: TreeParams, options: GrowOptions = {}): GrowRes
   }
 
   const maxLeaves = Math.floor(budget.maxLeaves * clamp(params.detail, 0.35, 1.6));
-  const leaves = placeLeaves(nodes, params, rng, maxLeaves, budget.leavesPerTwig);
+  const placed = placeLeaves(nodes, params, rng, maxLeaves, budget.leavesPerTwig);
+  cutWoodPastFoliage(nodes, placed);
+  const leaves = placed.filter((leaf) => nodes[leaf.node]?.alive);
   let height = 0;
   let units = 0;
   let minX = Infinity;

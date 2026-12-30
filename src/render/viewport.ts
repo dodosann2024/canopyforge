@@ -25,7 +25,6 @@ export class Viewport {
   private showRuler = true;
   private windEnabled = true;
   private motionBlur = true;
-  private frameBlur = 0;
   private heightM = 16;
   private rulerX = 5.2;
   environment: EnvironmentId = "outdoor";
@@ -58,6 +57,7 @@ export class Viewport {
     this.sun.position.set(16, 26, 10);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.radius = 2.2;
     this.sun.shadow.camera.near = 1;
     this.sun.shadow.camera.far = 90;
     this.sun.shadow.camera.left = -22;
@@ -141,6 +141,7 @@ export class Viewport {
 
   setMotionBlur(v: boolean): void {
     this.motionBlur = v;
+    this.tree?.setMotionBlur(v ? 1 : 0);
   }
 
   setSeason(season: number): void {
@@ -194,6 +195,7 @@ export class Viewport {
     this.leafy = leafy;
     this.tree.setDisplay(leafy ? "leafy" : "skeleton");
     this.tree.setWind({ enabled: this.windEnabled, direction: [1, 0, 0.22] });
+    this.tree.setMotionBlur(this.motionBlur ? 1 : 0);
     this.heightM = Math.max(2, result.height + 1.4);
     this.placeRuler(result);
     this.fitShadow(result);
@@ -230,8 +232,15 @@ export class Viewport {
     }
     const span = result ? Math.max(h * 1.12, crown * 2.05, this.rulerX + 1.1) : h;
     const dist = Math.max(9, span * 1.18);
-    this.controls.target.set(0, h * 0.46, 0);
-    this.camera.position.set(dist * 0.48, h * 0.34, dist * 0.78);
+    const close = typeof location !== "undefined" && new URLSearchParams(location.search).has("close");
+    if (close) {
+      const reach = Math.max(6.5, crown * 1.35);
+      this.controls.target.set(crown * 0.15, h * 0.62, 0);
+      this.camera.position.set(reach * 0.55, h * 0.58, reach * 0.72);
+    } else {
+      this.controls.target.set(0, h * 0.46, 0);
+      this.camera.position.set(dist * 0.48, h * 0.34, dist * 0.78);
+    }
     this.controls.update();
   }
 
@@ -254,8 +263,7 @@ export class Viewport {
       });
       this.tree.update(dt, time);
     }
-    this.frameBlur = this.motionBlur ? Math.min(0.85, Math.max(0, windSpeed - 8) / 48) : 0;
-    this.renderer.domElement.style.filter = this.frameBlur > 0.08 ? `blur(${(this.frameBlur * 1.8).toFixed(2)}px)` : "";
+    this.tree?.setMotionBlur(this.motionBlur ? 1 : 0);
     this.renderer.render(this.scene, this.camera);
   }
 

@@ -57,16 +57,20 @@ export function makeBarkTexture(species: SpeciesId): THREE.CanvasTexture {
         const fleck = fbm(u * 18, v * 30, 4);
         n = band > 0.9 ? 0.12 : 0.78 + n * 0.16 - (fleck > 0.72 ? 0.25 : 0);
       } else if (species === "sycamore") {
-        const flake = fbm(u * 3.2, v * 4.4, 8);
-        const crack = Math.abs(Math.sin(u * 18 + fbm(u * 2, v * 6, 3) * 3));
-        n = flake > 0.48 ? 0.86 + n * 0.12 : 0.48 + n * 0.2;
-        if (crack > 0.94) n *= 0.7;
+        const plate = fbm(u * 2.4, v * 3.1, 8);
+        const flake = fbm(u * 7.5, v * 9.2, 11);
+        const crack = Math.abs(Math.sin(u * 14 + fbm(u * 2, v * 5, 3) * 4));
+        n = plate > 0.5 ? 0.86 + flake * 0.14 : 0.28 + flake * 0.2;
+        if (crack > 0.88) n *= 0.55;
+        n = Math.min(1, n + (plate > 0.72 ? 0.1 : 0));
       } else if (species === "pine") {
-        const plate = Math.abs(Math.sin(u * 22 + n * 5));
-        n = 0.28 + plate * 0.28 + n * 0.22;
+        const plate = Math.abs(Math.sin(u * 18 + n * 6));
+        const fissure = fbm(u * 4, v * 14, 6);
+        n = 0.22 + plate * 0.32 + fissure * 0.2;
       } else {
-        const ridge = Math.abs(Math.sin(u * 26 + fbm(u * 2, v * 3, 5) * 4));
-        n = 0.22 + n * 0.4 + ridge * 0.16;
+        const ridge = Math.abs(Math.sin(u * 22 + fbm(u * 2, v * 3, 5) * 5));
+        const furrow = fbm(u * 3.5, v * 11, 7);
+        n = 0.18 + furrow * 0.35 + ridge * 0.22;
       }
       const i = (y * size + x) * 4;
       const dark = look.barkDark;
@@ -86,9 +90,54 @@ export function makeBarkTexture(species: SpeciesId): THREE.CanvasTexture {
   return tex;
 }
 
-function leafFill(look: SpeciesLook, shade: number): string {
-  const lift = 1.02 + shade * 0.22;
-  return `rgb(${Math.round(Math.min(255, look.leaf[0] * 255 * lift))},${Math.round(Math.min(255, look.leaf[1] * 255 * lift))},${Math.round(Math.min(255, look.leaf[2] * 255 * lift))})`;
+function leafRgb(look: SpeciesLook, shade: number, warm = 0): [number, number, number] {
+  const lift = 0.82 + shade * 0.38;
+  return [
+    Math.min(255, Math.round(look.leaf[0] * 255 * lift + warm * 18)),
+    Math.min(255, Math.round(look.leaf[1] * 255 * lift + warm * 8)),
+    Math.min(255, Math.round(look.leaf[2] * 255 * (lift * 0.92))),
+  ];
+}
+
+function fillLeafGradient(
+  ctx: CanvasRenderingContext2D,
+  look: SpeciesLook,
+  path: () => void,
+): void {
+  const h = ctx.canvas.height;
+  const g = ctx.createLinearGradient(0, 0, 0, -h);
+  const base = leafRgb(look, 0.35);
+  const mid = leafRgb(look, 0.7, 0.15);
+  const tip = leafRgb(look, 0.95, 0.35);
+  g.addColorStop(0, `rgb(${base[0]},${base[1]},${base[2]})`);
+  g.addColorStop(0.45, `rgb(${mid[0]},${mid[1]},${mid[2]})`);
+  g.addColorStop(1, `rgb(${tip[0]},${tip[1]},${tip[2]})`);
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  path();
+  ctx.fill();
+}
+
+function drawVeins(ctx: CanvasRenderingContext2D, w: number, h: number, lobes: number): void {
+  ctx.strokeStyle = "rgba(236, 232, 170, 0.42)";
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(0, -4);
+  ctx.quadraticCurveTo(1.2, -h * 0.4, 0, -h * 0.86);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(48, 62, 22, 0.28)";
+  ctx.lineWidth = 1;
+  for (let i = 1; i <= lobes; i++) {
+    const t = i / (lobes + 1);
+    const y = -h * (0.16 + t * 0.62);
+    const reach = w * (0.12 + Math.sin(t * Math.PI) * 0.16);
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.quadraticCurveTo(reach * 0.45, y - h * 0.03, reach, y - h * 0.07);
+    ctx.moveTo(0, y);
+    ctx.quadraticCurveTo(-reach * 0.45, y - h * 0.03, -reach, y - h * 0.07);
+    ctx.stroke();
+  }
 }
 
 function drawLeafShape(ctx: CanvasRenderingContext2D, look: SpeciesLook, species: SpeciesId): void {
@@ -96,101 +145,168 @@ function drawLeafShape(ctx: CanvasRenderingContext2D, look: SpeciesLook, species
   const h = ctx.canvas.height;
   ctx.clearRect(0, 0, w, h);
   ctx.save();
-  ctx.translate(w * 0.5, h * 0.94);
+  ctx.translate(w * 0.5, h * 0.96);
 
   if (species === "pine" || look.needle) {
-    for (let i = -4; i <= 4; i++) {
-      ctx.fillStyle = leafFill(look, 0.35 + (i + 4) * 0.06);
+    for (let i = -7; i <= 7; i++) {
+      const shade = 0.38 + ((i + 7) % 3) * 0.14;
+      const rgb = leafRgb(look, shade);
+      ctx.strokeStyle = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+      ctx.lineWidth = 4.2;
       ctx.beginPath();
-      ctx.moveTo(i * 6, 0);
-      ctx.quadraticCurveTo(i * 9, -h * 0.48, i * 3.2, -h * 0.9);
-      ctx.quadraticCurveTo(i * 1.4, -h * 0.46, i * 6 - 2.4, 0);
-      ctx.fill();
+      ctx.moveTo(i * 1.15, -2);
+      ctx.quadraticCurveTo(i * 4.6, -h * 0.46, i * 2.8, -h * 0.92);
+      ctx.stroke();
     }
   } else if (species === "willow") {
-    ctx.fillStyle = leafFill(look, 0.55);
+    fillLeafGradient(ctx, look, () => {
+      ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(w * 0.11, -h * 0.22, w * 0.1, -h * 0.62, 0, -h * 0.92);
+      ctx.bezierCurveTo(-w * 0.1, -h * 0.62, -w * 0.11, -h * 0.22, 0, 0);
+    });
+    ctx.save();
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.quadraticCurveTo(w * 0.14, -h * 0.42, 0, -h * 0.88);
-    ctx.quadraticCurveTo(-w * 0.14, -h * 0.42, 0, 0);
-    ctx.fill();
+    ctx.bezierCurveTo(w * 0.11, -h * 0.22, w * 0.1, -h * 0.62, 0, -h * 0.92);
+    ctx.bezierCurveTo(-w * 0.1, -h * 0.62, -w * 0.11, -h * 0.22, 0, 0);
+    ctx.clip();
+    drawVeins(ctx, w * 0.45, h, 6);
+    ctx.restore();
   } else if (species === "oak") {
-    ctx.fillStyle = leafFill(look, 0.5);
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    for (let i = 0; i <= 12; i++) {
-      const t = i / 12;
-      const y = -t * h * 0.86;
-      const lobe = Math.sin(t * Math.PI * 5) * w * 0.07;
-      const width = Math.sin(t * Math.PI) * w * 0.3 + lobe;
-      ctx.lineTo(width, y);
-    }
-    for (let i = 12; i >= 0; i--) {
-      const t = i / 12;
-      const y = -t * h * 0.86;
-      const lobe = Math.sin(t * Math.PI * 5) * w * 0.07;
-      const width = Math.sin(t * Math.PI) * w * 0.3 + lobe;
-      ctx.lineTo(-width, y);
-    }
-    ctx.closePath();
-    ctx.fill();
+    fillLeafGradient(ctx, look, () => {
+      ctx.moveTo(0, -2);
+      const steps = 48;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const y = -t * h * 0.9;
+        const lobe = Math.pow(Math.max(0, Math.sin(t * Math.PI * 4.2)), 1.4) * w * 0.09;
+        const width = Math.sin(Math.pow(t, 0.85) * Math.PI) * w * 0.28 + lobe;
+        ctx.lineTo(width, y);
+      }
+      for (let i = steps; i >= 0; i--) {
+        const t = i / steps;
+        const y = -t * h * 0.9;
+        const lobe = Math.pow(Math.max(0, Math.sin(t * Math.PI * 4.2)), 1.4) * w * 0.09;
+        const width = Math.sin(Math.pow(t, 0.85) * Math.PI) * w * 0.28 + lobe;
+        ctx.lineTo(-width, y);
+      }
+      ctx.closePath();
+    });
+    drawVeins(ctx, w, h, 6);
   } else if (species === "birch") {
-    ctx.fillStyle = leafFill(look, 0.6);
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.quadraticCurveTo(w * 0.3, -h * 0.32, w * 0.1, -h * 0.68);
-    ctx.quadraticCurveTo(0, -h * 0.92, -w * 0.1, -h * 0.68);
-    ctx.quadraticCurveTo(-w * 0.3, -h * 0.32, 0, 0);
-    ctx.fill();
+    fillLeafGradient(ctx, look, () => {
+      ctx.moveTo(0, 0);
+      const steps = 36;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const y = -t * h * 0.9;
+        const serr = (i % 2 === 0 ? 1 : 0.86) * Math.sin(t * Math.PI) * w * 0.3;
+        ctx.lineTo(serr, y);
+      }
+      ctx.lineTo(0, -h * 0.94);
+      for (let i = steps; i >= 0; i--) {
+        const t = i / steps;
+        const y = -t * h * 0.9;
+        const serr = (i % 2 === 0 ? 1 : 0.86) * Math.sin(t * Math.PI) * w * 0.3;
+        ctx.lineTo(-serr, y);
+      }
+      ctx.closePath();
+    });
+    drawVeins(ctx, w, h, 5);
   } else {
-    ctx.fillStyle = leafFill(look, 0.48);
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    const tips = [
-      [-0.36, -0.4],
-      [-0.24, -0.68],
+    // Sycamore / plane: five palmate lobes with a cordate base.
+    fillLeafGradient(ctx, look, () => {
+      ctx.moveTo(0, -h * 0.04);
+      ctx.bezierCurveTo(-w * 0.08, -h * 0.02, -w * 0.16, -h * 0.1, -w * 0.2, -h * 0.2);
+      ctx.quadraticCurveTo(-w * 0.42, -h * 0.28, -w * 0.4, -h * 0.46);
+      ctx.quadraticCurveTo(-w * 0.34, -h * 0.4, -w * 0.22, -h * 0.42);
+      ctx.quadraticCurveTo(-w * 0.34, -h * 0.62, -w * 0.22, -h * 0.78);
+      ctx.quadraticCurveTo(-w * 0.12, -h * 0.66, -w * 0.06, -h * 0.58);
+      ctx.quadraticCurveTo(-w * 0.04, -h * 0.82, 0, -h * 0.94);
+      ctx.quadraticCurveTo(w * 0.04, -h * 0.82, w * 0.06, -h * 0.58);
+      ctx.quadraticCurveTo(w * 0.12, -h * 0.66, w * 0.22, -h * 0.78);
+      ctx.quadraticCurveTo(w * 0.34, -h * 0.62, w * 0.22, -h * 0.42);
+      ctx.quadraticCurveTo(w * 0.34, -h * 0.4, w * 0.4, -h * 0.46);
+      ctx.quadraticCurveTo(w * 0.42, -h * 0.28, w * 0.2, -h * 0.2);
+      ctx.bezierCurveTo(w * 0.16, -h * 0.1, w * 0.08, -h * 0.02, 0, -h * 0.04);
+    });
+    ctx.strokeStyle = "rgba(236, 232, 170, 0.4)";
+    ctx.lineWidth = 1.5;
+    const ribs = [
       [0, -0.9],
-      [0.24, -0.68],
-      [0.36, -0.4],
+      [-0.22, -0.74],
+      [0.22, -0.74],
+      [-0.36, -0.44],
+      [0.36, -0.44],
     ];
-    ctx.lineTo(-w * 0.07, -h * 0.16);
-    for (const [tx, ty] of tips) {
-      ctx.quadraticCurveTo(tx * w * 0.62, ty * h * 0.62, tx * w, ty * h);
-      ctx.quadraticCurveTo(tx * w * 0.4, ty * h * 0.5, tx * w * 0.1, -h * 0.26);
+    for (const [tx, ty] of ribs) {
+      ctx.beginPath();
+      ctx.moveTo(0, -h * 0.16);
+      ctx.quadraticCurveTo(tx * w * 0.4, ty * h * 0.45, tx * w, ty * h);
+      ctx.stroke();
     }
-    ctx.lineTo(w * 0.07, -h * 0.16);
-    ctx.closePath();
-    ctx.fill();
   }
 
-  ctx.strokeStyle = "rgba(255, 244, 190, 0.28)";
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.moveTo(0, -2);
-  ctx.lineTo(0, -h * 0.78);
-  ctx.stroke();
-  ctx.strokeStyle = "rgba(40, 52, 18, 0.22)";
-  ctx.lineWidth = 1;
-  for (let i = 1; i <= 4; i++) {
-    const y = -h * (0.18 + i * 0.12);
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(w * 0.16, y - h * 0.06);
-    ctx.moveTo(0, y);
-    ctx.lineTo(-w * 0.16, y - h * 0.06);
-    ctx.stroke();
-  }
   ctx.restore();
+}
+
+function stampSpray(species: SpeciesId, look: SpeciesLook): HTMLCanvasElement {
+  const single = document.createElement("canvas");
+  single.width = 512;
+  single.height = 512;
+  const sctx = single.getContext("2d");
+  if (!sctx) throw new Error("2d context unavailable");
+  drawLeafShape(sctx, look, species);
+  const spray = document.createElement("canvas");
+  spray.width = 1024;
+  spray.height = 1024;
+  const ctx = spray.getContext("2d");
+  if (!ctx) throw new Error("2d context unavailable");
+  ctx.clearRect(0, 0, 1024, 1024);
+  const pine = species === "pine" || look.needle;
+  if (pine) {
+    for (let i = 0; i < 42; i++) {
+      const shade = 0.35 + (i % 5) * 0.1;
+      const rgb = leafRgb(look, shade);
+      const x = 180 + (i % 7) * 110 + ((i * 17) % 40);
+      const y = 860 - Math.floor(i / 7) * 110;
+      ctx.strokeStyle = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+      ctx.lineWidth = 7;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(512 + (i - 21) * 4, 980);
+      ctx.quadraticCurveTo(x, y + 80, x + ((i % 2) * 30 - 15), y);
+      ctx.stroke();
+    }
+    return spray;
+  }
+  const count = species === "willow" ? 22 : 26;
+  for (let i = 0; i < count; i++) {
+    const ang = i * 2.399963;
+    const reach = 30 + (i % 6) * 58;
+    const x = 512 + Math.cos(ang) * reach;
+    const y = 540 + Math.sin(ang) * reach * 0.78;
+    const scale = species === "willow" ? 0.42 + (i % 3) * 0.05 : 0.40 + (i % 4) * 0.035;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(species === "willow" ? ang * 0.15 + 1.2 : ang * 0.45);
+    ctx.globalAlpha = 0.96;
+    const w = 512 * scale * (species === "willow" ? 0.7 : 1);
+    const h = 512 * scale * (species === "willow" ? 1.35 : 1);
+    ctx.drawImage(single, -w * 0.5, -h * 0.55, w, h);
+    ctx.restore();
+  }
+  return spray;
 }
 
 export function makeLeafTexture(species: SpeciesId): THREE.CanvasTexture {
   const look = SPECIES[species].look;
-  const [c, ctx] = canvas(256);
-  drawLeafShape(ctx, look, species);
+  const c = stampSpray(species, look);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   tex.premultiplyAlpha = false;
+  tex.needsUpdate = true;
   return tex;
 }
 

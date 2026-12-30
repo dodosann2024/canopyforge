@@ -63,7 +63,9 @@ export function buildWoodGeometry(nodes: TreeNode[], quality: Quality): { geomet
       const nx = cs * t.x + sn * b.x;
       const ny = cs * t.y + sn * b.y;
       const nz = cs * t.z + sn * b.z;
-      positions.push(center.x + nx * radius, center.y + ny * radius, center.z + nz * radius);
+      // Slight trunk irregularity so the bole is not a perfect cylinder.
+      const wobble = radius > 0.08 ? 1 + Math.sin(a * 3 + v * 1.7) * 0.08 + Math.sin(a * 5 - v) * 0.035 : 1;
+      positions.push(center.x + nx * radius * wobble, center.y + ny * radius * wobble, center.z + nz * radius * wobble);
       normals.push(nx, ny, nz);
       uvs.push(i / segs, v);
       nodeA.push(node);
@@ -79,15 +81,15 @@ export function buildWoodGeometry(nodes: TreeNode[], quality: Quality): { geomet
     const n = nodes[i];
     const p = nodes[n.parent];
     if (!p) continue;
-    if (!n.alive && !p.alive) continue;
+    if (!n.alive) continue;
     const start = new THREE.Vector3(p.x, p.y, p.z);
     const end = new THREE.Vector3(n.x, n.y, n.z);
     const dir = new THREE.Vector3().subVectors(end, start);
     const len = dir.length();
     if (len < 1e-5) continue;
     dir.multiplyScalar(1 / len);
-    const r0 = Math.max(p.radius, 0.0016);
-    const r1 = Math.max(n.radius * (n.alive ? 1 : 0.72), n.order >= 3 ? 0.0045 : 0.0028);
+      const r0 = Math.max(p.radius, 0.0016);
+    const r1 = Math.max(n.radius * (n.alive ? 1 : 0.72), n.order >= 3 ? 0.0032 : 0.0022);
     const segs = radialFor(Math.max(r0, r1), quality);
     const base = positions.length / 3;
     const v1 = vCursor + len * 0.65;
@@ -120,13 +122,13 @@ export function buildWoodGeometry(nodes: TreeNode[], quality: Quality): { geomet
   if (nodes.length > 1) {
     const root = nodes[0];
     const trunkR = Math.max(root.radius, 0.04);
-    const roots = quality === "low" ? 5 : 7;
+    const roots = quality === "low" ? 6 : 8;
     for (let r = 0; r < roots; r++) {
-      const ang = (r / roots) * Math.PI * 2 + 0.35;
-      const reach = trunkR * (3.1 + (r % 3) * 0.45);
-      const segs = quality === "low" ? 5 : 7;
-      const steps = 6;
-      const startH = Math.min(1.35, trunkR * 2.6);
+      const ang = (r / roots) * Math.PI * 2 + 0.18 + (r % 2) * 0.11;
+      const reach = trunkR * (4.2 + (r % 3) * 0.85);
+      const segs = quality === "low" ? 5 : 8;
+      const steps = 7;
+      const startH = Math.min(1.7, trunkR * 3.1);
       let prevCenter = new THREE.Vector3(
         Math.cos(ang) * trunkR * 0.55,
         startH,
@@ -176,13 +178,16 @@ export function buildWoodGeometry(nodes: TreeNode[], quality: Quality): { geomet
   return { geometry, triangles: indices.length / 3 };
 }
 
-function leafGeometry(form: LeafForm, aspect: number): THREE.BufferGeometry {
-  const w = form === "needles" ? 0.42 : 0.95 * Math.min(1.35, aspect);
+function leafGeometry(form: LeafForm, aspect: number, crossed: boolean): THREE.BufferGeometry {
+  const w = form === "needles" ? 0.42 : 0.92 * Math.min(1.4, aspect);
   const h = 1;
   const cards: THREE.BufferGeometry[] = [];
-  const turns = form === "needles" ? [0, Math.PI * 0.5] : [0, Math.PI / 3, (Math.PI * 2) / 3];
+  // A second card, turned off the first, keeps the crown from collapsing into edge-on slivers.
+  const turns = form === "needles" || crossed ? [0, Math.PI * 0.5] : [0];
+  const segX = form === "needles" ? 1 : 2;
+  const segY = form === "needles" ? 2 : 3;
   for (const turn of turns) {
-    const card = new THREE.PlaneGeometry(w, h, 1, 1);
+    const card = new THREE.PlaneGeometry(w, h, segX, segY);
     card.translate(0, h * 0.5, 0);
     card.rotateY(turn);
     cards.push(card);
@@ -228,8 +233,9 @@ function finishLeafGeometry(geo: THREE.BufferGeometry, form: LeafForm): THREE.Bu
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const y = pos.getY(i);
-    pos.setZ(i, pos.getZ(i) + Math.sin(y * Math.PI) * 0.06 * (form === "needles" ? 0.2 : 1));
-    void x;
+    const cup = form === "needles" ? 0.015 : 0.11;
+    const curl = form === "needles" ? 0.01 : 0.045;
+    pos.setZ(i, pos.getZ(i) + Math.sin(Math.min(1, y) * Math.PI) * cup * (1 - x * x * 1.4) + y * y * curl);
   }
   pos.needsUpdate = true;
   geo.computeVertexNormals();
@@ -303,6 +309,9 @@ function patchLeafShader(
     shader.uniforms.uSunDir = uniforms.sun;
     shader.uniforms.uTime = { value: 0 };
     shader.uniforms.uWind = { value: 0 };
+    shader.uniforms.uBlur = { value: 0 };
+    shader.uniforms.uWindDir = { value: new THREE.Vector3(1, 0, 0.22) };
+    shader.uniforms.uLeafBack = { value: new THREE.Vector3(0.5, 0.58, 0.24) };
     material.userData.shader = shader;
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -318,10 +327,13 @@ function patchLeafShader(
         uniform float uGrowth;
         uniform float uTime;
         uniform float uWind;
+        uniform float uBlur;
+        uniform vec3 uWindDir;
         uniform sampler2D uRest;
         varying float vLight;
         varying float vTint;
         varying float vSeason;
+        varying float vBack;
         varying vec3 vLeafNormal;
         ${NODE_SAMPLE_GLSL}
         vec4 sampleRest(float index) {
@@ -354,11 +366,25 @@ function patchLeafShader(
         vec3 offset = rotateFromTo(aOffset, restDir, nowDir);
         vec3 right = rotateFromTo(aRight, restDir, nowDir);
         vec3 upv = rotateFromTo(aUp, restDir, nowDir);
-        float flutter = sin(uTime * 8.0 + aPhase) * uWind * 0.012;
+        float windAmt = clamp(uWind / 28.0, 0.0, 1.4);
+        float flutter = sin(uTime * (13.0 + aPhase * 0.9) + aPhase) * windAmt;
+        float twist = flutter * (0.28 + windAmt * 0.72);
+        float ct = cos(twist);
+        float st = sin(twist);
+        vec3 rightT = right * ct + cross(upv, right) * st;
+        vec3 upT = upv;
+        // Strong wind streams the blade downwind and bends the tip.
+        float stream = smoothstep(4.5, 22.0, uWind);
+        upT = normalize(mix(upT, normalize(uWindDir + vec3(0.0, -0.38, 0.0)), stream * 0.9));
+        rightT = normalize(rightT - upT * dot(rightT, upT));
+        float bend = position.y * position.y * windAmt * 0.28 * sin(uTime * 8.4 + aPhase);
         float scale = aScale * alive * mix(0.15, 1.0, born);
-        vec3 transformed = nNow.xyz + offset + right * position.x * scale + upv * position.y * scale;
-        transformed += vec3(flutter, flutter * 0.25, flutter * 0.6);
-        vLeafNormal = normalize(cross(right, upv));
+        vec3 transformed = nNow.xyz + offset + rightT * position.x * scale + upT * position.y * scale;
+        transformed += cross(rightT, upT) * bend * scale;
+        // Optional per-leaf streak: elongate along the wind so fast foliage smears.
+        transformed += uWindDir * position.y * scale * uBlur * windAmt * 0.22;
+        vLeafNormal = normalize(cross(rightT, upT));
+        vBack = 0.0;
         vLight = aLight;
         vTint = aTint;
         vSeason = uSeason;
@@ -369,9 +395,11 @@ function patchLeafShader(
         "#include <common>",
         `#include <common>
         uniform vec3 uSunDir;
+        uniform vec3 uLeafBack;
         varying float vLight;
         varying float vTint;
         varying float vSeason;
+        varying float vBack;
         varying vec3 vLeafNormal;`,
       )
       .replace(
@@ -380,17 +408,20 @@ function patchLeafShader(
         vec3 summer = diffuseColor.rgb;
         vec3 autumn = mix(vec3(0.78, 0.62, 0.14), vec3(0.55, 0.22, 0.08), clamp((vSeason - 0.45) / 0.55, 0.0, 1.0));
         diffuseColor.rgb = mix(summer, autumn, smoothstep(0.05, 0.85, vSeason));
-        diffuseColor.rgb *= mix(0.9, 1.16, vTint) * mix(0.62, 1.08, vLight);`,
+        if (!gl_FrontFacing) diffuseColor.rgb = mix(diffuseColor.rgb, uLeafBack, 0.72);
+        diffuseColor.rgb *= mix(0.9, 1.16, vTint) * mix(0.62, 1.14, vLight);`,
       )
       .replace(
         "#include <opaque_fragment>",
         `
-        float ndotl = dot(normalize(vLeafNormal), uSunDir);
-        float back = pow(max(-ndotl, 0.0), 1.15);
-        float wrap = max(ndotl, 0.0);
-        float transmit = back * 0.95 + wrap * 0.18 + 0.08;
-        outgoingLight += diffuseColor.rgb * transmit * vec3(1.08, 1.02, 0.58);
-        outgoingLight *= mix(0.78, 1.0, vLight);
+        vec3 nrm = normalize(vLeafNormal);
+        if (!gl_FrontFacing) nrm = -nrm;
+        float ndotl = dot(nrm, uSunDir);
+        float back = pow(max(-ndotl, 0.0), 1.05);
+        float wrap = max(ndotl * 0.65 + 0.35, 0.0);
+        float transmit = back * 1.35 + wrap * 0.16;
+        outgoingLight += diffuseColor.rgb * transmit * vec3(1.16, 1.08, 0.52);
+        outgoingLight *= mix(0.42, 1.12, vLight);
         #include <opaque_fragment>
         `,
       );
@@ -438,7 +469,7 @@ export function buildTreeMeshes(result: GrowResult, quality: Quality): BuiltTree
   let leafAttached: THREE.InstancedBufferAttribute | null = null;
   let leafUniforms: ReturnType<typeof patchLeafShader> | null = null;
   if (count > 0) {
-    const geo = leafGeometry(result.params.leafForm, look.leafAspect);
+    const geo = leafGeometry(result.params.leafForm, look.leafAspect, quality !== "low");
     const aNodeScale = new Float32Array(count * 4);
     const aOffset = new Float32Array(count * 3);
     const aRight = new Float32Array(count * 3);
@@ -480,9 +511,10 @@ export function buildTreeMeshes(result: GrowResult, quality: Quality): BuiltTree
     leafAttached = new THREE.InstancedBufferAttribute(aLeafMeta, 4);
     geo.setAttribute("aLeafMeta", leafAttached);
 
+    const alphaCut = result.params.leafForm === "needles" || look.needle ? 0.12 : 0.22;
     const mat = new THREE.MeshStandardMaterial({
       map: leafTex,
-      alphaTest: 0.28,
+      alphaTest: alphaCut,
       side: THREE.DoubleSide,
       roughness: 0.62,
       metalness: 0,
@@ -490,6 +522,7 @@ export function buildTreeMeshes(result: GrowResult, quality: Quality): BuiltTree
       shadowSide: THREE.DoubleSide,
     });
     leafUniforms = patchLeafShader(mat, nodes, restNodes);
+    mat.userData.leafBack = look.leafBack;
     leaves = new THREE.InstancedMesh(geo, mat, count);
     for (let i = 0; i < count; i++) leaves.setMatrixAt(i, ident);
     leaves.instanceMatrix.needsUpdate = true;
@@ -499,7 +532,7 @@ export function buildTreeMeshes(result: GrowResult, quality: Quality): BuiltTree
     const leafDepth = new THREE.MeshDepthMaterial({
       depthPacking: THREE.RGBADepthPacking,
       map: leafTex,
-      alphaTest: 0.28,
+      alphaTest: alphaCut,
     });
     // Depth material needs the same vertex displacement so shadows follow the crown.
     const leafCompile = mat.onBeforeCompile;
@@ -518,7 +551,7 @@ export function buildTreeMeshes(result: GrowResult, quality: Quality): BuiltTree
     leaves,
     leafCount: count,
     woodTriangles: woodBuilt.triangles,
-    leafTriangles: count * (result.params.leafForm === "needles" ? 4 : 6),
+    leafTriangles: count * (result.params.leafForm === "needles" || quality !== "low" ? 24 : 12),
     nodes,
     restNodes,
     leafAttached,
@@ -550,11 +583,29 @@ export function buildTreeMeshes(result: GrowResult, quality: Quality): BuiltTree
   };
 }
 
-export function setLeafMotion(mesh: THREE.InstancedMesh | null, time: number, wind: number): void {
+export function setLeafMotion(
+  mesh: THREE.InstancedMesh | null,
+  time: number,
+  wind: number,
+  dirX = 1,
+  dirZ = 0.22,
+  blur = 0,
+): void {
   if (!mesh) return;
   const mat = mesh.material as THREE.MeshStandardMaterial;
-  const shader = mat.userData.shader as { uniforms: Record<string, { value: number }> } | undefined;
+  const shader = mat.userData.shader as
+    | { uniforms: Record<string, { value: number | THREE.Vector3 }> }
+    | undefined;
   if (!shader) return;
   shader.uniforms.uTime.value = time;
   shader.uniforms.uWind.value = wind;
+  if (shader.uniforms.uBlur) shader.uniforms.uBlur.value = blur;
+  const dir = shader.uniforms.uWindDir?.value;
+  if (dir instanceof THREE.Vector3) {
+    const len = Math.hypot(dirX, dirZ) || 1;
+    dir.set(dirX / len, 0, dirZ / len);
+  }
+  const back = mat.userData.leafBack as [number, number, number] | undefined;
+  const backUniform = shader.uniforms.uLeafBack?.value;
+  if (back && backUniform instanceof THREE.Vector3) backUniform.set(back[0], back[1], back[2]);
 }
