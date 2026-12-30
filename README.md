@@ -94,11 +94,12 @@ Quality changes how a tree is drawn, never its shape. For the default 40-year sy
 
 | Quality | Triangles | Leaves | Simulated joints | Suggested shadow map |
 | --- | --- | --- | --- | --- |
+| `mobile` | 0.76 M | 259 k | 1200 | 1024 |
 | `low` | 1.5 M | 432 k | 2000 | 1024 |
 | `medium` (default) | 2.8 M | 778 k | 4500 | 2048 |
 | `high` | 8.5 M | 1.56 M | 8000 | 4096 |
 
-`high` is meant for stills, close-ups, and strong GPUs.
+`mobile` draws fewer, larger leaves and simpler twigs, and only the outer half of the foliage casts shadows. `high` is meant for stills, close-ups, and strong GPUs.
 
 ### Tree
 
@@ -117,6 +118,7 @@ Quality changes how a tree is drawn, never its shape. For the default 40-year sy
 - `tree.nodePositions()` returns the skeleton as the wind currently bends it.
 - `tree.ready` resolves once the bark images are decoded.
 - `tree.getStats()` reports age, height, nodes, and triangle counts.
+- `tree.releasePlayback()` frees the shed branches and earlier foliage that only growth playback draws, roughly 30% of the geometry memory. The finished tree is unaffected, but earlier years can no longer be shown.
 - `tree.dispose()` releases geometries, materials, and textures. Remove `tree.object` from the scene if you still hold it.
 
 Several `Tree` instances can share one scene. Each keeps its own wind and leaf-fall state.
@@ -128,6 +130,8 @@ The demo saves settings as `.canopy` JSON (`format: "canopyforge"`) and can expo
 ## Demo
 
 The live editor is at [https://dodosann2024.github.io/canopyforge/](https://dodosann2024.github.io/canopyforge/). `npm run dev` starts the same demo locally: species presets, growth playback, a searchable parameter panel, wind timeline, autumn leaf fall, and GLB export. The interface defaults to Simplified Chinese and can switch to English.
+
+Phones and tablets get their own layout, in portrait and landscape. One finger orbits, two fingers zoom and pan. On the wind timeline, drag a dot to move a gust or change its strength, and drag the ends of the highlighted band to change its length. **Details** opens the parameter panel. Phones start at `mobile` quality and tablets at `low`; add `?quality=mobile|low|medium|high` to the address to override it.
 
 Pushes to `main` rebuild the demo with `npm run build:demo` and deploy it to GitHub Pages.
 
@@ -183,11 +187,11 @@ npm run dev
 - `createTree` 生成可加入现有 Three.js 场景的树木。
 - `setWind` 控制风向、风速或阵风曲线。
 - `setSeason` 与 `setLeafFall` 控制秋色和落叶，`regrowFoliage` 重新长叶。
-- `quality` 可选 `low`、`medium`、`high`，只影响绘制精度，不改变树形。
+- `quality` 可选 `mobile`、`low`、`medium`、`high`，只影响绘制精度，不改变树形。
 - 风力分层计算：主干和枝条由弹簧关节带动，细枝保持长度弯曲，叶片绕叶柄抖动且不会脱离枝条。
 - 同一场景可以放置多棵树。用完后调用 `dispose()`。
 
-演示支持参数修改后重新生长、骨架与叶片切换、风力时间轴、保存 `.canopy` 和导出 GLB。在线演示见上方链接。
+演示支持参数修改后重新生长、骨架与叶片切换、风力时间轴、保存 `.canopy` 和导出 GLB。手机和平板有专门的横竖屏布局与触控操作：单指旋转，双指缩放和平移，手机默认使用 `mobile` 画质。在线演示见上方链接。
 
 预览包括生长、风力和秋日落叶动画，以及成熟树、骨架、生长中、强风和秋日落叶截图，见上方 Preview。也可从 GitHub 安装：`npm install github:dodosann2024/canopyforge three`。
 
