@@ -1,9 +1,29 @@
 {
   "name": "canopyforge",
-  "version": "1.1.0",
+  "version": "0.1.0",
   "description": "CanopyForge — procedural tree growth, wind, and falling leaves for Three.js",
   "type": "module",
   "license": "MIT",
+  "author": "dodosann2024",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dodosann2024/canopyforge.git"
+  },
+  "homepage": "https://dodosann2024.github.io/canopyforge/",
+  "bugs": {
+    "url": "https://github.com/dodosann2024/canopyforge/issues"
+  },
+  "keywords": [
+    "three",
+    "threejs",
+    "tree",
+    "procedural",
+    "growth",
+    "wind",
+    "leaves",
+    "webgl",
+    "canopyforge"
+  ],
   "sideEffects": false,
   "main": "./dist/canopyforge.js",
   "module": "./dist/canopyforge.js",
@@ -28,13 +48,18 @@
     "dev": "vite",
     "build": "npm run build:lib && npm run build:demo",
     "build:lib": "vite build --config vite.lib.config.ts && tsc -p tsconfig.lib.json",
-    "build:demo": "tsc --noEmit && vite build",
-    "preview": "vite preview",
+    "build:demo": "tsc --noEmit && vite build --mode pages",
+    "preview": "vite preview --mode pages",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
-    "pack:check": "node scripts/check-consumer.mjs"
+    "pack:check": "node scripts/check-consumer.mjs",
+    "prepare": "npm run build:lib",
+    "prepublishOnly": "npm run build:lib"
   },
   "peerDependencies": {
     "three": ">=0.160.0"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "devDependencies": {
     "@types/three": "^0.188.0",

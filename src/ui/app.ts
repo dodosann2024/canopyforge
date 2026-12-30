@@ -123,7 +123,7 @@ export function startApp(root: HTMLElement): void {
     growthYear = 0;
     result = null;
     $("#statusLeft").textContent = i18n.t("growing");
-    viewport.setLeafy(false);
+    if (new URLSearchParams(location.search).get("view") !== "leafy") viewport.setLeafy(false);
     const qualityParam = new URLSearchParams(location.search).get("quality");
     if (qualityParam === "low" || qualityParam === "medium" || qualityParam === "high") viewport.setQuality(qualityParam);
     worker.postMessage({ id, params: cloneParams(doc.params), quality: viewport.quality });
@@ -695,10 +695,16 @@ export function startApp(root: HTMLElement): void {
   }
   log(`${i18n.t("app")} ready`);
 
+  const capture = boot.has("capture");
+  const fixedDtParam = Number(boot.get("fixedDt"));
+  const fixedDt = Number.isFinite(fixedDtParam) && fixedDtParam > 0
+    ? Math.min(0.1, fixedDtParam)
+    : capture
+      ? 1 / 24
+      : 0;
   let last = performance.now();
-  const loop = (now: number) => {
-    const dt = Math.min(0.25, (now - last) / 1000);
-    last = now;
+  let simTime = 0;
+  const stepFrame = (dt: number, time: number) => {
     if (playingGrowth && result) {
       growthYear = viewport.growthYear;
       $("#statusLeft").textContent = `${i18n.t("yearN", { n: Math.max(1, Math.round(growthYear)) })}   ${result.age} ${i18n.t("years")}`;
@@ -713,11 +719,36 @@ export function startApp(root: HTMLElement): void {
     const windParam = new URLSearchParams(location.search).get("wind");
     const forcedWind = windParam == null ? Number.NaN : Number(windParam);
     const speed = windOn ? (Number.isFinite(forcedWind) ? Math.max(0, forcedWind) : windSpeedAt(doc.wind, windTime)) : 0;
-    viewport.update(dt, now / 1000, playingGrowth ? 0 : speed, windTime);
+    viewport.update(dt, time, playingGrowth ? 0 : speed, windTime);
     drawTimeline();
     if (Number.isFinite(forcedWind)) $("#windReadout").textContent = `${speed.toFixed(1)} m/s  ${windTime.toFixed(1)} / ${doc.wind.duration.toFixed(1)} s`;
+  };
+  const loop = (now: number) => {
+    const dt = fixedDt > 0 ? fixedDt : Math.min(0.25, (now - last) / 1000);
+    last = now;
+    simTime += dt;
+    stepFrame(dt, fixedDt > 0 ? simTime : now / 1000);
     requestAnimationFrame(loop);
   };
   resize();
-  requestAnimationFrame(loop);
+  if (capture) {
+    const captureApi = {
+      ready: () => Boolean(result),
+      growing: () => playingGrowth,
+      year: () => growthYear,
+      age: () => result?.age ?? 0,
+      falling: () => viewport.getStats().falling,
+      step: (frames = 1) => {
+        const dt = fixedDt > 0 ? fixedDt : 1 / 24;
+        for (let i = 0; i < frames; i++) {
+          simTime += dt;
+          stepFrame(dt, simTime);
+        }
+      },
+    };
+    (window as unknown as { __canopyCapture: typeof captureApi }).__canopyCapture = captureApi;
+    stepFrame(fixedDt > 0 ? fixedDt : 1 / 24, 0);
+  } else {
+    requestAnimationFrame(loop);
+  }
 }
