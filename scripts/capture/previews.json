@@ -1,0 +1,10 @@
+[
+  { "name": "mature", "quality": "high", "env": "outdoor", "width": 1280, "height": 960, "wind": 4, "warm": 2, "ruler": true, "camera": [15, 3.6, 41], "target": [1.2, 9.2, 0] },
+  { "name": "skeleton", "quality": "high", "env": "outdoor", "view": "skeleton", "width": 1280, "height": 960, "ruler": true, "camera": [15, 6.4, 41], "target": [1.2, 9.2, 0] },
+  { "name": "midgrowth", "quality": "high", "env": "outdoor", "width": 1280, "height": 960, "growFrom": 16, "wind": 3, "warm": 1, "ruler": true, "camera": [9, 3, 25], "target": [0.8, 5, 0] },
+  { "name": "wind", "quality": "high", "width": 1280, "height": 960, "wind": 30, "warm": 4, "camera": [15.2, 6.6, 41], "target": [-0.6, 9.2, 0] },
+  { "name": "autumn", "quality": "high", "env": "outdoor", "width": 1280, "height": 960, "autumn": 0.55, "settle": true, "wind": 9, "warm": 5, "camera": [15, 3.6, 41], "target": [0.4, 9.2, 0] },
+  { "name": "growth", "quality": "low", "env": "outdoor", "samples": 0, "width": 1280, "height": 960, "outWidth": 640, "seconds": 6, "fps": 16, "growFrom": 1, "growPerSecond": 7.2, "wind": 3, "camera": [15, 5, 42], "target": [0.4, 9, 0] },
+  { "name": "gust", "quality": "low", "samples": 0, "width": 1280, "height": 960, "outWidth": 640, "seconds": 5, "fps": 16, "warm": 3, "warmWind": 5, "wind": [[0, 5], [1.2, 6], [2.4, 32], [3.6, 30], [5, 5]], "camera": [15.2, 6.6, 41], "target": [-0.2, 9.2, 0] },
+  { "name": "fall", "quality": "low", "env": "outdoor", "samples": 0, "width": 1280, "height": 960, "outWidth": 640, "seconds": 5, "fps": 16, "autumn": 0.55, "settle": true, "warm": 5, "wind": [[0, 8], [2, 18], [3.5, 16], [5, 8]], "camera": [15, 3.6, 41], "target": [0.4, 9.2, 0] }
+]

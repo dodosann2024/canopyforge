@@ -80,6 +80,7 @@ async function video(shot) {
         while (done.has(written)) {
           ffmpeg.stdin.write(done.get(written));
           done.delete(written++);
+          if (written % 24 === 0) console.log(shot.name, `${written}/${total}`);
         }
       }
     }),
