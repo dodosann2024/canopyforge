@@ -193,6 +193,8 @@ export class Viewport {
 
   playGrowth(result: GrowResult): void {
     this.showGrowth(result, 0);
+    // Hold the view the finished tree will need, so it grows into the frame.
+    this.frameTree(result.age);
     const instant = typeof location !== "undefined" && new URLSearchParams(location.search).has("instant");
     if (instant) this.tree?.setGrowthTime(result.age);
     else this.tree?.playGrowth(7);
@@ -206,10 +208,10 @@ export class Viewport {
     return this.tree?.growthProgress ?? 0;
   }
 
-  frameTree(): void {
+  frameTree(year = this.tree?.growthProgress ?? 0): void {
     const turn = 0.42;
     const result = this.tree?.result;
-    const share = this.tree && result ? (result.heights[Math.max(1, Math.round(this.tree.growthProgress))] ?? result.height) / result.height : 1;
+    const share = this.tree && result ? (result.heights[Math.max(1, Math.round(year))] ?? result.height) / result.height : 1;
     const h = (result?.height ?? this.heightM) * share;
     // Fit the crown as seen from this side, plus a little ground, in whichever direction is tighter.
     let low = 0;
