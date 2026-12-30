@@ -14,7 +14,7 @@ export const TWIG = {
 const AIR = 0.6;
 const DRAG = 0.42;
 /** Effective stiffness of green wood in bending, Pa. */
-const STIFFNESS = 5.2e9;
+const STIFFNESS = 3.6e9;
 const HISTORY = 256;
 const HISTORY_STEP = 1 / 60;
 const SUBSTEP = 1 / 60;
@@ -73,10 +73,10 @@ export class SwaySolver {
         rig.rest[j * 3 + 2] - rig.rest[p * 3 + 2],
       );
       this.compliance[j] = (length * 4) / (Math.PI * STIFFNESS * r * r * r * r);
-      this.limit[j] = Math.min(0.2, 0.05 + 0.0035 / r) * (length / 0.13);
+      this.limit[j] = Math.min(0.24, 0.062 + 0.0055 / r) * (length / 0.13);
       // Long heavy limbs swing slowly, short thin ones fast.
       const span = rig.chain[j] * length;
-      const hertz = Math.min(3.2, 0.34 + 1.55 / (0.55 + span));
+      const hertz = Math.min(3.6, 0.44 + 1.9 / (0.55 + span));
       this.rate[j] = hertz * Math.PI * 2;
       // Large limbs average out small eddies.
       this.calm[j] = 1 / (1 + rig.sail[j] * 0.05);
