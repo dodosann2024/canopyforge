@@ -285,7 +285,7 @@ const WOOD_COLOR = /* glsl */ `
   // Young wood is smooth and browner than the furrowed trunk.
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.150, 0.112, 0.078), thin * 0.72);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.042, 0.045, 0.052), cfPlain * 0.9);
-  cfOcclusion = mix(0.34, 1.0, cfVar.x) * mix(0.45, 1.0, smoothstep(-0.05, 0.5, cfVar.z));
+  cfOcclusion = mix(0.5, 1.1, cfVar.x) * mix(0.45, 1.0, smoothstep(-0.05, 0.5, cfVar.z));
 }
 `;
 
@@ -323,8 +323,8 @@ if (cfVar.z > 0.5) {
   float change = smoothstep(0.05, 0.5, turned) * step(0.001, cfSeason);
   diffuseColor.rgb = mix(green, autumn, change) * cfTexel.rgb;
   cfThrough = mix(cfLeafThrough * tone, autumn * 1.5, change) * cfTexel.rgb;
-  // Undersides are paler and duller, which is what flashes when wind turns the crown.
-  if (!gl_FrontFacing) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))) * vec3(1.05, 1.25, 1.0), 0.3);
+  // Undersides are paler, which is what flashes when wind turns the crown.
+  if (!gl_FrontFacing) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))) * vec3(1.5, 1.8, 1.3), 0.45);
 } else {
   diffuseColor.rgb = mix(vec3(0.115, 0.095, 0.045), vec3(0.042, 0.045, 0.052), cfPlain);
 }

@@ -27,7 +27,7 @@ const BROWSE_LINE = 3.2;
 /** Bend per metre of lever that limbs take from their own weight. */
 const SAG = 0.02;
 /** Years a shoot stays leafy in the finished crown; a little longer than while growing, for a fuller look. */
-const CROWN_YEARS = 3;
+const CROWN_YEARS = 4;
 const GOLDEN_ANGLE = 2.39996;
 const TAU = Math.PI * 2;
 const DEG = Math.PI / 180;

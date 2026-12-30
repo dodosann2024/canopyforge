@@ -48,7 +48,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     id: "sycamore",
     params: sycamore,
     look: {
-      bark: [0.56, 0.64, 0.71],
+      bark: [0.76, 0.84, 0.91],
       leaf: [0.068, 0.115, 0.039],
       leafThrough: [0.118, 0.182, 0.032],
       leafSize: 0.112,
