@@ -1,12 +1,6 @@
-import type { Vec3 } from "./math";
-
 export type SpeciesId = "sycamore" | "oak" | "pine" | "birch" | "willow";
 export type LeafForm = "cards" | "needles" | "clusters";
 export type Quality = "low" | "medium" | "high";
-
-export interface GrowOptions {
-  quality?: Quality;
-}
 
 export interface TreeParams {
   species: SpeciesId;
@@ -45,73 +39,84 @@ export interface TreeParams {
   shadeAreaReduce: number;
 }
 
-export interface TreeNode {
-  parent: number;
-  x: number;
-  y: number;
-  z: number;
-  dx: number;
-  dy: number;
-  dz: number;
-  radius: number;
-  year: number;
-  order: number;
-  alive: boolean;
-  light: number;
-  leaf: boolean;
+/**
+ * Branch graph stored as flat arrays. Index 0 is the root and a parent always
+ * precedes its children, so a forward loop walks root to tip and a backward
+ * loop walks tip to root.
+ */
+export interface Skeleton {
+  count: number;
+  parent: Int32Array;
+  /** Child that continues the same axis, or -1 at a tip. */
+  next: Int32Array;
+  /** Branch order: 0 trunk, 1 limb, 2 branch... */
+  order: Uint8Array;
+  /** xyz per node, metres, Y up. */
+  position: Float32Array;
+  radius: Float32Array;
+  /** Fractional year in which the node appears. */
+  birth: Float32Array;
+  /** Year in which the branch was shed; Infinity while it is alive. */
+  death: Float32Array;
 }
 
-export interface YearSnapshot {
-  year: number;
-  nodeCount: number;
-  height: number;
-  positions: Float32Array;
-  radii: Float32Array;
-  parents: Int32Array;
-  alive: Uint8Array;
+/** Leaf-bearing shoot. One spray of leaves is attached at `node`. */
+export interface Shoots {
+  count: number;
+  node: Int32Array;
+  /** Unit growth direction, xyz. */
+  direction: Float32Array;
+  /** Unit outward normal of the local foliage mass, xyz. Used for soft shading. */
+  outward: Float32Array;
+  /** 0 = buried in the crown, 1 = open sky. */
+  light: Float32Array;
+  /** Relative size, around 1. */
+  size: Float32Array;
+  birth: Float32Array;
+  /** Year in which the shoot turns into bare wood; Infinity on the finished tree. */
+  death: Float32Array;
 }
 
-export interface LeafInstance {
-  x: number;
-  y: number;
-  z: number;
-  nx: number;
-  ny: number;
-  nz: number;
-  tx: number;
-  ty: number;
-  tz: number;
-  scale: number;
-  node: number;
-  twist: number;
-  year: number;
-  light: number;
+export interface Bounds {
+  minX: number;
+  minY: number;
+  minZ: number;
+  maxX: number;
+  maxY: number;
+  maxZ: number;
 }
 
 export interface GrowResult {
   params: TreeParams;
-  nodes: TreeNode[];
-  leaves: LeafInstance[];
-  snapshots: YearSnapshot[];
+  skeleton: Skeleton;
+  /** Shoots carrying leaves on the finished tree. */
+  shoots: Shoots;
+  /** Shoots that carried leaves at an earlier age. Only needed for growth playback. */
+  pastShoots: Shoots;
+  /** Tree height at the end of each year, index 0..age. */
+  heights: Float32Array;
+  /** Living node count at the end of each year, index 0..age. */
+  nodeCounts: Uint32Array;
   height: number;
   age: number;
+  /** Living branch segments. */
   unitCount: number;
+  /** Living nodes. */
   nodeCount: number;
   growMs: number;
-  quality: Quality;
-  bounds: { minX: number; minY: number; minZ: number; maxX: number; maxY: number; maxZ: number };
+  bounds: Bounds;
 }
 
 export interface SpeciesLook {
+  /** Multiplied with the bark texture. */
   bark: [number, number, number];
-  barkDark: [number, number, number];
   leaf: [number, number, number];
-  leafBack: [number, number, number];
+  /** Light transmitted through a backlit leaf. */
+  leafThrough: [number, number, number];
+  /** Leaf blade length in metres. */
   leafSize: number;
   leafAspect: number;
   needle: boolean;
-  crownBias: number;
-  trunkRatio: number;
 }
 
 export interface WindKeyframe {
@@ -126,12 +131,4 @@ export interface WindClip {
   loop: boolean;
   base: number;
   gusts: WindKeyframe[];
-}
-
-export function nodePos(n: TreeNode): Vec3 {
-  return { x: n.x, y: n.y, z: n.z };
-}
-
-export function nodeDir(n: TreeNode): Vec3 {
-  return { x: n.dx, y: n.dy, z: n.dz };
 }

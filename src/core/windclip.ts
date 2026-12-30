@@ -1,14 +1,15 @@
 import type { WindClip, WindKeyframe } from "./types";
 
+/** Ten seconds from a light breeze through a storm gust and back. */
 export function defaultWindClip(): WindClip {
   return {
     duration: 10,
     loop: true,
-    base: 3.2,
+    base: 4,
     gusts: [
-      { id: "g1", time: 1.6, peak: 8.4, length: 1.4 },
-      { id: "g2", time: 4.5, peak: 14.5, length: 2.2 },
-      { id: "g3", time: 6.7, peak: 9.2, length: 1.6 },
+      { id: "g1", time: 1.7, peak: 15, length: 2 },
+      { id: "g2", time: 4.8, peak: 30, length: 3.4 },
+      { id: "g3", time: 7.6, peak: 17, length: 2.2 },
     ],
   };
 }
@@ -42,10 +43,10 @@ export function gustEnvelope(g: WindKeyframe, t: number): number {
 
 export function windSpeedAt(clip: WindClip, t: number): number {
   const time = clip.loop ? ((t % clip.duration) + clip.duration) % clip.duration : Math.min(clip.duration, Math.max(0, t));
-  let speed = clip.base + noise(time) * 1.35;
-  for (const g of clip.gusts) {
-    speed += Math.max(0, g.peak - clip.base) * gustEnvelope(g, time);
-  }
+  let mean = clip.base;
+  for (const g of clip.gusts) mean += Math.max(0, g.peak - clip.base) * gustEnvelope(g, time);
+  // Turbulence scales with the wind, as it does near the ground.
+  const speed = mean + noise(time) * (0.5 + mean * 0.13);
   return Math.max(0, speed);
 }
 
