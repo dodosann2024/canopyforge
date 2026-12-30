@@ -2,7 +2,13 @@
 
 CanopyForge is an MIT library for procedural tree growth, hierarchical wind, and falling leaves in Three.js. The growth simulation runs without a renderer. The editor in this repository is a demo built on the public API.
 
+**Live demo:** [https://dodosann2024.github.io/canopyforge/](https://dodosann2024.github.io/canopyforge/)
+
+![Tree growth](docs/preview/growth.webp)
+
 冠层工坊是一个 MIT 许可的程序化树木库，用于 Three.js 中的逐年生长、层级风力和落叶。生长模拟可以脱离渲染单独使用。本仓库中的编辑器是基于公开 API 的演示。
+
+**在线演示：** [https://dodosann2024.github.io/canopyforge/](https://dodosann2024.github.io/canopyforge/)
 
 ## Quick start
 
@@ -17,6 +23,12 @@ The demo opens at the local Vite URL. `npm test` checks deterministic growth, cr
 ## Preview
 
 These images are rendered by this repository.
+
+![Tree growth](docs/preview/growth.webp)
+
+![Wind](docs/preview/wind.webp)
+
+![Autumn leaf fall](docs/preview/autumn.webp)
 
 ![Mature sycamore](docs/preview/mature.png)
 
@@ -87,7 +99,7 @@ The demo saves settings as `.canopy` JSON (`format: "canopyforge"`) and can expo
 
 ## Demo
 
-`npm run dev` starts the editor demo: species presets, growth playback, a searchable parameter panel, wind timeline, autumn leaf fall, and GLB export. The interface defaults to Simplified Chinese and can switch to English.
+The editor demo is published at [https://dodosann2024.github.io/canopyforge/](https://dodosann2024.github.io/canopyforge/). `npm run dev` starts the same editor locally: species presets, growth playback, a searchable parameter panel, wind timeline, autumn leaf fall, and GLB export. The interface defaults to Simplified Chinese and can switch to English.
 
 ## 中文说明
 
@@ -104,9 +116,11 @@ npm run dev
 - `quality` 可选 `low`、`medium`、`high`。
 - 同一场景可以放置多棵树。用完后调用 `dispose()`。
 
+**在线演示：** [https://dodosann2024.github.io/canopyforge/](https://dodosann2024.github.io/canopyforge/)
+
 演示支持参数修改后重新生长、骨架与叶片切换、风力时间轴、保存 `.canopy` 和导出 GLB。
 
-预览图由本仓库渲染：成熟树、骨架、生长中、强风和秋日落叶，见上方 Preview。
+预览图由本仓库渲染：生长、风力、秋日落叶动画，以及成熟树、骨架、生长中、强风和秋日落叶静帧，见上方 Preview。
 
 ## License
 

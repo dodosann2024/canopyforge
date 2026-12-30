@@ -695,9 +695,13 @@ export function startApp(root: HTMLElement): void {
   }
   log(`${i18n.t("app")} ready`);
 
+  const capture = boot.has("capture");
+  const captureDt = 1 / 30;
   let last = performance.now();
   const loop = (now: number) => {
-    const dt = Math.min(0.25, (now - last) / 1000);
+    // Capture mode advances a fixed step so README recordings stay smooth
+    // when software WebGL cannot keep real-time frame pacing.
+    const dt = capture ? captureDt : Math.min(0.25, (now - last) / 1000);
     last = now;
     if (playingGrowth && result) {
       growthYear = viewport.growthYear;
@@ -713,9 +717,13 @@ export function startApp(root: HTMLElement): void {
     const windParam = new URLSearchParams(location.search).get("wind");
     const forcedWind = windParam == null ? Number.NaN : Number(windParam);
     const speed = windOn ? (Number.isFinite(forcedWind) ? Math.max(0, forcedWind) : windSpeedAt(doc.wind, windTime)) : 0;
-    viewport.update(dt, now / 1000, playingGrowth ? 0 : speed, windTime);
+    viewport.update(dt, capture ? windTime : now / 1000, playingGrowth ? 0 : speed, windTime);
     drawTimeline();
     if (Number.isFinite(forcedWind)) $("#windReadout").textContent = `${speed.toFixed(1)} m/s  ${windTime.toFixed(1)} / ${doc.wind.duration.toFixed(1)} s`;
+    if (capture) {
+      const host = window as unknown as { __cfFrame?: number };
+      host.__cfFrame = (host.__cfFrame ?? 0) + 1;
+    }
     requestAnimationFrame(loop);
   };
   resize();
