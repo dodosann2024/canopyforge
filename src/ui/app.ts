@@ -126,7 +126,7 @@ export function startApp(root: HTMLElement): void {
     if (new URLSearchParams(location.search).get("view") !== "leafy") viewport.setLeafy(false);
     const qualityParam = new URLSearchParams(location.search).get("quality");
     if (qualityParam === "low" || qualityParam === "medium" || qualityParam === "high") viewport.setQuality(qualityParam);
-    worker.postMessage({ id, params: cloneParams(doc.params), quality: viewport.quality });
+    worker.postMessage({ id, params: cloneParams(doc.params) });
     log(`${i18n.t("growing")} ${doc.params.species} seed=${doc.params.seed} age=${doc.params.age}`);
   }
 
@@ -182,12 +182,12 @@ export function startApp(root: HTMLElement): void {
     }
     const poly = viewport.getStats();
     if (playingGrowth || !doc.view.leafy) {
-      const snap = result.snapshots[Math.min(Math.max(1, Math.round(growthYear)), result.snapshots.length - 1)];
+      const year = Math.min(Math.max(1, Math.round(growthYear)), result.age);
       stats.textContent =
         `${i18n.t("tree").toUpperCase()}\n${i18n.t("age").padEnd(12, " ")}${playingGrowth ? Math.max(1, Math.round(growthYear)) : result.age} ${i18n.t("years")}\n` +
-        `${i18n.t("height").padEnd(12, " ")}${(playingGrowth ? snap.height : result.height).toFixed(1)} m\n` +
-        `${i18n.t("skeleton").toUpperCase()}\n${i18n.t("skeletonUnits").padEnd(12, " ")}${playingGrowth ? snap.nodeCount : result.unitCount}\n` +
-        `${i18n.t("nodes").padEnd(12, " ")}${playingGrowth ? snap.nodeCount : result.nodeCount}`;
+        `${i18n.t("height").padEnd(12, " ")}${(playingGrowth ? result.heights[year] : result.height).toFixed(1)} m\n` +
+        `${i18n.t("skeleton").toUpperCase()}\n${i18n.t("skeletonUnits").padEnd(12, " ")}${playingGrowth ? result.nodeCounts[year] : result.unitCount}\n` +
+        `${i18n.t("nodes").padEnd(12, " ")}${playingGrowth ? result.nodeCounts[year] : result.nodeCount}`;
     } else {
       stats.textContent =
         `${i18n.t("tree").toUpperCase()}\n${i18n.t("age").padEnd(12, " ")}${result.age} ${i18n.t("years")}\n` +

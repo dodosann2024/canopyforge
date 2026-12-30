@@ -1,2 +1,2 @@
 export { Tree, createTree } from "./Tree";
-export type { TreeOptions, TreeStats, WindControl } from "./Tree";
+export type { TreeOptions, TreeRenderOptions, TreeStats, WindControl } from "./Tree";

@@ -17,11 +17,11 @@ try {
     join(dir, "use.mjs"),
     `import { growTree, defaultParams, foliageRetention } from "canopyforge/core";
 import { createTree } from "canopyforge";
-const grown = growTree(defaultParams("sycamore"), { quality: "low" });
-if (grown.leaves.length < 100) throw new Error("core grow failed");
+const grown = growTree(defaultParams("sycamore"));
+if (grown.shoots.count < 1000) throw new Error("core grow failed");
 if (foliageRetention(1) !== 0) throw new Error("season helper failed");
 if (typeof createTree !== "function") throw new Error("createTree missing");
-console.log("consumer ok", grown.nodeCount, grown.leaves.length);
+console.log("consumer ok", grown.nodeCount, grown.shoots.count);
 `,
   );
   execSync("node use.mjs", { cwd: dir, stdio: "inherit" });

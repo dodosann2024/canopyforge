@@ -1,57 +1,26 @@
 import type { Quality } from "./types";
 
 export interface QualityBudget {
-  maxNodes: number;
-  maxLeaves: number;
-  budScale: number;
-  twigPasses: number;
-  leavesPerTwig: number;
-  radialTrunk: number;
-  radialBranch: number;
-  radialTwig: number;
-  leafShadows: boolean;
+  /** Branch joints simulated on the CPU. */
+  joints: number;
+  /** Leaves drawn on each shoot. Fewer leaves are drawn larger so the crown keeps its density. */
+  leavesPerShoot: number;
+  leafScale: number;
+  /** Fold leaves along the midrib (4 triangles instead of 2). */
+  foldedLeaves: boolean;
+  /** Draw the stalks behind the leaves. They are always drawn on a bare skeleton. */
+  stalks: boolean;
+  /** Keep every n-th ring along thin twigs. */
+  twigStep: number;
+  /** Radial segments for trunk base, trunk, limb, branch and twig. */
+  radial: [number, number, number, number, number];
+  /** Suggested shadow map size for the scene's main light. */
   shadowMap: number;
 }
 
+/** Quality changes how the same tree is drawn. It never changes its shape. */
 export const QUALITY_BUDGET: Record<Quality, QualityBudget> = {
-  low: {
-    maxNodes: 42000,
-    maxLeaves: 64000,
-    budScale: 1.05,
-    twigPasses: 3,
-    leavesPerTwig: 8,
-    radialTrunk: 8,
-    radialBranch: 5,
-    radialTwig: 3,
-    leafShadows: false,
-    shadowMap: 1024,
-  },
-  medium: {
-    maxNodes: 98000,
-    maxLeaves: 150000,
-    budScale: 1.45,
-    twigPasses: 4,
-    leavesPerTwig: 12,
-    radialTrunk: 12,
-    radialBranch: 6,
-    radialTwig: 4,
-    leafShadows: false,
-    shadowMap: 2048,
-  },
-  high: {
-    maxNodes: 150000,
-    maxLeaves: 210000,
-    budScale: 1.8,
-    twigPasses: 5,
-    leavesPerTwig: 14,
-    radialTrunk: 16,
-    radialBranch: 8,
-    radialTwig: 5,
-    leafShadows: true,
-    shadowMap: 4096,
-  },
+  low: { joints: 2000, leavesPerShoot: 5, leafScale: 1.42, foldedLeaves: false, stalks: false, twigStep: 3, radial: [24, 12, 7, 4, 3], shadowMap: 1024 },
+  medium: { joints: 4500, leavesPerShoot: 9, leafScale: 1.18, foldedLeaves: false, stalks: true, twigStep: 2, radial: [40, 20, 9, 5, 3], shadowMap: 2048 },
+  high: { joints: 8000, leavesPerShoot: 18, leafScale: 1, foldedLeaves: true, stalks: true, twigStep: 1, radial: [64, 28, 12, 6, 4], shadowMap: 4096 },
 };
-
-export function resolveQuality(quality: Quality | undefined): Quality {
-  return quality === "low" || quality === "high" ? quality : "medium";
-}

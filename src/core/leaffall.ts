@@ -85,12 +85,15 @@ export function foliageRetention(season: number): number {
   return Math.max(0, 1 - u * u * (3 - 2 * u));
 }
 
+/** Chance that one attached leaf lets go during `dt`. */
 export function detachChance(options: LeafFallOptions, windSpeed: number, season: number, dt: number): number {
   if (!options.enabled) return 0;
   const gust = Math.max(0, windSpeed - options.gustThreshold);
-  const gustRate = gust * gust * 0.00055;
-  const breeze = options.mode === "occasional" ? 0.004 : 0.0015;
-  const autumn = options.mode === "autumn" ? (1 - foliageRetention(season)) * 0.085 : 0;
+  // Per leaf and second. A crown holds well over 100 000 leaves, so this comes to
+  // about one leaf every few seconds in a breeze and a handful per second in a storm.
+  const gustRate = gust * gust * 1.1e-7;
+  const breeze = 1.5e-6;
+  const autumn = options.mode === "autumn" ? (1 - foliageRetention(season)) * 0.004 : 0;
   return Math.min(0.35, (breeze + gustRate + autumn) * options.rate * dt);
 }
 
@@ -115,9 +118,9 @@ export function spawnFallingLeaf(
     x,
     y,
     z,
-    vx: windX * windSpeed * 0.08 + rng.signed() * 0.4,
+    vx: windX * windSpeed * 0.3 + rng.signed() * 0.4,
     vy: -0.15 - rng.next() * 0.25,
-    vz: windZ * windSpeed * 0.08 + rng.signed() * 0.4,
+    vz: windZ * windSpeed * 0.3 + rng.signed() * 0.4,
     yaw: rng.range(0, Math.PI * 2),
     pitch: rng.signed() * 0.6,
     roll: rng.signed() * 0.6,
@@ -148,8 +151,8 @@ export function stepLeafFall(
     const sway = Math.cos(time * 6.5 + leaf.phase * 1.7);
     // Leaves fall slowly and slip sideways; gusts carry them farther.
     const drag = 1.6 + windSpeed * 0.04;
-    const targetVx = windX * windSpeed * 0.22 + flutter * (0.35 + windSpeed * 0.03);
-    const targetVz = windZ * windSpeed * 0.22 + sway * (0.35 + windSpeed * 0.03);
+    const targetVx = windX * windSpeed * 0.62 + flutter * (0.35 + windSpeed * 0.03);
+    const targetVz = windZ * windSpeed * 0.62 + sway * (0.35 + windSpeed * 0.03);
     leaf.vx += (targetVx - leaf.vx) * Math.min(1, drag * clamped);
     leaf.vz += (targetVz - leaf.vz) * Math.min(1, drag * clamped);
     leaf.vy += (-1.35 - leaf.vy) * Math.min(1, 2.4 * clamped);
@@ -165,7 +168,7 @@ export function stepLeafFall(
       leaf.vx *= 0.2;
       leaf.vz *= 0.2;
       leaf.vy = 0;
-      leaf.pitch = 0.05;
+      leaf.pitch = -Math.PI / 2;
       leaf.roll *= 0.2;
       if (Math.hypot(leaf.vx, leaf.vz) < 0.35 || leaf.age > 8) leaf.settled = true;
     }

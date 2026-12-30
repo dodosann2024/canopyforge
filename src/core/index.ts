@@ -1,5 +1,7 @@
-export { growTree, childrenMap, liveBounds, sampleGrowth } from "./grow";
-export { QUALITY_BUDGET } from "./quality";
+export { growTree, sampleGrowth } from "./grow";
+export { QUALITY_BUDGET, type QualityBudget } from "./quality";
+export { buildWindRig, type WindRig } from "./rig";
+export { SwaySolver } from "./sway";
 export {
   createLeafFall,
   stepLeafFall,
@@ -16,15 +18,14 @@ export { defaultParams, cloneParams, applySpecies, clampParam, PARAM_LIMITS, GRO
 export { SPECIES, SPECIES_IDS } from "./species";
 export type {
   TreeParams,
-  TreeNode,
+  Skeleton,
+  Shoots,
+  Bounds,
   GrowResult,
-  YearSnapshot,
-  LeafInstance,
   SpeciesId,
   LeafForm,
   WindClip,
   WindKeyframe,
   Quality,
-  GrowOptions,
 } from "./types";
 export type { GrowthSample } from "./grow";

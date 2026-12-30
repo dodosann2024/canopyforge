@@ -1,0 +1,95 @@
+import { growTree } from "/src/core/grow.ts";
+import { defaultParams } from "/src/core/params.ts";
+import { defaultWindClip, windSpeedAt } from "/src/core/windclip.ts";
+import { Viewport } from "/src/render/viewport.ts";
+
+// Driven frame by frame from scripts/capture.mjs. There is no animation loop here,
+// so the time a frame takes to draw never changes what is on it.
+let view = null;
+let result = null;
+let clip = defaultWindClip();
+let time = 0;
+
+function speedAt(wind, t) {
+  if (typeof wind === "number") return wind;
+  if (Array.isArray(wind)) {
+    // [[seconds, m/s], ...] joined smoothly, with the clip's own turbulence on top.
+    let i = 0;
+    while (i < wind.length - 2 && t > wind[i + 1][0]) i++;
+    const [t0, a] = wind[i];
+    const [t1, b] = wind[i + 1] ?? wind[i];
+    const k = Math.min(1, Math.max(0, (t - t0) / Math.max(1e-3, t1 - t0)));
+    const mean = a + (b - a) * k * k * (3 - 2 * k);
+    return Math.max(0, mean * (1 + 0.16 * Math.sin(t * 1.9) + 0.1 * Math.sin(t * 4.3 + 1)));
+  }
+  return windSpeedAt(clip, t);
+}
+
+const api = {
+  view: () => view,
+  async setup(shot) {
+    const stage = document.getElementById("stage");
+    stage.style.width = `${shot.width}px`;
+    stage.style.height = `${shot.height}px`;
+    if (!view) view = new Viewport(stage);
+    view.setQuality(shot.quality ?? "high");
+    view.setEnvironment(shot.env ?? "studio");
+    view.setGrid(shot.grid ?? true);
+    view.setMotionBlur(shot.blur ?? true);
+    view.frame.samples = shot.samples ?? 4;
+    view.camera.fov = shot.fov ?? 32;
+    view.resize(shot.width, shot.height);
+    const params = { ...defaultParams(shot.species ?? "sycamore"), ...shot.params };
+    if (!result || JSON.stringify(result.params) !== JSON.stringify(params)) result = growTree(params);
+    view.setResult(result, shot.view !== "skeleton");
+    if (shot.yaw !== undefined) view.tree.object.rotation.y = shot.yaw;
+    view.setRuler(shot.ruler ?? false);
+    if (shot.autumn !== undefined) {
+      view.setLeafFall(true, "autumn");
+      view.setSeason(shot.autumn);
+      if (shot.settle) view.settleSeason();
+    }
+    if (shot.leafFall === false) view.setLeafFall(false, "occasional");
+    if (shot.growFrom !== undefined) view.showGrowth(result, shot.growFrom);
+    view.frameTree();
+    if (shot.camera) {
+      view.camera.position.set(...shot.camera);
+      view.controls.target.set(...(shot.target ?? [0, 8, 0]));
+      view.controls.minDistance = 0;
+      view.controls.update();
+    }
+    if (shot.zoom) view.camera.position.sub(view.controls.target).divideScalar(shot.zoom).add(view.controls.target);
+    view.controls.enableDamping = false;
+    await view.ready();
+    time = 0;
+    const s = view.getStats();
+    return { ...s, height: result.height, growMs: result.growMs, camera: view.camera.position.toArray(), target: view.controls.target.toArray() };
+  },
+  /** Advance the wind without drawing, to reach a settled or gusty state quickly. */
+  warm(seconds, wind) {
+    for (let t = 0; t < seconds; t += 1 / 30) {
+      time += 1 / 30;
+      view.simulate(1 / 30, time, speedAt(wind, time));
+    }
+  },
+  rewind() {
+    time = 0;
+  },
+  /** Step one frame. Workers that share a video step every frame and draw only their own. */
+  frame(dt, shot, draw = true) {
+    time += dt;
+    if (shot.growPerSecond) view.showGrowth(result, Math.min(result.age, (shot.growFrom ?? 0) + time * shot.growPerSecond));
+    if (shot.orbit) {
+      const c = view.camera.position.clone().sub(view.controls.target).applyAxisAngle(view.camera.up, shot.orbit * dt);
+      view.camera.position.copy(view.controls.target).add(c);
+    }
+    if (!draw) {
+      view.simulate(dt, time, speedAt(shot.wind ?? 0, time));
+      view.frame.skip(view.camera);
+      return null;
+    }
+    view.update(dt, time, speedAt(shot.wind ?? 0, time));
+    return view.canvas.toDataURL("image/jpeg", 0.95);
+  },
+};
+window.capture = api;
