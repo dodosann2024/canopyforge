@@ -423,8 +423,8 @@ export class Viewport {
     const { controls, camera, forest } = this;
     // A finger easily drags the view below the ground.
     const free = this.lite || forest ? 0.54 : 1;
-    // Moving away from the glade lifts the camera over the trees instead of into them.
-    const away = forest ? THREE.MathUtils.smoothstep(camera.position.distanceTo(controls.target), 6, 20) : 0;
+    // Moving away from the glade lifts the camera over the trees instead of into them. Cameras placed by code stay put.
+    const away = forest && this.moved ? THREE.MathUtils.smoothstep(camera.position.distanceTo(controls.target), 6, 20) : 0;
     controls.maxPolarAngle = Math.PI * (free + (0.28 - free) * away);
   }
 
