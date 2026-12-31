@@ -1,6 +1,7 @@
 import { growTree } from "/src/core/grow.ts";
 import { defaultParams } from "/src/core/params.ts";
 import { defaultWindClip, windSpeedAt } from "/src/core/windclip.ts";
+import { seasonTemperature, seasonWeather } from "/src/core/season.ts";
 import { Viewport } from "/src/render/viewport.ts";
 
 // Driven frame by frame from scripts/capture.mjs. There is no animation loop here,
@@ -9,6 +10,25 @@ let view = null;
 let result = null;
 let clip = defaultWindClip();
 let time = 0;
+
+/** A number, or [[seconds, value], ...] joined by straight lines. */
+function track(keys, t) {
+  if (!Array.isArray(keys)) return keys;
+  let i = 0;
+  while (i < keys.length - 2 && t > keys[i + 1][0]) i++;
+  const [t0, a] = keys[i];
+  const [t1, b] = keys[i + 1] ?? keys[i];
+  return a + (b - a) * Math.min(1, Math.max(0, (t - t0) / Math.max(1e-3, t1 - t0)));
+}
+
+/** Season and weather of a shot: `year`, `rain`, `snow` and `temperature` are numbers or tracks. */
+function conditions(shot, t) {
+  if (shot.seasonal && shot.year !== undefined) view.setWeather({ ...seasonWeather(track(shot.year, t)), temperature: seasonTemperature(track(shot.year, t)), pace: shot.pace ?? 1 });
+  else if (shot.rain !== undefined || shot.snow !== undefined) {
+    view.setWeather({ rain: track(shot.rain ?? 0, t), snow: track(shot.snow ?? 0, t), temperature: track(shot.temperature ?? 2, t), pace: shot.pace ?? 1 });
+  }
+  if (shot.year !== undefined) view.setYear(track(shot.year, t) % 1);
+}
 
 function speedAt(wind, t) {
   if (typeof wind === "number") return wind;
@@ -52,6 +72,11 @@ const api = {
     }
     if (shot.leafFall === false) view.setLeafFall(false, "occasional");
     if (shot.growFrom !== undefined) view.showGrowth(result, shot.growFrom);
+    view.setWeather({ rain: 0, snow: 0 });
+    view.resetWeather();
+    view.setYear(null);
+    conditions(shot, 0);
+    if (shot.weather) view.resetWeather(shot.weather);
     view.frameTree();
     if (shot.camera) {
       view.camera.position.set(...shot.camera);
@@ -76,9 +101,14 @@ const api = {
   rewind() {
     time = 0;
   },
+  /** Run a shot up to a moment without drawing it. */
+  skipTo(seconds, dt, shot) {
+    while (time < seconds - dt / 2) this.frame(dt, shot, false);
+  },
   /** Step one frame. Workers that share a video step every frame and draw only their own. */
   frame(dt, shot, draw = true) {
     time += dt;
+    conditions(shot, time);
     if (shot.growPerSecond) view.showGrowth(result, Math.min(result.age, (shot.growFrom ?? 0) + time * shot.growPerSecond));
     if (shot.orbit) {
       const c = view.camera.position.clone().sub(view.controls.target).applyAxisAngle(view.camera.up, shot.orbit * dt);

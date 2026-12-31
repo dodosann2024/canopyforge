@@ -10,24 +10,29 @@ import {
   type LeafFallState,
 } from "../core/leaffall";
 import { defaultParams } from "../core/params";
-import { QUALITY_BUDGET } from "../core/quality";
+import { EFFECT_BUDGET, QUALITY_BUDGET } from "../core/quality";
 import { buildWindRig } from "../core/rig";
 import { Rng, hashSeed } from "../core/rng";
+import { AUTUMN_LEAN, isEvergreen, wrapYear } from "../core/season";
 import { SPECIES } from "../core/species";
 import { SwaySolver } from "../core/sway";
 import type { GrowResult, Quality, SpeciesId, TreeParams, WindClip } from "../core/types";
+import type { WeatherState } from "../core/weather";
 import { windSpeedAt } from "../core/windclip";
-import { buildFoliage, sprayTemplates, type FoliagePart } from "./foliage";
+import { buildFoliage, leafHinge, sprayTemplates, type FoliagePart } from "./foliage";
+import { LeafYear } from "./leafYear";
 import {
   addVelocity,
   makeDepthMaterial,
   RIG_TEXTURE_WIDTH,
+  setFeature,
   setupMaterial,
   type LookUniforms,
   type RigUniforms,
   type VelocityUniforms,
 } from "./shaders";
 import { loadBarkTextures, makeLeafTexture, type BarkTextures } from "./textures";
+import { TreeCover } from "./treeCover";
 import { buildWood, woodLight } from "./wood";
 
 export interface WindControl {
@@ -116,6 +121,16 @@ export class Tree {
   private windTime = 0;
   private windTimeExternal = false;
   private clock = 0;
+  /** Everything below exists only once year mode or weather has been used. */
+  private readonly makeYear: () => LeafYear;
+  private readonly makeCover: () => TreeCover;
+  private readonly materials: { leaf: THREE.Material[]; wood: THREE.Material[] };
+  private leafYear: LeafYear | null = null;
+  private yearSpeed = 0;
+  private yearLoop = true;
+  private cover: TreeCover | null = null;
+  private weather: WeatherState | null = null;
+  private weatherPace = 1;
   private disposed = false;
 
   constructor(result: GrowResult, options: TreeRenderOptions = {}) {
@@ -145,12 +160,16 @@ export class Tree {
       cfTwigs: { value: twigTexture },
       cfClock: { value: new THREE.Vector4(0, 0, result.age + 1, result.age) },
       cfWind: { value: this.windLocal },
+      cfYear: { value: new THREE.Vector4(0.5, isEvergreen(result.params.species) ? 1 : 0, AUTUMN_LEAN[result.params.species], 0) },
+      cfCover: { value: null },
+      cfRain: { value: new THREE.Vector4() },
     };
     this.look = {
       cfSeason: { value: 0 },
       cfLeafColor: { value: new THREE.Color(...species.look.leaf) },
       cfLeafThrough: { value: new THREE.Color(...species.look.leafThrough) },
       cfPlain: { value: 0 },
+      cfSky: { value: new THREE.Color(0.5, 0.55, 0.6) },
     };
 
     const bark = options.bark ?? loadBarkTextures();
@@ -214,7 +233,7 @@ export class Tree {
       const count = part.shoots.length;
       part.mesh.onBeforeShadow = () => {
         geometry.instanceCount = Math.ceil(count * budget.shadowShare);
-        if (this.display === "leafy") geometry.setDrawRange(part.template.stalkIndices, Infinity);
+        if (this.display === "leafy" && !this.leafYear?.bare) geometry.setDrawRange(part.template.stalkIndices, Infinity);
       };
       part.mesh.onAfterShadow = () => {
         geometry.instanceCount = count;
@@ -235,6 +254,25 @@ export class Tree {
     this.fall = createLeafFall({ seed: seed + 3 });
     this.fallingMesh = this.makeFallingMesh(leafTexture, view);
     this.object.add(this.fallingMesh);
+    this.materials = { leaf: [leafMaterial, leafDepth], wood: [woodMaterial, woodDepth] };
+    const effects = EFFECT_BUDGET[quality];
+    this.makeYear = () =>
+      new LeafYear({
+        foliage: this.foliage,
+        sway: this.sway,
+        species: result.params.species,
+        seed,
+        budget: effects,
+        leafLength: this.leafLength,
+        green: species.look.leaf,
+        map: leafTexture,
+        view,
+      });
+    this.makeCover = () => {
+      const { count, death } = result.skeleton;
+      const nodes = Int32Array.from({ length: count }, (_, i) => i).filter((i) => death[i] === Infinity);
+      return new TreeCover({ sway: this.sway, foliage: this.foliage, position, nodes, seed, budget: effects, velocity: view !== null });
+    };
     this.applyGrowth(result.age);
     this.setDisplay("leafy");
   }
@@ -264,8 +302,8 @@ export class Tree {
       units: this.result.unitCount,
       woodTriangles: this.woodTriangles,
       leafTriangles,
-      attachedLeaves: this.leafTotal - this.dropped,
-      fallingLeaves: this.fall.leaves.length,
+      attachedLeaves: this.leafTotal - (this.leafYear?.dropped ?? this.dropped),
+      fallingLeaves: this.leafYear?.flight.airborne ?? this.fall.leaves.length,
       growMs: this.result.growMs,
     };
   }
@@ -274,14 +312,14 @@ export class Tree {
     this.display = mode;
     const leafy = mode === "leafy";
     this.look.cfPlain.value = leafy ? 0 : 1;
-    this.fallingMesh.visible = leafy;
+    this.fallingMesh.visible = leafy && !this.leafYear;
     for (const part of this.leafParts) this.setLeafRange(part);
   }
 
   /** Leaf stalks come first in the index buffer, so a bare tree keeps its finest twigs. */
   private setLeafRange({ mesh, template }: FoliagePart): void {
-    if (this.display === "skeleton") mesh.geometry.setDrawRange(0, template.stalkIndices);
-    else mesh.geometry.setDrawRange(QUALITY_BUDGET[this.quality].stalks ? 0 : template.stalkIndices, Infinity);
+    if (this.display === "skeleton" || this.leafYear?.bare) mesh.geometry.setDrawRange(0, template.stalkIndices);
+    else mesh.geometry.setDrawRange(QUALITY_BUDGET[this.quality].stalks || (this.leafYear && this.leafYear.share < 0.6) ? 0 : template.stalkIndices, Infinity);
   }
 
   setGrowthTime(year: number): void {
@@ -370,9 +408,127 @@ export class Tree {
     this.dropLeaves(this.leafTotal - this.dropped - Math.round(keep * this.leafTotal), this.currentWindSpeed());
   }
 
+  /**
+   * Show the tree at a time of year, 0 for 1 January to 1 for 31 December: buds,
+   * growing leaves, autumn colour, leaf fall, bare winter branches. Small steps
+   * let leaves fall one by one; larger ones jump. `null` ends the mode and gives
+   * the tree its summer leaves back. While it is on, `setSeason` and
+   * `setLeafFall` have no effect.
+   */
+  setYear(time: number | null): void {
+    this.yearSpeed = 0;
+    this.applyYear(time);
+  }
+
+  /** Current time of year, or null when the mode is off. */
+  getYear(): number | null {
+    return this.leafYear?.time ?? null;
+  }
+
+  /**
+   * Let the year run by itself.
+   * @param seconds length of one year
+   */
+  playYear(seconds = 60, { from = this.leafYear?.time ?? 0.12, loop = true }: { from?: number; loop?: boolean } = {}): void {
+    this.applyYear(from);
+    this.yearSpeed = 1 / Math.max(1, seconds);
+    this.yearLoop = loop;
+  }
+
+  /** Hold the current time of year. */
+  pauseYear(): void {
+    this.yearSpeed = 0;
+  }
+
+  get isYearPlaying(): boolean {
+    return this.yearSpeed > 0;
+  }
+
+  /**
+   * Rain, snow and wetness acting on this tree. `Weather` calls this for every
+   * tree it knows; call it yourself to drive a tree from your own weather.
+   * The object is read on every update. `null` clears the tree at once.
+   */
+  setWeather(state: WeatherState | null, { pace = 1, sky, light }: { pace?: number; sky?: THREE.Color; light?: THREE.Color } = {}): void {
+    this.weather = state;
+    this.weatherPace = pace;
+    if (state && !this.cover) {
+      this.cover = this.makeCover();
+      this.rig.cfCover.value = this.cover.texture;
+      this.object.add(this.cover.object);
+    } else if (!state && this.cover) {
+      this.cover.dispose();
+      this.cover = null;
+      this.rig.cfCover.value = null;
+      this.rig.cfRain.value.set(0, 0, 0, 0);
+    }
+    for (const material of [...this.materials.leaf, ...this.materials.wood]) setFeature(material, "CF_WEATHER", state !== null);
+    if (sky) this.look.cfSky.value.copy(sky);
+    if (light) this.cover?.setLight(light);
+  }
+
+  /** Mean snow load on the branches, 0..1. */
+  get snowLoad(): number {
+    return this.cover?.cover.mean ?? 0;
+  }
+
+  /** Put a snow load on every branch at once, 0..1. Needs `setWeather` first. */
+  setSnowLoad(load: number): void {
+    this.cover?.cover.fill(load);
+  }
+
+  private applyYear(time: number | null): void {
+    if (time === null) {
+      if (!this.leafYear) return;
+      this.leafYear.dispose();
+      this.leafYear = null;
+      this.sway.foliage = 1;
+      this.regrowFoliage();
+    } else {
+      if (!this.leafYear) {
+        this.regrowFoliage();
+        this.leafYear = this.makeYear();
+        this.object.add(this.leafYear.loose.object);
+      }
+      this.leafYear.set(time);
+      this.rig.cfYear.value.x = this.leafYear.time;
+    }
+    for (const material of this.materials.leaf) setFeature(material, "CF_YEAR", time !== null);
+    this.setDisplay(this.display);
+  }
+
+  private stepYear(dt: number, speed: number): void {
+    const year = this.leafYear;
+    if (!year) return;
+    if (this.yearSpeed > 0) {
+      let next = year.time + dt * this.yearSpeed;
+      if (!this.yearLoop && next >= 1) {
+        next = 0.9999;
+        this.yearSpeed = 0;
+      }
+      year.set(wrapYear(next));
+      this.rig.cfYear.value.x = year.time;
+    }
+    const visible = this.display === "leafy" && !this.growthPlaying && this.growthYear >= this.result.age;
+    year.step(dt, this.windLocal.x, this.windLocal.z, speed, this.weather, visible);
+    // Bare twigs still catch some wind.
+    this.sway.foliage = 0.3 + 0.7 * year.share;
+    for (const part of this.leafParts) this.setLeafRange(part);
+  }
+
+  private stepWeather(dt: number, speed: number, before: number): void {
+    const { cover, weather } = this;
+    if (!cover || !weather) return;
+    const visible = !this.growthPlaying && this.growthYear >= this.result.age;
+    const foliage = this.display === "skeleton" ? 0 : (this.leafYear?.share ?? 1);
+    cover.step(dt, this.windLocal.x, this.windLocal.z, speed, weather, foliage, this.weatherPace, visible);
+    this.rig.cfRain.value.set(this.clock, before, weather.rain, weather.wet);
+  }
+
   update(dt: number, time = this.clock + dt): void {
     if (this.disposed) return;
     const step = Math.min(Math.max(dt, 0), 0.25);
+    const before = this.clock;
     this.clock = time;
     if (this.growthPlaying) {
       const next = this.growthYear + step * this.growthSpeed;
@@ -389,13 +545,30 @@ export class Tree {
     const size = this.growthYear / this.result.age;
     this.sway.step(step, speed, size * size);
     this.uploadJoints();
-    this.updateLeafFall(step, speed);
+    this.stepWeather(step, speed, before);
+    if (this.leafYear) this.stepYear(step, speed);
+    else this.updateLeafFall(step, speed);
   }
 
   currentWindSpeed(): number {
     if (!this.windEnabled) return 0;
     if (this.windCurve) return windSpeedAt(this.windCurve, this.windTime);
     return this.windStrength;
+  }
+
+  /** Horizontal unit vector the wind blows toward, in world space. */
+  get windDirection(): Readonly<THREE.Vector3> {
+    return this.windWorld;
+  }
+
+  /** Rough extent of the crown in world space, for sheltering what is below it. */
+  crown(): { centre: THREE.Vector3; radius: number; half: number; density: number } {
+    const { bounds, height } = this.result;
+    const grown = this.growthYear / this.result.age;
+    const scale = this.object.getWorldScale(new THREE.Vector3()).y * grown;
+    const base = height * 0.28;
+    const centre = this.object.localToWorld(new THREE.Vector3((bounds.minX + bounds.maxX) / 2, (base + height) / 2, (bounds.minZ + bounds.maxZ) / 2).multiplyScalar(grown));
+    return { centre, radius: Math.max(0.1, ((bounds.maxX - bounds.minX + bounds.maxZ - bounds.minZ) / 4) * scale), half: Math.max(0.1, ((height - base) / 2) * scale), density: this.display === "skeleton" ? 0.12 : 0.12 + 0.78 * (this.leafYear?.share ?? 1) };
   }
 
   /** Skeleton node positions after the latest wind step, xyz in tree space. */
@@ -415,6 +588,8 @@ export class Tree {
     this.object.removeFromParent();
     for (const item of this.owned) item.dispose();
     this.fallingMesh.dispose();
+    this.leafYear?.dispose();
+    this.cover?.dispose();
     this.object.clear();
   }
 
@@ -482,8 +657,6 @@ export class Tree {
     const end = Math.min(this.leafTotal, this.dropped + Math.max(0, count));
     const shown = this.fall.options.maxAirborne;
     const touched = new Set<FoliagePart>();
-    const q = new THREE.Quaternion();
-    const p = new THREE.Vector3();
     for (; this.dropped < end; this.dropped++) {
       const part = this.foliage[this.dropPart[this.dropped]];
       const slot = this.dropSlot[this.dropped];
@@ -493,14 +666,8 @@ export class Tree {
       touched.add(part);
       if (end - this.dropped > shown) continue;
       // Leave from exactly where the shader is drawing the hinge right now.
-      const { iPlace, iTurn, iRef } = part.mesh.geometry.attributes;
-      q.fromBufferAttribute(iTurn, i);
-      p.fromArray(part.template.hinges, leaf * 3).multiplyScalar(iPlace.getW(i)).applyQuaternion(q);
-      p.x += iPlace.getX(i);
-      p.y += iPlace.getY(i);
-      p.z += iPlace.getZ(i);
-      const [x, y, z] = this.sway.pointAt(iRef.getX(i), iRef.getY(i), p.x, p.y, p.z);
-      spawnFallingLeaf(this.fall, x, y, z, this.leafLength * iPlace.getW(i), this.windLocal.x, this.windLocal.z, speed, this.season);
+      const [x, y, z] = leafHinge(part, i, leaf, this.sway);
+      spawnFallingLeaf(this.fall, x, y, z, this.leafLength * part.mesh.geometry.attributes.iPlace.getW(i), this.windLocal.x, this.windLocal.z, speed, this.season);
     }
     for (const part of touched) part.life.needsUpdate = true;
   }

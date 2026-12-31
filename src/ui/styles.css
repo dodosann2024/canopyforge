@@ -70,6 +70,42 @@ button { cursor: pointer; }
 
 .status { display: flex; align-items: center; justify-content: space-between; padding: 0 10px; border-top: 1px solid var(--line); font-size: 11px; color: var(--muted); }
 .hidden { display: none !important; }
+
+.wx { font-size: 12px; }
+.wx-group { display: grid; gap: 10px; padding: 12px 12px 14px; border-bottom: 1px solid #31363e; }
+.wx-head { display: flex; align-items: baseline; justify-content: space-between; }
+.wx-head h3 { margin: 0; font-size: 13px; font-weight: 600; }
+.wx-date { color: var(--accent2); font-variant-numeric: tabular-nums; }
+.wx-still .wx-date { color: var(--muted); }
+.wx svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.wx-chips { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.wx-chips button { display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 48px; padding: 5px 2px; background: #1d2024; border: 1px solid #353b44; border-radius: 8px; color: #c3c6cb; font-size: 11px; line-height: 1.2; }
+.wx-chips button:hover { background: #2b3037; }
+.wx-chips button[aria-pressed="true"] { background: #303a2d; border-color: #5b7549; color: #e9f3e1; }
+.wx input[type="range"] { --fill: 0%; appearance: none; -webkit-appearance: none; width: 100%; height: 20px; margin: 0; background: none; cursor: pointer; }
+.wx input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--accent) var(--fill), #3a4049 var(--fill)); }
+.wx input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--accent) var(--fill), #3a4049 var(--fill)); }
+.wx input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: #f1ede3; box-shadow: 0 1px 3px rgba(0,0,0,.5); }
+.wx input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #f1ede3; }
+.wx .wx-year input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #aab9c8 0 14%, #a9c46c 26%, #5f8f45 42% 66%, #d79a35 76%, #a8532c 86%, #aab9c8 96%); }
+.wx .wx-year input::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #aab9c8 0 14%, #a9c46c 26%, #5f8f45 42% 66%, #d79a35 76%, #a8532c 86%, #aab9c8 96%); }
+.wx .wx-year input::-webkit-slider-thumb { margin-top: -4px; }
+.wx-still .wx-year { opacity: .55; }
+.wx-months { display: grid; grid-template-columns: repeat(6, 1fr); color: var(--muted); font-size: 10px; }
+.wx-play { min-height: 32px; border: 1px solid #5b7549; border-radius: 8px; background: #3d5231; color: #eef6e6; font-weight: 600; }
+.wx-play:hover { background: #47603a; }
+.wx-switch { display: flex; align-items: center; justify-content: space-between; min-height: 28px; padding: 0; background: none; border: 0; text-align: left; }
+.wx-switch i { position: relative; flex: none; width: 34px; height: 20px; border-radius: 10px; background: #3a4049; transition: background .15s; }
+.wx-switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: #f1ede3; transition: transform .15s; }
+.wx-switch[aria-checked="true"] i { background: #6b9150; }
+.wx-switch[aria-checked="true"] i::after { transform: translateX(14px); }
+.wx-plain { min-height: 26px; padding: 0; background: none; border: 0; color: var(--muted); text-align: left; }
+.wx-plain:hover:not(:disabled) { color: var(--text); }
+.wx-plain:disabled { opacity: .4; cursor: default; }
+.wx-slider { display: grid; grid-template-columns: 44px minmax(0, 1fr) 38px; gap: 10px; align-items: center; }
+.wx-slider output { text-align: right; color: #c9c3b6; font-variant-numeric: tabular-nums; }
+.wx-note { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.wx button:focus-visible, .wx input:focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
 .help-modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: grid; place-items: center; z-index: 40; }
 .help-card { width: min(460px, 92vw); background: #262a30; border: 1px solid var(--line); padding: 16px 18px; border-radius: 8px; }
 .help-card h3 { margin: 0 0 8px; }
@@ -136,6 +172,16 @@ button { cursor: pointer; }
 .compact .row input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
 .compact .row input::-webkit-inner-spin-button { display: none; }
 .compact .row input[type="range"] { height: 44px; padding: 0; margin: 0; background: none; border: 0; accent-color: var(--accent); touch-action: pan-y; }
+.compact .wx { font-size: 14px; }
+.compact .wx-group { gap: 12px; padding: 14px; }
+.compact .wx-head h3 { font-size: 15px; }
+.compact .wx-chips button { min-height: 56px; font-size: 12px; border-radius: 10px; }
+.compact .wx input[type="range"] { height: 40px; touch-action: pan-y; }
+.compact .wx input[type="range"]::-webkit-slider-thumb { width: 24px; height: 24px; margin-top: -10px; }
+.compact .wx .wx-year input::-webkit-slider-thumb { margin-top: -9px; }
+.compact .wx-play, .compact .wx-switch, .compact .wx-plain { min-height: 44px; }
+.compact .wx-play { border-radius: 10px; font-size: 15px; }
+.compact .wx-months, .compact .wx-note { font-size: 12px; }
 .help-card button { min-height: 32px; }
 .compact-page .help-card { max-height: 88dvh; overflow: auto; font-size: 15px; line-height: 1.55; }
 .compact-page .help-card button { min-height: 44px; min-width: 88px; font-size: 15px; }
@@ -163,6 +209,10 @@ button { cursor: pointer; }
   .compact .tool { gap: 0; }
   .compact .tool svg { width: 18px; height: 18px; }
   .compact .tool span { font-size: 10px; }
+}
+@media (max-width: 480px) {
+  .compact .menubar .sheet-btn { padding: 0 9px; }
+  .compact #weatherBtn span { display: none; }
 }
 @media (orientation: portrait) and (max-width: 389px) {
   .compact .toolbar { justify-content: safe center; overflow-x: auto; scrollbar-width: none; }

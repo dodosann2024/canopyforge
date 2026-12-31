@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { QualityBudget } from "../core/quality";
 import type { WindRig } from "../core/rig";
 import { Rng, hashSeed } from "../core/rng";
+import type { SwaySolver } from "../core/sway";
 import type { Shoots, SpeciesLook } from "../core/types";
 
 /** One leafy shoot in metres: a short stalk along +Y with leaves facing +Z. */
@@ -125,6 +126,17 @@ export function shootFrame(shoots: Shoots, k: number, rng: Rng, out: THREE.Quate
   z.normalize();
   const x = new THREE.Vector3().crossVectors(y, z);
   return out.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+}
+
+const turned = new THREE.Quaternion();
+const hingeAt = new THREE.Vector3();
+
+/** Where the shader is drawing the joint between a leaf and its shoot right now, in tree space. */
+export function leafHinge(part: FoliagePart, i: number, leaf: number, sway: SwaySolver): [number, number, number] {
+  const { iPlace, iTurn, iRef } = part.mesh.geometry.attributes;
+  turned.fromBufferAttribute(iTurn, i);
+  hingeAt.fromArray(part.template.hinges, leaf * 3).multiplyScalar(iPlace.getW(i)).applyQuaternion(turned);
+  return sway.pointAt(iRef.getX(i), iRef.getY(i), hingeAt.x + iPlace.getX(i), hingeAt.y + iPlace.getY(i), hingeAt.z + iPlace.getZ(i));
 }
 
 /** Instanced foliage for a set of shoots, one mesh per spray variant. */

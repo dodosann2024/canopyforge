@@ -1,5 +1,9 @@
 export { growTree, sampleGrowth } from "./grow";
-export { QUALITY_BUDGET, type QualityBudget } from "./quality";
+export { QUALITY_BUDGET, EFFECT_BUDGET, type QualityBudget, type EffectBudget } from "./quality";
+export { foliageShare, isEvergreen, leafColour, leafDropTime, leafStage, leafTraits, seasonTemperature, seasonWeather, yearDate, type LeafStage, type LeafTraits } from "./season";
+export { WeatherModel, CALM_WEATHER, type WeatherOptions, type WeatherState } from "./weather";
+export { LeafFlight, type FlightOptions, type LooseLeaf } from "./flight";
+export { BranchCover, type SnowSlide } from "./cover";
 export { buildWindRig, type WindRig } from "./rig";
 export { SwaySolver } from "./sway";
 export {
