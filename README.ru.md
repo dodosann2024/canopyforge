@@ -2,6 +2,8 @@
 
 # CanopyForge
 
+[![npm](https://img.shields.io/npm/v/canopyforge)](https://www.npmjs.com/package/canopyforge)
+
 Процедурные деревья для Three.js: растут год за годом, гнутся на ветру и встречают смену сезонов, снег и дождь.
 
 ![Одно дерево весной, летом, осенью и зимой](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/hero.jpg)
@@ -51,10 +53,14 @@ CanopyForge — это библиотека JavaScript с лицензией MIT
 ## Установка
 
 ```bash
-npm install github:dodosann2024/canopyforge three
+npm install canopyforge three
 ```
 
-**Пакет пока не опубликован в npm.** Публикация ещё готовится, поэтому сейчас устанавливайте его с GitHub. Библиотека собирается автоматически во время установки.
+Можно также установить последнюю версию `main` с GitHub; в этом случае библиотека собирается во время установки:
+
+```bash
+npm install github:dodosann2024/canopyforge three
+```
 
 `three` — одноранговая зависимость (peer dependency) версии 0.160 или новее; при разработке используется 0.188. Пакет поставляется только в формате ESM и содержит объявления типов TypeScript.
 

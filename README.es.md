@@ -2,6 +2,8 @@
 
 # CanopyForge
 
+[![npm](https://img.shields.io/npm/v/canopyforge)](https://www.npmjs.com/package/canopyforge)
+
 Árboles procedurales para Three.js que crecen año tras año, se doblan con el viento y viven las estaciones, la nieve y la lluvia.
 
 ![Un mismo árbol en primavera, verano, otoño e invierno](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/hero.jpg)
@@ -51,10 +53,14 @@ La demo en una pantalla del tamaño de un teléfono:
 ## Instalación
 
 ```bash
-npm install github:dodosann2024/canopyforge three
+npm install canopyforge three
 ```
 
-**El paquete todavía no está en npm.** La publicación está pendiente, así que por ahora instálalo desde GitHub. La biblioteca se compila automáticamente durante la instalación.
+También puedes instalar la última versión de `main` desde GitHub; en ese caso, la biblioteca se compila durante la instalación:
+
+```bash
+npm install github:dodosann2024/canopyforge three
+```
 
 `three` es una dependencia entre pares (*peer dependency*), versión 0.160 o posterior; el desarrollo usa la 0.188. El paquete se distribuye solo en formato ESM e incluye declaraciones de TypeScript.
 

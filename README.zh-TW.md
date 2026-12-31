@@ -2,6 +2,8 @@
 
 # CanopyForge 冠層工坊
 
+[![npm](https://img.shields.io/npm/v/canopyforge)](https://www.npmjs.com/package/canopyforge)
+
 適用於 Three.js 的程序化樹木：逐年生長，隨風彎曲，經歷四季與雨雪。
 
 ![同一棵樹的春、夏、秋、冬](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/hero.jpg)
@@ -51,10 +53,14 @@ CanopyForge 是採用 MIT 授權的 JavaScript 函式庫。它會先模擬樹木
 ## 安裝
 
 ```bash
-npm install github:dodosann2024/canopyforge three
+npm install canopyforge three
 ```
 
-**本套件尚未發布到 npm。** 發布作業仍在進行中，目前請從 GitHub 安裝。安裝過程會自動建置函式庫。
+也可以從 GitHub 安裝 `main` 分支的最新版本，安裝過程會自動建置函式庫：
+
+```bash
+npm install github:dodosann2024/canopyforge three
+```
 
 `three` 是對等相依套件（peer dependency），需要 0.160 或更新版本，開發時使用 0.188。本套件僅提供 ESM 格式，並附有 TypeScript 型別宣告。
 

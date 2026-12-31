@@ -2,6 +2,8 @@
 
 # CanopyForge
 
+[![npm](https://img.shields.io/npm/v/canopyforge)](https://www.npmjs.com/package/canopyforge)
+
 해마다 자라고, 바람에 휘고, 사계절과 눈비를 겪는 Three.js용 절차적 나무.
 
 ![한 그루 나무의 봄, 여름, 가을, 겨울](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/hero.jpg)
@@ -51,10 +53,14 @@ CanopyForge는 MIT 라이선스로 배포되는 JavaScript 라이브러리입니
 ## 설치
 
 ```bash
-npm install github:dodosann2024/canopyforge three
+npm install canopyforge three
 ```
 
-**아직 npm에 게시되지 않았습니다.** 게시를 준비하고 있으므로 지금은 GitHub에서 설치하세요. 라이브러리는 설치 중에 자동으로 빌드됩니다.
+GitHub에서 최신 `main`을 설치할 수도 있습니다. 라이브러리는 설치 중에 자동으로 빌드됩니다.
+
+```bash
+npm install github:dodosann2024/canopyforge three
+```
 
 `three`는 피어 의존성(peer dependency)이며 0.160 이상이 필요합니다. 개발에는 0.188을 사용합니다. ESM 형식만 제공하며 TypeScript 타입 선언이 들어 있습니다.
 

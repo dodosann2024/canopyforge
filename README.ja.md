@@ -2,6 +2,8 @@
 
 # CanopyForge
 
+[![npm](https://img.shields.io/npm/v/canopyforge)](https://www.npmjs.com/package/canopyforge)
+
 Three.js 向けのプロシージャルな樹木。年ごとに成長し、風にしなり、四季や雪、雨を経ていきます。
 
 ![1 本の木の春、夏、秋、冬](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/hero.jpg)
@@ -51,10 +53,14 @@ CanopyForge は MIT ライセンスの JavaScript ライブラリです。樹木
 ## インストール
 
 ```bash
-npm install github:dodosann2024/canopyforge three
+npm install canopyforge three
 ```
 
-**npm ではまだ公開されていません。** 公開準備中のため、現時点では GitHub からインストールしてください。ライブラリはインストール時に自動でビルドされます。
+GitHub から最新の `main` をインストールすることもできます。ライブラリはインストール時に自動でビルドされます。
+
+```bash
+npm install github:dodosann2024/canopyforge three
+```
 
 `three` は peer dependency です（0.160 以降。開発では 0.188 を使用）。ESM 形式のみで、TypeScript の型定義を同梱しています。
 
