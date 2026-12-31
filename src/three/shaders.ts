@@ -5,8 +5,8 @@ import { TWIG } from "../core/sway";
 /** Texels per row in the joint and twig textures. */
 export const RIG_TEXTURE_WIDTH = 512;
 
-const float = (x: number): string => x.toFixed(5);
-const rgb = (c: Rgb): string => `vec3(${c.map(float).join(", ")})`;
+export const float = (x: number): string => x.toFixed(5);
+export const rgb = (c: Rgb): string => `vec3(${c.map(float).join(", ")})`;
 
 /**
  * Optional features, compiled in only once they are used. Without them the
@@ -297,26 +297,26 @@ export interface VelocityUniforms {
   cfViewBefore: THREE.IUniform<THREE.Matrix4>;
 }
 
-type Shader = THREE.WebGLProgramParametersWithUniforms;
+export type Shader = THREE.WebGLProgramParametersWithUniforms;
 
-function replace(source: string, find: string, put: string): string {
+export function replace(source: string, find: string, put: string): string {
   if (!source.includes(find)) throw new Error(`CanopyForge: shader chunk ${find} not found in this three.js version`);
   return source.replace(find, put);
 }
 
-const VELOCITY_VERTEX_PARS = /* glsl */ `
+export const VELOCITY_VERTEX_PARS = /* glsl */ `
 uniform mat4 cfViewBefore;
 varying vec4 cfClipNow;
 varying vec4 cfClipBefore;
 `;
 
-const VELOCITY_FRAGMENT_PARS = /* glsl */ `
+export const VELOCITY_FRAGMENT_PARS = /* glsl */ `
 layout(location = 1) out highp vec4 cfVelocity;
 varying vec4 cfClipNow;
 varying vec4 cfClipBefore;
 `;
 
-const VELOCITY_FRAGMENT = /* glsl */ `
+export const VELOCITY_FRAGMENT = /* glsl */ `
 cfVelocity = vec4((cfClipNow.xy / cfClipNow.w - cfClipBefore.xy / cfClipBefore.w) * 0.5, cfClipNow.w, 1.0);
 `;
 
@@ -419,7 +419,7 @@ export function makeDepthMaterial(kind: "wood" | "leaf", rig: RigUniforms, map: 
   return material;
 }
 
-const WEATHER_FRAGMENT_PARS = /* glsl */ `
+export const WEATHER_FRAGMENT_PARS = /* glsl */ `
 #ifdef CF_WEATHER
 varying float cfSnow;
 uniform vec4 cfRain;
@@ -429,7 +429,7 @@ float cfSkyward(vec3 v) { return dot(v, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).
 #endif
 `;
 
-const WOOD_WEATHER = /* glsl */ `
+export const WOOD_WEATHER = /* glsl */ `
 #ifdef CF_WEATHER
 {
   // Rain runs down the bark and soaks the upper sides first.
@@ -453,7 +453,7 @@ const WOOD_WEATHER = /* glsl */ `
 `;
 
 /** Water film: sky light mirrored at grazing angles, on top of the sharper sun highlight. */
-const WET_SHEEN = /* glsl */ `
+export const WET_SHEEN = /* glsl */ `
 #ifdef CF_WEATHER
 {
   vec3 toEye = normalize(vViewPosition);
@@ -469,14 +469,14 @@ const WET_SHEEN = /* glsl */ `
 #endif
 `;
 
-const WOOD_FRAGMENT_PARS = /* glsl */ `
+export const WOOD_FRAGMENT_PARS = /* glsl */ `
 varying vec4 cfVar;
 uniform float cfPlain;
 float cfOcclusion = 1.0;
 ${WEATHER_FRAGMENT_PARS}
 `;
 
-const WOOD_COLOR = /* glsl */ `
+export const WOOD_COLOR = /* glsl */ `
 #include <color_fragment>
 {
   float thin = 1.0 - smoothstep(0.004, 0.05, cfVar.y);
@@ -596,7 +596,7 @@ normal = normalize(mix(normal, normalize(cfOut), 0.42));
 `;
 
 /** Direct light plus light that passes through the blade from behind. */
-const LEAF_LIGHT = /* glsl */ `
+export const LEAF_LIGHT = /* glsl */ `
 void cfLeafDirect(const in IncidentLight light, const in vec3 position, const in vec3 nrm, const in vec3 view, const in vec3 clearcoat, const in PhysicalMaterial material, inout ReflectedLight reflected) {
   RE_Direct_Physical(light, position, nrm, view, clearcoat, material, reflected);
   float behind = saturate(-dot(nrm, light.direction) * 0.8 + 0.2);
@@ -607,7 +607,7 @@ void cfLeafDirect(const in IncidentLight light, const in vec3 position, const in
 #define RE_Direct cfLeafDirect
 `;
 
-const LEAF_OCCLUSION = /* glsl */ `
+export const LEAF_OCCLUSION = /* glsl */ `
 {
   float open = cfVar.x;
   reflectedLight.indirectDiffuse *= mix(0.32, 1.05, pow(open, 0.75));

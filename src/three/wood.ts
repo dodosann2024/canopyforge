@@ -15,7 +15,7 @@ const SHADOW_TWIG = 0.007;
 /** Shed branches kept for growth playback. */
 const MAX_PAST_NODES = 26000;
 
-interface Ring {
+export interface Ring {
   x: number;
   y: number;
   z: number;
@@ -32,7 +32,7 @@ interface Ring {
   light: number;
 }
 
-class WoodBuffer {
+export class WoodBuffer {
   position: number[] = [];
   normal: number[] = [];
   uv: number[] = [];
@@ -83,7 +83,7 @@ class WoodBuffer {
 }
 
 /** Buttress lobes at the foot of the trunk. */
-class RootFlare {
+export class RootFlare {
   readonly roots: { angle: number; strength: number }[] = [];
 
   constructor(rng: Rng) {
@@ -255,7 +255,7 @@ function pastNodes(result: GrowResult): Uint8Array {
   return use;
 }
 
-function tube(out: WoodBuffer, rings: Ring[], budget: QualityBudget, flare: RootFlare | null): void {
+export function tube(out: WoodBuffer, rings: Ring[], budget: QualityBudget, flare: RootFlare | null): void {
   const n = rings.length;
   const tangent = new THREE.Vector3();
   const before = new THREE.Vector3();
