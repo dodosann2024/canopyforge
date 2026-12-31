@@ -27,6 +27,8 @@ const LITE_SHADOW_EVERY = 3;
 /** Haze that suits a forest seen from inside, and a mossier floor. */
 const FOREST_FOG: [number, number] = [55, 330];
 const FOREST_FLOOR = 0x3d4630;
+/** Metres from the camera to the point it turns around. */
+const FOREST_PIVOT = 5;
 /** Metres of forest per tree along one side. */
 const FOREST_PITCH = 8.6;
 
@@ -118,8 +120,7 @@ export class Viewport {
     };
 
     this.controls.addEventListener("start", () => (this.moved = true));
-    // A finger easily drags the view below the ground.
-    if (lite) this.controls.maxPolarAngle = Math.PI * 0.54;
+    this.limitTilt();
 
     this.sun.castShadow = true;
     this.sun.shadow.bias = -0.0002;
@@ -375,7 +376,7 @@ export class Viewport {
     this.treeRatio = this.maxRatio;
     this.slowness = 0;
     this.camera.far = 900;
-    this.controls.maxDistance = 330;
+    this.controls.maxDistance = 170;
     this.setEnvironment(this.environment);
     this.frameForest();
   }
@@ -405,6 +406,7 @@ export class Viewport {
     if (!tree) return;
     if (this.year !== null && this.yearSeconds > 0) tree.playYear(this.yearSeconds, { from: this.year });
     this.fitShadow(tree.result);
+    this.limitTilt();
     this.frameTree();
   }
 
@@ -417,15 +419,34 @@ export class Viewport {
     weather.reset({ ...weather.state });
   }
 
+  private limitTilt(): void {
+    const { controls, camera, forest } = this;
+    // A finger easily drags the view below the ground.
+    const free = this.lite || forest ? 0.54 : 1;
+    // Moving away from the glade lifts the camera over the trees instead of into them.
+    const away = forest ? THREE.MathUtils.smoothstep(camera.position.distanceTo(controls.target), 6, 20) : 0;
+    controls.maxPolarAngle = Math.PI * (free + (0.28 - free) * away);
+  }
+
   /** Stand in the glade and look along it. */
   private frameForest(): void {
     this.moved = false;
     const tall = this.camera.aspect < 1;
     const [from, to] = tall ? [52, 0] : [44, 2];
-    this.controls.target.set(gladeAt(to), tall ? 8.5 : 6, to);
-    this.camera.position.set(gladeAt(from) + 1, tall ? 5 : 4, from);
-    this.camera.updateProjectionMatrix();
-    this.controls.update();
+    const { controls, camera } = this;
+    // A turn that is still swinging out must not carry on from the new place.
+    const damping = controls.enableDamping;
+    controls.enableDamping = false;
+    controls.update();
+    controls.enableDamping = damping;
+    camera.position.set(gladeAt(from) + 1, tall ? 5 : 4, from);
+    // Turning around a point nearby feels like looking around and keeps the camera out of the crowns.
+    const ahead = new THREE.Vector3(gladeAt(to), tall ? 8.5 : 6, to).sub(camera.position).setLength(FOREST_PIVOT);
+    controls.target.copy(camera.position).add(ahead);
+    camera.updateProjectionMatrix();
+    // The tilt allowed from afar would push the camera away from here.
+    this.limitTilt();
+    controls.update();
     this.placeFog();
   }
 
@@ -584,6 +605,7 @@ export class Viewport {
   update(dt: number, time: number, windSpeed: number, windTime?: number): void {
     // Before drawing, because a new size clears the canvas.
     if (this.lite) this.keepPace(dt);
+    this.limitTilt();
     this.controls.update();
     this.simulate(dt, time, windSpeed, windTime);
     this.human.rotation.y = Math.atan2(this.camera.position.x - this.human.position.x, this.camera.position.z - this.human.position.z);
