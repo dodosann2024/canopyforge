@@ -120,9 +120,14 @@ void cfVertex(bool before, out vec3 p, out vec3 n, out vec3 o) {
   // Snow piles up on whatever faces the sky. Twigs of one branch fill unevenly.
   float radius = length(position - cfCentre.xyz);
   cfSnow = clamp(cover.x * 1.3 - 0.3 * fract(cfMeta.y * 0.618 + cfCentre.y * 0.7), 0.0, 1.0);
-  float pile = cfSnow * thick * smoothstep(0.0, 0.8, n.y);
-  p.y += pile * min(0.009 + radius * 0.55, 0.07);
-  p.xz += n.xz * cfSnow * thick * 0.003 * smoothstep(-0.4, 0.3, n.y);
+  // A thick, level limb carries a rounded ridge that bulges over its sides; steep wood holds little.
+  vec3 run = cfCentre.xyz - cfFrom.xyz;
+  float level = 1.0 - abs(run.y) / max(length(run), 1e-3);
+  float lumps = 0.85 + 0.15 * sin(cfCentre.x * 2.9 + cfCentre.z * 2.3) + 0.06 * sin(cfCentre.x * 6.1 - cfCentre.z * 5.3);
+  float ridge = min(0.008 + radius * 1.1, 0.2) * lumps * smoothstep(0.15, 0.75, level);
+  float facing = smoothstep(-0.05, 0.75, n.y);
+  p.y += cfSnow * thick * ridge * facing;
+  p.xz += n.xz * cfSnow * thick * min(0.004 + radius * 0.18, 0.035) * smoothstep(-0.25, 0.35, n.y) * smoothstep(0.15, 0.75, level);
 #endif
   cfVar = vec4(cfMeta.w, length(position - cfCentre.xyz), cfCentre.y, 0.0);
 }
@@ -436,7 +441,7 @@ const WOOD_WEATHER = /* glsl */ `
   // Thin twigs have too few sides to tell up from down, so they get a softer edge.
   float thin = 1.0 - smoothstep(0.004, 0.03, cfVar.y);
   // Nothing sticks to the upright trunk, however uneven its bark is.
-  float edge = mix(0.42 + 0.26 * smoothstep(0.12, 0.3, cfVar.y), 0.0, thin) + (grain - 0.35) * 0.55 * (1.0 - thin);
+  float edge = mix(0.42 + 0.26 * smoothstep(0.12, 0.3, cfVar.y), 0.3, thin) + (grain - 0.35) * 0.55 * (1.0 - thin);
   cfWhite = smoothstep(edge - 0.12, edge + 0.14, up + (cfSnow - 0.6) * 0.5) * smoothstep(0.02, 0.3, cfSnow);
   // Roots that run out along the ground end up under the snow.
   cfWhite = max(cfWhite, smoothstep(0.05, 0.35, cfSnow) * smoothstep(0.2, 0.09, cfVar.y) * smoothstep(0.3, 0.14, cfVar.z));
