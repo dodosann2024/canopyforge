@@ -7,6 +7,7 @@
  * shots.json is a list of shots: { name, width, height, env, view, wind, warm, seconds, fps, camera, target, ... }.
  * `seconds` makes an mp4, otherwise one jpg is written. Frames are stepped with a
  * fixed timestep, so a slow software renderer gives the same video as a fast GPU.
+ * `at` starts that many seconds into the shot, which is how to take a still from the middle of a video.
  * `outWidth` scales a video down after drawing, which smooths edges more cheaply than MSAA in software GL.
  * Work is spread over JOBS browsers (default 4).
  * Set CHROME to a browser binary and FFMPEG to an ffmpeg binary if they are not on the default path.
@@ -48,6 +49,7 @@ async function prepare({ page }, shot) {
   const info = await page.evaluate((s) => window.capture.setup(s), shot);
   if (shot.warm) await page.evaluate((s) => window.capture.warm(s.warm, s.warmWind ?? s.wind ?? 0), shot);
   await page.evaluate(() => window.capture.rewind());
+  if (shot.at) await page.evaluate((s) => window.capture.skipTo(s.at, 1 / (s.fps ?? 24), s), shot);
   return info;
 }
 

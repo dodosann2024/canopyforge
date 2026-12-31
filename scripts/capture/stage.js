@@ -101,6 +101,10 @@ const api = {
   rewind() {
     time = 0;
   },
+  /** Run a shot up to a moment without drawing it. */
+  skipTo(seconds, dt, shot) {
+    while (time < seconds - dt / 2) this.frame(dt, shot, false);
+  },
   /** Step one frame. Workers that share a video step every frame and draw only their own. */
   frame(dt, shot, draw = true) {
     time += dt;
