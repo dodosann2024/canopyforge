@@ -382,7 +382,9 @@ if (cfSolid && cfIsLeaf > 0.1) {
 }
 else { diffuseColor.rgb = cfBole; cfSun = mix(cfVar.y, 1.0, cfVar.z); }
 #ifdef CF_YEAR
-if (!cfSolid && cfTwigs.a > 0.26 + 0.45 * fract(cfGrain * 7.0)) {
+// Twigs thinner than a pixel cover some of its samples. Without samples, noise drops whole pixels instead.
+if (!cfSolid && cfTwigs.a > (cfSmooth > 0.5 ? 0.06 : 0.26 + 0.45 * fract(cfGrain * 7.0))) {
+  if (cfSmooth > 0.5) diffuseColor.a = min(1.0, cfTwigs.a * 1.15);
   cfSolid = true;
   cfIsLeaf = 0.0;
   cfThrough = vec3(0.0);
@@ -398,7 +400,8 @@ cfFacing = vec3(cfN.x * cfPlace.z + cfN.z * cfPlace.w, cfN.y, cfN.z * cfPlace.z 
 
 /** Far trees: one square each that always shows the pictures taken from the nearest directions. */
 export function makeImpostorMaterial(forest: ForestUniforms, kind: KindUniforms, look: ImpostorUniforms, detail: number, one: boolean, view: VelocityUniforms | null): THREE.MeshStandardMaterial {
-  const material = new THREE.MeshStandardMaterial({ roughness: 0.75 });
+  // Coverage goes out as alpha. This blending keeps it from making the canvas see-through.
+  const material = new THREE.MeshStandardMaterial({ roughness: 0.75, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
   install(material, `impostor-${one ? 1 : 3}`, [forest, kind, look, { cfDetail: { value: detail } }], view, (shader) => {
     let v = replace(
       shader.vertexShader,
@@ -436,7 +439,7 @@ export function makeImpostorMaterial(forest: ForestUniforms, kind: KindUniforms,
     shader.vertexShader = view
       ? replace(v, "#include <project_vertex>", "#include <project_vertex>\n{ vec3 pb; cfVertex(true, cfRest, pb); cfClipNow = gl_Position; cfClipBefore = cfViewBefore * modelMatrix * vec4(pb, 1.0); }")
       : v;
-    let f = replace(shader.fragmentShader, "#include <common>", `#include <common>\nuniform float cfDetail;\n#define CF_DETAIL cfDetail\n${LEAF_PARS.replace("varying vec3 cfVar;", "")}\n${OCTAHEDRON}\n${ATLAS_PARS}\n${SELF_SHADE}\n${IMPOSTOR_PARS}`);
+    let f = replace(shader.fragmentShader, "#include <common>", `#include <common>\nuniform float cfDetail;\nuniform float cfSmooth;\n#define CF_DETAIL cfDetail\n${LEAF_PARS.replace("varying vec3 cfVar;", "")}\n${OCTAHEDRON}\n${ATLAS_PARS}\n${SELF_SHADE}\n${IMPOSTOR_PARS}`);
     f = f.replace("bool cfLeaf(", "vec3 cfVar = vec3(1.0);\nbool cfLeaf(");
     f = replace(f, "#include <lights_physical_pars_fragment>", `#include <lights_physical_pars_fragment>\n${LEAF_LIGHT}\n${SELF_SHADED_LIGHT("cfLeafDirect")}`);
     f = replace(f, "#include <map_fragment>", IMPOSTOR_SAMPLE(one).replace("vec3 cfVar = ", "cfVar = "));

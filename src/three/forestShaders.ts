@@ -35,6 +35,8 @@ export interface ForestUniforms {
   /** Unused, unused, rain, wetness. The layout is the one of the detailed tree. */
   cfRain: THREE.IUniform<THREE.Vector4>;
   cfLoad: THREE.IUniform<number>;
+  /** 1 while the picture has several samples per pixel. */
+  cfSmooth: THREE.IUniform<number>;
   cfSky: THREE.IUniform<THREE.Color>;
 }
 

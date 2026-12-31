@@ -190,6 +190,7 @@ export class Forest {
       cfTime: { value: new THREE.Vector2(0.5, 0) },
       cfRain: { value: new THREE.Vector4() },
       cfLoad: { value: 0 },
+      cfSmooth: { value: 0 },
       cfSky: { value: new THREE.Color(0.5, 0.55, 0.6) },
     };
     this.square.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0], 3));
@@ -289,6 +290,7 @@ export class Forest {
     const target = renderer.getRenderTarget();
     // Reflections and other small pictures say nothing about the size of trees on screen.
     this.lines = target && target.height > 256 ? target.height : renderer.domElement.height;
+    this.uniforms.cfSmooth.value = (target ? target.samples > 0 : renderer.getContextAttributes()?.antialias) ? 1 : 0;
     this.renderer = renderer;
   }
 
