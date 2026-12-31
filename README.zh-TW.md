@@ -1,0 +1,235 @@
+[English](README.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Français](README.fr.md) | [Español](README.es.md) | [Русский](README.ru.md)
+
+# CanopyForge 冠層工坊
+
+適用於 Three.js 的程序化樹木：逐年生長，隨風彎曲，經歷四季與雨雪。
+
+![同一棵樹的春、夏、秋、冬](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/hero.jpg)
+
+**[開啟線上展示](https://dodosann2024.github.io/canopyforge/)**
+
+CanopyForge 是採用 MIT 授權的 JavaScript 函式庫。它會先模擬樹木的生長過程，再將結果繪製成一般的 Three.js 物件，讓你加入自己的場景。生長模擬也能脫離算繪器獨立執行，例如在 Worker 或 Node.js 中。本儲存庫裡的編輯器是以這個函式庫製作的展示程式。
+
+## 功能特色
+
+- **生長。** 芽會爭奪光線，被遮蔽的枝條逐漸枯落，木質部逐年增粗。只要種子與參數相同，長出的樹就完全相同。內建懸鈴木、橡樹、松樹、樺樹與柳樹五種預設樹種。
+- **風力。** 主幹、大枝與分枝由彈簧關節帶動搖擺，細枝沿弧線彎曲，每片葉子繞著自己的葉柄抖動。可以設定穩定風速，也能播放由多次陣風組成的時間軸。
+- **四季與葉片生命週期。** 每片葉子都有自己的時程：萌芽、展開、長大，轉黃、轉橙或轉紅，然後乾枯、脫落。可以停在一年中的任何時刻，也能連續播放一整年。松樹四季常綠。
+- **落葉。** 葉片從原本生長的位置脫落，隨風翻飛飄移，最後落到地面。強陣風會讓葉子提早掉落。
+- **雪。** 雪花隨風飄移。積雪會壓彎枝條，直到被陣風抖落；地面積雪具有真實的厚度，並會慢慢融化。
+- **雨與水窪。** 雨勢可從毛毛雨一路調到暴雨。雨水會讓樹皮、樹葉與泥土的顏色變深，並在低窪處積成水窪。水窪會倒映樹木與天空、泛起漣漪，雨停後逐漸乾涸。
+- **畫質等級。** `mobile`、`low`、`medium`、`high` 只改變繪製的精細程度，不會改變樹的形狀。
+- **行動裝置。** `mobile` 等級專為手機設計；展示頁面也為手機與平板提供專屬的觸控版面。
+
+## 效果展示
+
+以下畫面皆由本儲存庫的函式庫與展示程式繪製。動畫經過加速或剪短。
+
+| 生長 | 風 |
+| --- | --- |
+| ![生長](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/growth.webp) | ![風](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/wind.webp) |
+| **葉片的一年** | **秋日落葉** |
+| ![葉片的一年](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/year.webp) | ![秋日落葉](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/leaves.webp) |
+| **積雪漸厚，隨後被陣風抖落** | **下雨、積水與變乾** |
+| ![積雪漸厚，隨後被陣風抖落](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/snow.webp) | ![下雨、積水與變乾](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/rain.webp) |
+
+| 樹齡 40 年的懸鈴木 | 骨架檢視 | 30 m/s 的暴風 |
+| --- | --- | --- |
+| ![樹齡 40 年的懸鈴木](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/mature.jpg) | ![骨架檢視](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/skeleton.jpg) | ![30 m/s 的暴風](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/storm.jpg) |
+| **新芽萌發** | **十月** | **枝頭與地面的積雪** |
+| ![新芽萌發](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/buds.jpg) | ![十月](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/october.jpg) | ![枝頭與地面的積雪](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/winter.jpg) |
+| **暴雨** | **水窪中的樹影** | **桌面版展示** |
+| ![暴雨](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/downpour.jpg) | ![水窪中的樹影](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/puddles.jpg) | ![桌面版展示](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/editor.jpg) |
+
+手機螢幕尺寸下的展示：
+
+<p>
+  <img src="https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/phone.jpg" width="260" alt="手機上的展示">
+  <img src="https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/phone-weather.jpg" width="260" alt="手機上的天氣面板">
+</p>
+
+## 安裝
+
+```bash
+npm install github:dodosann2024/canopyforge three
+```
+
+**本套件尚未發布到 npm。** 發布作業仍在進行中，目前請從 GitHub 安裝。安裝過程會自動建置函式庫。
+
+`three` 是對等相依套件（peer dependency），需要 0.160 或更新版本，開發時使用 0.188。本套件僅提供 ESM 格式，並附有 TypeScript 型別宣告。
+
+## 快速開始
+
+```js
+import * as THREE from "three";
+import { createTree } from "canopyforge";
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+document.body.append(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9fb4cc);
+scene.add(new THREE.HemisphereLight(0xcfe0f5, 0x6b5d48, 1.5));
+const sun = new THREE.DirectionalLight(0xfff2dd, 3);
+sun.position.set(15, 30, 20);
+scene.add(sun);
+
+const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 300);
+camera.position.set(0, 7, 42);
+camera.lookAt(0, 9.5, 0);
+
+const tree = createTree({ species: "sycamore", quality: "medium" });
+tree.setWind({ direction: [1, 0, 0.25], strength: 8 }); // 風速，單位為 m/s
+tree.playGrowth(8); // 每秒生長的年數
+scene.add(tree.object);
+
+let last = 0;
+renderer.setAnimationLoop((ms) => {
+  const time = ms / 1000;
+  tree.update(time - last, time);
+  last = time;
+  renderer.render(scene, camera);
+});
+```
+
+`tree.object` 是 `THREE.Group`，可以移動、旋轉或縮放。同一個場景可以放置多棵樹，每棵樹的風力與葉片互不影響。不再需要時，請呼叫 `tree.dispose()`。
+
+### 四季與天氣
+
+這兩項功能預設為關閉，使用時才會啟用。延續上面的範例：
+
+```js
+import { createWeather } from "canopyforge";
+
+tree.playYear(60); // 一分鐘播放一年
+tree.setYear(0.82); // 或停在某個時刻：0 是 1 月 1 日，0.82 是 10 月下旬
+
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(200, 200),
+  new THREE.MeshStandardMaterial({ color: 0x6b6152 }),
+);
+ground.rotation.x = -Math.PI / 2;
+scene.add(ground);
+
+const weather = createWeather({ quality: "medium" });
+scene.add(weather.object);
+weather.add(tree);
+weather.addGround(ground.material); // 選用：地面水窪與積雪
+weather.set({ rain: 0.8 }); // 或 { snow: 0.8, temperature: -3 }
+
+// 在動畫迴圈中：
+weather.update(dt, camera);
+tree.update(dt, time);
+weather.renderReflections(renderer, scene, camera); // 選用：讓水窪倒映場景
+renderer.render(scene, camera);
+```
+
+### 只執行模擬
+
+```js
+import { growTree, defaultParams } from "canopyforge/core";
+
+const result = growTree({ ...defaultParams("oak"), age: 25, seed: 7 });
+console.log(result.height, result.nodeCount);
+```
+
+`canopyforge/core` 不會匯入 Three.js。
+
+## API
+
+### 生長
+
+| 呼叫 | 用途 |
+| --- | --- |
+| `growTree(params)` | 產生一棵樹，以扁平的型別化陣列傳回枝幹骨架、帶葉枝梢、歷年高度與邊界範圍。 |
+| `sampleGrowth(result, year)` | 傳回生長過程中任一時刻的節點位置、半徑與樹高。`year` 可以是小數。 |
+| `defaultParams(species)` | 傳回 `"sycamore"`（懸鈴木）、`"oak"`（橡樹）、`"pine"`（松樹）、`"birch"`（樺樹）或 `"willow"`（柳樹）的預設參數。 |
+
+生長模型是擴充的 Borchert-Honda 模型，參考 Palubicki 等人於 2009 年發表的論文。樹冠形狀、葉叢與光禿的內側枝條都來自對光線的競爭，而不是套用預設輪廓。
+
+### 樹木
+
+| 呼叫 | 用途 |
+| --- | --- |
+| `createTree(options)` | 產生一棵樹並傳回 `Tree`。可傳入 `species`、`quality`、`bark`，以及 `age`、`seed` 等任何生長參數。 |
+| `Tree.fromResult(result, options)` | 以在別處（例如 Worker 中）取得的生長結果建立 `Tree`。 |
+| `tree.object` | 要加入場景的 `THREE.Group`。 |
+| `tree.update(dt, time)` | 推進生長、風力與葉片動畫。每個影格呼叫一次，單位為秒。 |
+| `tree.playGrowth(yearsPerSecond)`<br>`tree.setGrowthTime(year)` | 從頭播放生長過程，或顯示指定樹齡的樣子。 |
+| `tree.setWind({ direction, strength, curve, time, enabled })` | 設定風向與穩定風速（m/s），或播放陣風曲線。`defaultWindClip()` 會傳回一條範例曲線。 |
+| `tree.setSeason(0..1)`<br>`tree.setLeafFall({ enabled, mode, rate, gustThreshold })` | 不依賴日期的簡易秋季效果：為葉片著色，並控制落葉方式。`mode` 可為 `"occasional"`（零星飄落）或 `"autumn"`（秋季落葉）。 |
+| `tree.regrowFoliage()`<br>`tree.defoliateToSeason()` | 恢復所有葉片，或立即落葉到符合目前季節的程度。 |
+| `tree.setDisplay("leafy" \| "skeleton")` | 顯示帶葉的樹，或只顯示骨架。 |
+| `tree.nodePositions()`<br>`tree.getStats()` | 傳回枝條受風彎曲後的目前位置；傳回樹齡、高度，以及三角形與葉片數量。 |
+| `tree.ready` | 樹皮圖片載入完成後兌現的 Promise。在此之前也能繪製樹木。 |
+| `tree.releasePlayback()` | 釋放僅供生長重播使用的記憶體。之後無法再顯示更早的樹齡。 |
+| `tree.dispose()` | 釋放幾何體、材質與紋理。 |
+
+### 四季
+
+| 呼叫 | 用途 |
+| --- | --- |
+| `tree.setYear(0..1)` | 顯示一年中某個時刻的樹。傳入 `null` 會關閉此模式，並恢復夏季的葉片。 |
+| `tree.playYear(seconds, { from, loop })`<br>`tree.pauseYear()` | 播放或暫停一年的變化。`seconds` 是一年的播放長度。 |
+| `tree.getYear()`<br>`tree.isYearPlaying` | 目前位於一年中的哪個時刻，以及是否正在播放。 |
+| `seasonWeather(time)`<br>`seasonTemperature(time)` | 傳回某個時節的典型雨、雪、風數值，以及氣溫（°C）。 |
+
+設定一年中的時刻之後，`setSeason` 與 `setLeafFall` 不會有作用。
+
+### 天氣
+
+| 呼叫 | 用途 |
+| --- | --- |
+| `createWeather({ quality, rain, snow, temperature, pace })` | 傳回 `Weather`。請將 `weather.object` 加入場景。 |
+| `weather.add(tree)`<br>`weather.remove(tree)` | 讓天氣作用於某棵樹，或取消作用。 |
+| `weather.addGround(material)` | 讓標準的 Three.js 材質可以變濕、積水與積雪。地面應為水平，且高度為 0。 |
+| `weather.set({ rain, snow, temperature, pace })` | 雨與雪的值介於 0 到 1。`temperature`（°C）控制融雪速度，`pace` 可加快整體變化。 |
+| `weather.update(dt, camera)` | 推進天氣變化。請在 `tree.update` 之前呼叫。 |
+| `weather.renderReflections(renderer, scene, camera)` | 繪製水窪中的倒影，請在繪製場景之前呼叫。若不呼叫，水窪只會顯示天空與樹木的大致輪廓。 |
+| `weather.state`<br>`weather.light` | 目前的雨、雪、濕潤度、水窪與積雪狀態；用於倒影與雪花的天空顏色。 |
+| `weather.reset(state)` | 直接跳到某個狀態，例如 `{ snowCover: 0.8 }`。 |
+| `weather.setQuality(quality)`<br>`weather.dispose()` | 改變雪花與雨滴的繪製數量；釋放所有資源。 |
+
+天氣會逐漸變化，等一切變乾、放晴後便自動關閉。它不會更動你的燈光或背景，你可以依據 `weather.state` 自行調暗。
+
+## 畫質等級
+
+三角形與葉片數量以預設的 40 年樹齡懸鈴木為準，其餘各欄為上限。
+
+| 畫質 | 三角形 | 葉片 | 空中落葉 | 雪花 | 雨滴 | 倒影尺寸 | 適用情境 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `mobile` | 76 萬 | 26 萬 | 1,000 | 2,600 | 2,200 | 320 px | 手機 |
+| `low` | 145 萬 | 43 萬 | 3,500 | 6,500 | 5,500 | 448 px | 平板與效能較弱的 GPU |
+| `medium` | 279 萬 | 78 萬 | 6,800 | 13,000 | 12,000 | 640 px | 桌面裝置（預設） |
+| `high` | 853 萬 | 156 萬 | 12,000 | 24,000 | 22,000 | 1024 px | 靜態圖、特寫、高效能 GPU |
+
+`QUALITY_BUDGET[quality].shadowMap` 提供建議的陰影貼圖尺寸。燈光與陰影需由你自行設定。
+
+## 展示
+
+[線上展示](https://dodosann2024.github.io/canopyforge/)是一個小型樹木編輯器，提供預設樹種、生長重播、可搜尋的參數面板、風力時間軸、四季與天氣。介面預設為簡體中文，可切換為英文。
+
+- **天氣**面板包含四季按鈕、一年中的時間滑桿、雨與雪。可透過 [`?panel=weather`](https://dodosann2024.github.io/canopyforge/?panel=weather) 直接開啟。
+- 在觸控螢幕上，單指旋轉，雙指縮放與平移。手機預設使用 `mobile`，平板預設使用 `low`，其他裝置預設使用 `medium`。可在網址後方加上參數來指定，例如 `?quality=high`。
+- 展示程式可將設定儲存為 `.canopy` 檔案，並將靜止狀態的樹匯出為 GLB。這兩項功能屬於展示程式，不包含在函式庫的 API 中。
+
+## 開發
+
+```bash
+git clone https://github.com/dodosann2024/canopyforge.git
+cd canopyforge
+npm install
+npm run dev        # 在本機啟動展示
+npm test           # 執行測試
+npm run build      # 建置函式庫與展示
+npm run pack:check # 將打包後的函式庫安裝到空專案中驗證
+```
+
+請使用 Node.js 22 或更新版本。每次推送到 `main` 分支，展示都會自動部署到 GitHub Pages。
+
+`node scripts/previews.mjs` 會重新產生 `docs/preview` 中的圖片，需要 Chrome、ffmpeg 與 `playwright-core`。發布步驟請見 [docs/publishing.md](docs/publishing.md)（英文）。
+
+## 授權條款
+
+[MIT](LICENSE)。內建的樹皮紋理來自 Poly Haven（CC0），葉片紋理由程式碼產生。詳見 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

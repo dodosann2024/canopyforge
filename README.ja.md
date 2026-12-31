@@ -1,0 +1,235 @@
+[English](README.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Français](README.fr.md) | [Español](README.es.md) | [Русский](README.ru.md)
+
+# CanopyForge
+
+Three.js 向けのプロシージャルな樹木。年ごとに成長し、風にしなり、四季や雪、雨を経ていきます。
+
+![1 本の木の春、夏、秋、冬](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/hero.jpg)
+
+**[ライブデモを開く](https://dodosann2024.github.io/canopyforge/)**
+
+CanopyForge は MIT ライセンスの JavaScript ライブラリです。樹木の成長をシミュレーションし、その結果を通常の Three.js オブジェクトとして描画するので、自分のシーンにそのまま追加できます。成長シミュレーションは、Worker や Node.js など、レンダラーのない環境でも単独で動作します。このリポジトリのエディターは、ライブラリを使って作られたデモです。
+
+## 特長
+
+- **成長。** 芽が光を奪い合い、日陰の枝は枯れ落ち、幹や枝は年々太くなります。シードとパラメーターが同じなら、必ず同じ木になります。スズカケノキ、オーク、マツ、カバノキ、ヤナギのプリセットを用意しています。
+- **風。** 幹、大枝、枝はバネで揺れ、小枝は弧を描いてしなり、葉は一枚ずつ葉柄を軸にはためきます。一定の風を設定することも、突風を並べたタイムラインを再生することもできます。
+- **四季と葉の一生。** 葉にはそれぞれ固有の時期があり、芽吹き、開き、育ち、黄・橙・赤に色づき、乾いて落ちます。一年のどの時点でも止められ、一年を通して再生することもできます。マツは常緑のままです。
+- **落ち葉。** 葉はついていた場所から離れ、風に舞いながら流され、地面に降り積もります。強い突風が吹くと早く散ります。
+- **雪。** 雪片は風に流されます。枝に積もった雪は枝をたわませ、突風で振り落とされます。地面の雪は実際に厚みを増し、ゆっくり解けていきます。
+- **雨と水たまり。** 霧雨から豪雨まで調整できます。樹皮、葉、土は濡れて暗くなり、くぼみに水たまりができます。水たまりは木と空を映して波紋を広げ、やがて乾きます。
+- **品質レベル。** `mobile`、`low`、`medium`、`high` で変わるのは描画の細かさだけで、木の形は変わりません。
+- **モバイル。** `mobile` レベルはスマートフォン向けです。デモには、スマートフォンとタブレット専用のタッチ操作レイアウトがあります。
+
+## ギャラリー
+
+掲載画像はすべて、このリポジトリのライブラリとデモで描画したものです。アニメーションは早送り、または短縮しています。
+
+| 成長 | 風 |
+| --- | --- |
+| ![成長](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/growth.webp) | ![風](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/wind.webp) |
+| **葉の一年** | **秋の落ち葉** |
+| ![葉の一年](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/year.webp) | ![秋の落ち葉](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/leaves.webp) |
+| **積もる雪と、突風による落雪** | **雨、水たまり、乾燥** |
+| ![積もる雪と、突風による落雪](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/snow.webp) | ![雨、水たまり、乾燥](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/rain.webp) |
+
+| 樹齢 40 年のスズカケノキ | 骨格表示 | 風速 30 m/s の嵐 |
+| --- | --- | --- |
+| ![樹齢 40 年のスズカケノキ](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/mature.jpg) | ![骨格表示](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/skeleton.jpg) | ![風速 30 m/s の嵐](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/storm.jpg) |
+| **芽吹き** | **10 月** | **枝と地面の雪** |
+| ![芽吹き](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/buds.jpg) | ![10 月](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/october.jpg) | ![枝と地面の雪](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/winter.jpg) |
+| **豪雨** | **木を映す水たまり** | **デスクトップ版デモ** |
+| ![豪雨](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/downpour.jpg) | ![木を映す水たまり](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/puddles.jpg) | ![デスクトップ版デモ](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/editor.jpg) |
+
+スマートフォンの画面サイズで表示したデモ：
+
+<p>
+  <img src="https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/phone.jpg" width="260" alt="スマートフォンでのデモ">
+  <img src="https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/phone-weather.jpg" width="260" alt="スマートフォンの天気パネル">
+</p>
+
+## インストール
+
+```bash
+npm install github:dodosann2024/canopyforge three
+```
+
+**npm ではまだ公開されていません。** 公開準備中のため、現時点では GitHub からインストールしてください。ライブラリはインストール時に自動でビルドされます。
+
+`three` は peer dependency です（0.160 以降。開発では 0.188 を使用）。ESM 形式のみで、TypeScript の型定義を同梱しています。
+
+## クイックスタート
+
+```js
+import * as THREE from "three";
+import { createTree } from "canopyforge";
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+document.body.append(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9fb4cc);
+scene.add(new THREE.HemisphereLight(0xcfe0f5, 0x6b5d48, 1.5));
+const sun = new THREE.DirectionalLight(0xfff2dd, 3);
+sun.position.set(15, 30, 20);
+scene.add(sun);
+
+const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 300);
+camera.position.set(0, 7, 42);
+camera.lookAt(0, 9.5, 0);
+
+const tree = createTree({ species: "sycamore", quality: "medium" });
+tree.setWind({ direction: [1, 0, 0.25], strength: 8 }); // 風速（m/s）
+tree.playGrowth(8); // 1 秒あたりの成長年数
+scene.add(tree.object);
+
+let last = 0;
+renderer.setAnimationLoop((ms) => {
+  const time = ms / 1000;
+  tree.update(time - last, time);
+  last = time;
+  renderer.render(scene, camera);
+});
+```
+
+`tree.object` は `THREE.Group` なので、移動、回転、拡大縮小ができます。1 つのシーンに複数の木を置くことができ、風と葉の状態は木ごとに独立しています。不要になったら `tree.dispose()` を呼び出してください。
+
+### 四季と天気
+
+どちらも、使うまでは無効です。上の例の続きです。
+
+```js
+import { createWeather } from "canopyforge";
+
+tree.playYear(60); // 1 分で 1 年を再生
+tree.setYear(0.82); // 時点を固定する場合：0 は 1 月 1 日、0.82 は 10 月下旬
+
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(200, 200),
+  new THREE.MeshStandardMaterial({ color: 0x6b6152 }),
+);
+ground.rotation.x = -Math.PI / 2;
+scene.add(ground);
+
+const weather = createWeather({ quality: "medium" });
+scene.add(weather.object);
+weather.add(tree);
+weather.addGround(ground.material); // 任意：地面の水たまりと積雪
+weather.set({ rain: 0.8 }); // または { snow: 0.8, temperature: -3 }
+
+// アニメーションループ内：
+weather.update(dt, camera);
+tree.update(dt, time);
+weather.renderReflections(renderer, scene, camera); // 任意：水たまりにシーンを映す
+renderer.render(scene, camera);
+```
+
+### シミュレーションのみ
+
+```js
+import { growTree, defaultParams } from "canopyforge/core";
+
+const result = growTree({ ...defaultParams("oak"), age: 25, seed: 7 });
+console.log(result.height, result.nodeCount);
+```
+
+`canopyforge/core` は Three.js をインポートしません。
+
+## API
+
+### 成長
+
+| 呼び出し | 説明 |
+| --- | --- |
+| `growTree(params)` | 木を育て、枝の骨格、葉のつく枝先、年ごとの高さ、範囲をフラットな型付き配列で返します。 |
+| `sampleGrowth(result, year)` | 成長途中の任意の時点における節点の位置、半径、樹高を返します。`year` には小数も指定できます。 |
+| `defaultParams(species)` | `"sycamore"`（スズカケノキ）、`"oak"`（オーク）、`"pine"`（マツ）、`"birch"`（カバノキ）、`"willow"`（ヤナギ）のプリセットを返します。 |
+
+成長モデルは、Palubicki らの論文（2009 年）に基づく拡張 Borchert-Honda モデルです。樹冠の形、葉のかたまり、葉のない内側の枝は、あらかじめ決めた輪郭ではなく、光の奪い合いから生まれます。
+
+### 樹木
+
+| 呼び出し | 説明 |
+| --- | --- |
+| `createTree(options)` | 木を育てて `Tree` を返します。`species`、`quality`、`bark` のほか、`age` や `seed` などの成長パラメーターを指定できます。 |
+| `Tree.fromResult(result, options)` | Worker など別の場所で得た成長結果から `Tree` を作成します。 |
+| `tree.object` | シーンに追加する `THREE.Group` です。 |
+| `tree.update(dt, time)` | 成長、風、葉の動きを進めます。毎フレーム 1 回、秒単位で呼び出します。 |
+| `tree.playGrowth(yearsPerSecond)`<br>`tree.setGrowthTime(year)` | 成長を最初から再生するか、指定した樹齢の姿を表示します。 |
+| `tree.setWind({ direction, strength, curve, time, enabled })` | 風向きと一定の風速（m/s）を設定するか、突風のカーブを再生します。`defaultWindClip()` はカーブの例を返します。 |
+| `tree.setSeason(0..1)`<br>`tree.setLeafFall({ enabled, mode, rate, gustThreshold })` | 暦を使わない簡易的な秋の表現です。葉の色づきと落ち方を制御します。`mode` は `"occasional"`（ときどき散る）または `"autumn"`（秋の落葉）です。 |
+| `tree.regrowFoliage()`<br>`tree.defoliateToSeason()` | すべての葉を元に戻すか、現在の季節に合う量まで一度に葉を落とします。 |
+| `tree.setDisplay("leafy" \| "skeleton")` | 葉のある姿、または骨格だけを表示します。 |
+| `tree.nodePositions()`<br>`tree.getStats()` | 風で曲がった現在の枝の位置を返します。後者は樹齢、高さ、三角形数、葉の枚数を返します。 |
+| `tree.ready` | 樹皮画像の読み込みが終わると解決される Promise です。その前でも木は描画できます。 |
+| `tree.releasePlayback()` | 成長の再生だけに必要なメモリを解放します。以後、過去の樹齢は表示できません。 |
+| `tree.dispose()` | ジオメトリ、マテリアル、テクスチャを解放します。 |
+
+### 四季
+
+| 呼び出し | 説明 |
+| --- | --- |
+| `tree.setYear(0..1)` | 一年のある時点の木を表示します。`null` を渡すとこのモードを終了し、夏の葉に戻します。 |
+| `tree.playYear(seconds, { from, loop })`<br>`tree.pauseYear()` | 一年を再生、または一時停止します。`seconds` は 1 年の長さです。 |
+| `tree.getYear()`<br>`tree.isYearPlaying` | 現在の時点と、再生中かどうかを返します。 |
+| `seasonWeather(time)`<br>`seasonTemperature(time)` | その時期の標準的な雨、雪、風と、気温（°C）を返します。 |
+
+一年の時点を設定している間、`setSeason` と `setLeafFall` は効果がありません。
+
+### 天気
+
+| 呼び出し | 説明 |
+| --- | --- |
+| `createWeather({ quality, rain, snow, temperature, pace })` | `Weather` を返します。`weather.object` をシーンに追加してください。 |
+| `weather.add(tree)`<br>`weather.remove(tree)` | 木を天気の影響下に置くか、対象から外します。 |
+| `weather.addGround(material)` | 標準の Three.js マテリアルに、濡れ、水たまり、積雪を加えます。地面は水平で、高さが 0 である必要があります。 |
+| `weather.set({ rain, snow, temperature, pace })` | 雨と雪は 0 から 1 で指定します。`temperature`（°C）は雪解けの速さを決め、`pace` は全体の変化を速めます。 |
+| `weather.update(dt, camera)` | 天気を進めます。`tree.update` より先に呼び出してください。 |
+| `weather.renderReflections(renderer, scene, camera)` | 水たまりの映り込みを描画します。シーンを描画する直前に呼び出してください。呼び出さない場合は、空と木のおおまかな輪郭だけが映ります。 |
+| `weather.state`<br>`weather.light` | 現在の雨、雪、濡れ具合、水たまり、積雪の状態と、映り込みや雪片に使う空の色です。 |
+| `weather.reset(state)` | `{ snowCover: 0.8 }` のような状態へ直接切り替えます。 |
+| `weather.setQuality(quality)`<br>`weather.dispose()` | 雪片と雨粒の描画数を変更します。後者はすべてのリソースを解放します。 |
+
+天気は徐々に変化し、すべてが乾いて晴れると自動的に停止します。シーンの照明や背景は変更しないため、暗くする場合は `weather.state` を参照して調整してください。
+
+## 品質レベル
+
+三角形数と葉の枚数は、既定の樹齢 40 年のスズカケノキの値です。その他の列は上限を示します。
+
+| 品質 | 三角形 | 葉 | 空中の葉 | 雪片 | 雨粒 | 映り込みのサイズ | 用途 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `mobile` | 76 万 | 26 万 | 1,000 | 2,600 | 2,200 | 320 px | スマートフォン |
+| `low` | 145 万 | 43 万 | 3,500 | 6,500 | 5,500 | 448 px | タブレット、性能が控えめな GPU |
+| `medium` | 279 万 | 78 万 | 6,800 | 13,000 | 12,000 | 640 px | デスクトップ（既定） |
+| `high` | 853 万 | 156 万 | 12,000 | 24,000 | 22,000 | 1024 px | 静止画、クローズアップ、高性能 GPU |
+
+`QUALITY_BUDGET[quality].shadowMap` で推奨シャドウマップサイズを取得できます。照明と影は自分で設定してください。
+
+## デモ
+
+[ライブデモ](https://dodosann2024.github.io/canopyforge/)は小さな樹木エディターです。樹種プリセット、成長の再生、検索できるパラメーターパネル、風のタイムライン、四季、天気を備えています。画面は簡体字中国語で始まり、英語に切り替えられます。
+
+- **Weather**（天気）パネルには、四季、一年の時期を選ぶスライダー、雨、雪があります。[`?panel=weather`](https://dodosann2024.github.io/canopyforge/?panel=weather) で直接開けます。
+- タッチ画面では、1 本指で回転、2 本指でズームと平行移動ができます。既定の品質は、スマートフォンが `mobile`、タブレットが `low`、その他の端末が `medium` です。`?quality=high` のように URL で指定することもできます。
+- デモでは、設定を `.canopy` ファイルに保存したり、静止状態の木を GLB で書き出したりできます。どちらもデモの機能で、ライブラリの API には含まれません。
+
+## 開発
+
+```bash
+git clone https://github.com/dodosann2024/canopyforge.git
+cd canopyforge
+npm install
+npm run dev        # デモをローカルで起動
+npm test           # テストを実行
+npm run build      # ライブラリとデモをビルド
+npm run pack:check # パッケージを空のプロジェクトに入れて確認
+```
+
+Node.js 22 以降を使用してください。`main` にプッシュするたびに、デモが GitHub Pages へデプロイされます。
+
+`node scripts/previews.mjs` を実行すると、`docs/preview` の画像を再生成できます。Chrome、ffmpeg、`playwright-core` が必要です。リリース手順は [docs/publishing.md](docs/publishing.md)（英語）を参照してください。
+
+## ライセンス
+
+[MIT](LICENSE)。同梱の樹皮テクスチャは Poly Haven（CC0）のものです。葉のテクスチャはコードで生成しています。詳細は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) を参照してください。

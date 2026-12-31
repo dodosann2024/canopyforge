@@ -1,0 +1,235 @@
+[English](README.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Français](README.fr.md) | [Español](README.es.md) | [Русский](README.ru.md)
+
+# CanopyForge
+
+Des arbres procéduraux pour Three.js, qui poussent année après année, plient sous le vent et traversent les saisons, la neige et la pluie.
+
+![Un même arbre au printemps, en été, en automne et en hiver](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/hero.jpg)
+
+**[Ouvrir la démo en ligne](https://dodosann2024.github.io/canopyforge/)**
+
+CanopyForge est une bibliothèque JavaScript sous licence MIT. Elle simule la croissance d’un arbre, puis l’affiche sous la forme d’un objet Three.js ordinaire que vous ajoutez à votre propre scène. La simulation de croissance fonctionne aussi sans moteur de rendu, par exemple dans un worker ou dans Node.js. L’éditeur présent dans ce dépôt est une démo construite avec la bibliothèque.
+
+## Fonctionnalités
+
+- **Croissance.** Les bourgeons se disputent la lumière, les branches trop ombragées dépérissent et le bois s’épaissit chaque année. Une même graine et les mêmes paramètres donnent toujours le même arbre. Des préréglages sont fournis pour le platane, le chêne, le pin, le bouleau et le saule.
+- **Vent.** Le tronc, les charpentières et les branches oscillent sur des ressorts, les rameaux se courbent en arc et chaque feuille tremble autour de son pétiole. Réglez un vent constant ou jouez une suite de rafales sur une ligne de temps.
+- **Saisons et cycle de vie des feuilles.** Chaque feuille suit son propre calendrier : elle bourgeonne, se déploie, grandit, vire au jaune, à l’orange ou au rouge, sèche puis tombe. Figez n’importe quel moment de l’année ou laissez l’année défiler. Les pins restent verts.
+- **Chute des feuilles.** Les feuilles se détachent de l’endroit où elles poussaient, tourbillonnent, dérivent avec le vent et se posent au sol. Les fortes rafales les font tomber plus tôt.
+- **Neige.** Les flocons dérivent avec le vent. La neige s’accumule sur les branches et les fait ployer jusqu’à ce qu’une rafale la décroche. Au sol, elle forme une couche d’une réelle épaisseur, puis fond lentement.
+- **Pluie et flaques.** De la bruine au déluge, la pluie assombrit l’écorce, les feuilles et la terre. Les flaques se forment dans les creux, reflètent l’arbre et le ciel, se rident sous les gouttes, puis s’assèchent.
+- **Niveaux de qualité.** `mobile`, `low`, `medium` et `high` modifient la finesse du rendu, jamais la forme de l’arbre.
+- **Mobile.** Le niveau `mobile` est destiné aux téléphones, et la démo dispose d’une interface tactile dédiée aux téléphones et aux tablettes.
+
+## Galerie
+
+Toutes ces images sont produites par la bibliothèque et la démo de ce dépôt. Les animations sont accélérées ou raccourcies.
+
+| Croissance | Vent |
+| --- | --- |
+| ![Croissance](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/growth.webp) | ![Vent](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/wind.webp) |
+| **Une année de feuillage** | **Chute des feuilles en automne** |
+| ![Une année de feuillage](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/year.webp) | ![Chute des feuilles en automne](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/leaves.webp) |
+| **La neige s’accumule, puis une rafale la décroche** | **Pluie, flaques et séchage** |
+| ![La neige s’accumule, puis une rafale la décroche](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/snow.webp) | ![Pluie, flaques et séchage](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/rain.webp) |
+
+| Platane de 40 ans | Vue du squelette | Tempête à 30 m/s |
+| --- | --- | --- |
+| ![Platane de 40 ans](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/mature.jpg) | ![Vue du squelette](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/skeleton.jpg) | ![Tempête à 30 m/s](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/storm.jpg) |
+| **Éclosion des bourgeons** | **Octobre** | **Neige sur les branches et au sol** |
+| ![Éclosion des bourgeons](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/buds.jpg) | ![Octobre](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/october.jpg) | ![Neige sur les branches et au sol](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/winter.jpg) |
+| **Pluie battante** | **Reflet de l’arbre dans une flaque** | **La démo sur ordinateur** |
+| ![Pluie battante](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/downpour.jpg) | ![Reflet de l’arbre dans une flaque](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/puddles.jpg) | ![La démo sur ordinateur](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/editor.jpg) |
+
+La démo sur un écran de la taille d’un téléphone :
+
+<p>
+  <img src="https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/phone.jpg" width="260" alt="La démo sur téléphone">
+  <img src="https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/phone-weather.jpg" width="260" alt="Le panneau météo sur téléphone">
+</p>
+
+## Installation
+
+```bash
+npm install github:dodosann2024/canopyforge three
+```
+
+**Le paquet n’est pas encore publié sur npm.** La publication est en attente : pour l’instant, installez-le depuis GitHub. La bibliothèque est compilée automatiquement pendant l’installation.
+
+`three` est une dépendance homologue (*peer dependency*), en version 0.160 ou ultérieure ; le développement utilise la version 0.188. Le paquet est fourni uniquement au format ESM, avec ses déclarations TypeScript.
+
+## Démarrage rapide
+
+```js
+import * as THREE from "three";
+import { createTree } from "canopyforge";
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+document.body.append(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9fb4cc);
+scene.add(new THREE.HemisphereLight(0xcfe0f5, 0x6b5d48, 1.5));
+const sun = new THREE.DirectionalLight(0xfff2dd, 3);
+sun.position.set(15, 30, 20);
+scene.add(sun);
+
+const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 300);
+camera.position.set(0, 7, 42);
+camera.lookAt(0, 9.5, 0);
+
+const tree = createTree({ species: "sycamore", quality: "medium" });
+tree.setWind({ direction: [1, 0, 0.25], strength: 8 }); // vitesse du vent en m/s
+tree.playGrowth(8); // années par seconde
+scene.add(tree.object);
+
+let last = 0;
+renderer.setAnimationLoop((ms) => {
+  const time = ms / 1000;
+  tree.update(time - last, time);
+  last = time;
+  renderer.render(scene, camera);
+});
+```
+
+`tree.object` est un `THREE.Group` : vous pouvez le déplacer, le tourner ou le redimensionner. Une scène peut contenir plusieurs arbres, chacun avec son propre vent et ses propres feuilles. Appelez `tree.dispose()` lorsque vous n’en avez plus besoin.
+
+### Saisons et météo
+
+Les deux restent désactivées tant que vous ne les utilisez pas. Suite de l’exemple précédent :
+
+```js
+import { createWeather } from "canopyforge";
+
+tree.playYear(60); // une année par minute
+tree.setYear(0.82); // ou figer un moment : 0 = 1er janvier, 0.82 = fin octobre
+
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(200, 200),
+  new THREE.MeshStandardMaterial({ color: 0x6b6152 }),
+);
+ground.rotation.x = -Math.PI / 2;
+scene.add(ground);
+
+const weather = createWeather({ quality: "medium" });
+scene.add(weather.object);
+weather.add(tree);
+weather.addGround(ground.material); // facultatif : flaques et neige au sol
+weather.set({ rain: 0.8 }); // ou { snow: 0.8, temperature: -3 }
+
+// Dans la boucle d’animation :
+weather.update(dt, camera);
+tree.update(dt, time);
+weather.renderReflections(renderer, scene, camera); // facultatif : reflets de la scène dans les flaques
+renderer.render(scene, camera);
+```
+
+### Simulation seule
+
+```js
+import { growTree, defaultParams } from "canopyforge/core";
+
+const result = growTree({ ...defaultParams("oak"), age: 25, seed: 7 });
+console.log(result.height, result.nodeCount);
+```
+
+`canopyforge/core` n’importe pas Three.js.
+
+## API
+
+### Croissance
+
+| Appel | Rôle |
+| --- | --- |
+| `growTree(params)` | Fait pousser un arbre. Renvoie le squelette des branches, les pousses feuillées, les hauteurs annuelles et l’encombrement dans des tableaux typés à plat. |
+| `sampleGrowth(result, year)` | Positions des nœuds, rayons et hauteur à tout moment de la croissance. `year` peut être fractionnaire. |
+| `defaultParams(species)` | Préréglage pour `"sycamore"` (platane), `"oak"` (chêne), `"pine"` (pin), `"birch"` (bouleau) ou `"willow"` (saule). |
+
+Le modèle de croissance est un modèle de Borchert-Honda étendu, d’après Palubicki et al. (2009). La forme du houppier, les masses de feuillage et les branches intérieures dénudées résultent de la concurrence pour la lumière, et non d’un contour imposé.
+
+### Arbre
+
+| Appel | Rôle |
+| --- | --- |
+| `createTree(options)` | Fait pousser un arbre et renvoie un `Tree`. Accepte `species`, `quality`, `bark` et tout paramètre de croissance, comme `age` ou `seed`. |
+| `Tree.fromResult(result, options)` | Construit un `Tree` à partir d’un résultat calculé ailleurs, par exemple dans un worker. |
+| `tree.object` | Le `THREE.Group` à ajouter à votre scène. |
+| `tree.update(dt, time)` | Fait avancer la croissance, le vent et les feuilles. À appeler une fois par image, en secondes. |
+| `tree.playGrowth(yearsPerSecond)`<br>`tree.setGrowthTime(year)` | Joue la croissance depuis le début, ou affiche l’arbre à un âge donné. |
+| `tree.setWind({ direction, strength, curve, time, enabled })` | Définit la direction du vent et une vitesse constante en m/s, ou joue une courbe de rafales. `defaultWindClip()` renvoie une courbe d’exemple. |
+| `tree.setSeason(0..1)`<br>`tree.setLeafFall({ enabled, mode, rate, gustThreshold })` | Automne simplifié, sans calendrier : teinte les feuilles et règle leur chute. `mode` vaut `"occasional"` (chutes isolées) ou `"autumn"` (chute d’automne). |
+| `tree.regrowFoliage()`<br>`tree.defoliateToSeason()` | Remet toutes les feuilles, ou en fait tomber d’un coup la part correspondant à la saison en cours. |
+| `tree.setDisplay("leafy" \| "skeleton")` | Affiche l’arbre avec ses feuilles ou seulement son squelette. |
+| `tree.nodePositions()`<br>`tree.getStats()` | Positions des branches telles que le vent les courbe ; âge, hauteur, nombre de triangles et de feuilles. |
+| `tree.ready` | Promesse résolue une fois les images d’écorce chargées. L’arbre peut être affiché avant. |
+| `tree.releasePlayback()` | Libère la mémoire qui ne sert qu’à rejouer la croissance. Les âges antérieurs ne peuvent plus être affichés. |
+| `tree.dispose()` | Libère les géométries, les matériaux et les textures. |
+
+### Saisons
+
+| Appel | Rôle |
+| --- | --- |
+| `tree.setYear(0..1)` | Affiche l’arbre à un moment de l’année. `null` quitte ce mode et rétablit le feuillage d’été. |
+| `tree.playYear(seconds, { from, loop })`<br>`tree.pauseYear()` | Fait défiler l’année, ou la met en pause. `seconds` est la durée d’une année. |
+| `tree.getYear()`<br>`tree.isYearPlaying` | Moment actuel de l’année, et indication de lecture en cours. |
+| `seasonWeather(time)`<br>`seasonTemperature(time)` | Pluie, neige et vent typiques d’un moment de l’année, et température en °C. |
+
+Tant qu’un moment de l’année est défini, `setSeason` et `setLeafFall` n’ont aucun effet.
+
+### Météo
+
+| Appel | Rôle |
+| --- | --- |
+| `createWeather({ quality, rain, snow, temperature, pace })` | Renvoie un `Weather`. Ajoutez `weather.object` à la scène. |
+| `weather.add(tree)`<br>`weather.remove(tree)` | Applique la météo à un arbre, ou cesse de l’appliquer. |
+| `weather.addGround(material)` | Permet à un matériau Three.js standard d’être mouillé, de former des flaques et de se couvrir de neige. Le sol doit être plat et à la hauteur 0. |
+| `weather.set({ rain, snow, temperature, pace })` | Pluie et neige de 0 à 1. `temperature`, en °C, règle la fonte ; `pace` accélère l’ensemble. |
+| `weather.update(dt, camera)` | Fait avancer la météo. À appeler avant `tree.update`. |
+| `weather.renderReflections(renderer, scene, camera)` | Dessine les reflets dans les flaques. À appeler juste avant le rendu de la scène. Sans cet appel, les flaques montrent le ciel et une silhouette approximative des arbres. |
+| `weather.state`<br>`weather.light` | État actuel : pluie, neige, humidité, flaques et couche de neige ; couleurs du ciel utilisées pour les reflets et les flocons. |
+| `weather.reset(state)` | Passe directement à un état, par exemple `{ snowCover: 0.8 }`. |
+| `weather.setQuality(quality)`<br>`weather.dispose()` | Change le nombre de flocons et de gouttes ; libère toutes les ressources. |
+
+La météo évolue progressivement et se désactive d’elle-même une fois que tout est sec et dégagé. Elle ne modifie ni vos lumières ni votre arrière-plan ; servez-vous de `weather.state` pour les assombrir.
+
+## Niveaux de qualité
+
+Les nombres de triangles et de feuilles correspondent au platane de 40 ans par défaut. Les autres colonnes sont des limites maximales.
+
+| Qualité | Triangles | Feuilles | Feuilles en l’air | Flocons | Gouttes | Taille des reflets | Usage prévu |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `mobile` | 0,76 M | 259 k | 1 000 | 2 600 | 2 200 | 320 px | Téléphones |
+| `low` | 1,5 M | 432 k | 3 500 | 6 500 | 5 500 | 448 px | Tablettes et GPU modestes |
+| `medium` | 2,8 M | 778 k | 6 800 | 13 000 | 12 000 | 640 px | Ordinateurs (par défaut) |
+| `high` | 8,5 M | 1,56 M | 12 000 | 24 000 | 22 000 | 1024 px | Images fixes, gros plans, GPU puissants |
+
+`QUALITY_BUDGET[quality].shadowMap` indique une taille conseillée pour la carte d’ombres. La bibliothèque ne configure ni les lumières ni les ombres à votre place.
+
+## Démo
+
+La [démo en ligne](https://dodosann2024.github.io/canopyforge/) est un petit éditeur d’arbres : essences prédéfinies, lecture de la croissance, panneau de paramètres avec recherche, ligne de temps du vent, saisons et météo. L’interface s’ouvre en chinois simplifié et peut passer en anglais.
+
+- Le panneau **Weather** (météo) réunit les quatre saisons, un curseur pour le moment de l’année, la pluie et la neige. Ouvrez-le directement avec [`?panel=weather`](https://dodosann2024.github.io/canopyforge/?panel=weather).
+- Sur écran tactile, un doigt fait tourner la vue, deux doigts zooment et la déplacent. Les téléphones démarrent en `mobile`, les tablettes en `low` et les autres appareils en `medium`. Pour choisir un autre niveau, ajoutez par exemple `?quality=high` à l’adresse.
+- La démo enregistre les réglages dans des fichiers `.canopy` et exporte l’arbre au repos au format GLB. Ces deux fonctions appartiennent à la démo et ne font pas partie de l’API de la bibliothèque.
+
+## Développement
+
+```bash
+git clone https://github.com/dodosann2024/canopyforge.git
+cd canopyforge
+npm install
+npm run dev        # lancer la démo en local
+npm test           # lancer les tests
+npm run build      # compiler la bibliothèque et la démo
+npm run pack:check # installer le paquet dans un projet vide
+```
+
+Utilisez Node.js 22 ou une version ultérieure. Chaque envoi sur `main` déploie la démo sur GitHub Pages.
+
+`node scripts/previews.mjs` régénère les images de `docs/preview`. Chrome, ffmpeg et `playwright-core` sont nécessaires. Les étapes de publication sont décrites dans [docs/publishing.md](docs/publishing.md) (en anglais).
+
+## Licence
+
+[MIT](LICENSE). La texture d’écorce fournie provient de Poly Haven (CC0). Les textures de feuilles sont générées par le code. Voir [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
