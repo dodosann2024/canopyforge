@@ -110,7 +110,7 @@ export class Precipitation {
         uniform vec2 uSpan;  // box sizes
         uniform float uTime;
         uniform float uAmount;
-        varying vec2 vUv;
+        centroid varying vec2 vUv;
         varying float vShow;
         #include <fog_pars_vertex>
         ${SHELTER_GLSL}
@@ -142,7 +142,7 @@ export class Precipitation {
             float run = max(length(along), 1e-3);
             along /= run;
             mvPosition.xy += vec2(-along.y, along.x) * position.x * width + along * position.y * run * (0.014 + 0.014 * aPlace.w);
-            vShow *= clamp(0.0045 / width, 0.16, 1.0) * mix(0.42, 0.62, uAmount);
+            vShow *= clamp(0.0045 / width, 0.16, 1.0) * mix(0.38, 0.46, uAmount);
           #else
             float size = mix(0.009, 0.022, aPlace.w * aPlace.w);
             float smallest = 0.00095 * depth;
@@ -158,14 +158,16 @@ export class Precipitation {
         #ifdef CF_VELOCITY
         layout(location = 1) out highp vec4 cfVelocity;
         #endif
-        varying vec2 vUv;
+        centroid varying vec2 vUv;
         varying float vShow;
         uniform vec3 uLight;
         #include <common>
         #include <fog_pars_fragment>
         void main() {
           #ifdef CF_RAIN
-            float a = (1.0 - vUv.x * vUv.x) * (1.0 - vUv.y * vUv.y);
+            // Multisampling evaluates pixels just outside these thin quads.
+            vec2 uv = clamp(vUv, -1.0, 1.0);
+            float a = (1.0 - uv.x * uv.x) * (1.0 - uv.y * uv.y);
           #else
             float a = 1.0 - smoothstep(0.35, 1.0, length(vUv));
           #endif

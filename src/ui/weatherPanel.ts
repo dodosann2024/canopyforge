@@ -69,7 +69,7 @@ export class WeatherPanel {
         <div class="wx-chips wx-seasons">${SEASONS.map(([id]) => `<button data-season="${id}">${svgIcon(id)}<span>${i18n.t(id)}</span></button>`).join("")}</div>
         <div class="wx-year">
           <input type="range" data-wx="year" min="0" max="0.999" step="0.001" aria-label="${i18n.t("timeOfYear")}" />
-          <div class="wx-months" aria-hidden="true">${[1, 3, 5, 7, 9, 11].map((m) => `<span>${i18n.t("month", { n: m })}</span>`).join("")}</div>
+          <div class="wx-months" aria-hidden="true">${[1, 3, 5, 7, 9, 11].map((m) => `<span>${i18n.t(`m${m}`)}</span>`).join("")}</div>
         </div>
         <button class="wx-play" data-act="play"><span data-out="play"></span></button>
         <button class="wx-switch" data-act="auto" role="switch"><span>${i18n.t("autoWeather")}</span><i></i></button>
