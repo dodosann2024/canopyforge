@@ -175,6 +175,21 @@ test("only trees near the focus cast real shadows", () => {
   forest.dispose();
 });
 
+test("the focus of shadows and weather glides while the camera climbs", () => {
+  const { forest, camera } = small();
+  let last = null;
+  for (let y = 2; y < 120; y += 0.5) {
+    camera.position.set(0, y, 40);
+    camera.lookAt(0, 0, -30);
+    forest.update(0.02, camera);
+    const now = forest.lookingAt.clone();
+    if (last) assert.ok(now.distanceTo(last) < 3, `moves ${now.distanceTo(last).toFixed(1)} m at a height of ${y} m`);
+    last = now;
+  }
+  assert.ok(Math.abs(last.z + 30) < 1, "from high up it is the point the camera looks at");
+  forest.dispose();
+});
+
 test("scatter moves the trees without growing new ones", () => {
   const { forest } = small();
   const grown = [...forest.results];

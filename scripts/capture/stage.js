@@ -24,6 +24,19 @@ function track(keys, t) {
   return a + (b - a) * Math.min(1, Math.max(0, (t - t0) / Math.max(1e-3, t1 - t0)));
 }
 
+/** `path`: [[seconds, [camera], [target]], ...], flown smoothly from stop to stop. */
+function fly(path, t) {
+  let i = 0;
+  while (i < path.length - 2 && t > path[i + 1][0]) i++;
+  const [t0, from, look] = path[i];
+  const [t1, to, next] = path[i + 1] ?? path[i];
+  let k = Math.min(1, Math.max(0, (t - t0) / Math.max(1e-3, t1 - t0)));
+  k *= k * (3 - 2 * k);
+  const mix = (a, b) => a.map((v, n) => v + (b[n] - v) * k);
+  view.camera.position.set(...mix(from, to));
+  view.controls.target.set(...mix(look, next));
+}
+
 /** Season and weather of a shot: `year`, `rain`, `snow` and `temperature` are numbers or tracks. */
 function conditions(shot, t) {
   if (shot.seasonal && shot.year !== undefined) view.setWeather({ ...seasonWeather(track(shot.year, t)), temperature: seasonTemperature(track(shot.year, t)), pace: shot.pace ?? 1 });
@@ -125,6 +138,7 @@ const api = {
       const c = view.camera.position.clone().sub(view.controls.target).applyAxisAngle(view.camera.up, shot.orbit * dt);
       view.camera.position.copy(view.controls.target).add(c);
     }
+    if (shot.path) fly(shot.path, time);
     if (!draw) {
       view.simulate(dt, time, speedAt(shot.wind ?? 0, time));
       view.frame.skip(view.camera);

@@ -148,6 +148,8 @@ export class Forest {
   /** Known from the first draw on. */
   private renderer: THREE.WebGLRenderer | null = null;
   private lines = 1080;
+  /** `lines` that `factor` was worked out for. */
+  private fitted = 0;
   private readonly windWorld = new THREE.Vector3(1, 0, 0.22).normalize();
   private windStrength = 3.2;
   private windEnabled = true;
@@ -313,6 +315,7 @@ export class Forest {
 
   /** Take the pictures for far trees now instead of one per frame during the first frames. */
   prepare(renderer: THREE.WebGLRenderer): void {
+    this.lines = renderer.domElement.height;
     this.baker ??= new ImpostorBaker(renderer);
     for (const job of this.toBake.splice(0)) job();
     this.freeBaker();
@@ -502,10 +505,12 @@ export class Forest {
     const flat = Math.hypot(ahead.x, ahead.z);
     const reach = this.budget.shadowRange * 0.78;
     const drop = ahead.y < -1e-3 ? ((from.y - ground) / -ahead.y) * flat : Infinity;
-    // From high up everything of interest lies around the point the camera looks at.
-    const out = from.y - ground > reach ? drop : Math.min(drop, reach);
+    // From high up everything of interest lies around the point the camera looks at. Change over
+    // gradually, or shadows jump while the camera rises.
+    const near = Math.min(drop, reach);
+    const out = near + (Math.min(drop, reach * 8) - near) * THREE.MathUtils.smoothstep(from.y - ground, reach * 0.4, reach * 1.6);
     this.focus.set(from.x, ground, from.z);
-    if (flat > 1e-3 && Number.isFinite(out)) this.focus.add(new THREE.Vector3(ahead.x / flat, 0, ahead.z / flat).multiplyScalar(out));
+    if (flat > 1e-3) this.focus.add(new THREE.Vector3(ahead.x / flat, 0, ahead.z / flat).multiplyScalar(out));
   }
 
   /**
@@ -668,6 +673,9 @@ export class Forest {
       return sum;
     };
     const wanted = fitDetail(cost, budget.triangles);
+    // A picture of another size is a new start.
+    if (this.lines !== this.fitted) this.factor = 0;
+    this.fitted = this.lines;
     this.factor = this.factor === 0 ? wanted : this.factor + (wanted - this.factor) * (1 - Math.exp(-dt * 5));
     const { factor } = this;
 

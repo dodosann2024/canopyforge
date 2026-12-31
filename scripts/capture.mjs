@@ -7,6 +7,7 @@
  * shots.json is a list of shots: { name, width, height, env, view, wind, warm, seconds, fps, camera, target, ... }.
  * `seconds` makes an mp4, otherwise one jpg is written. Frames are stepped with a
  * fixed timestep, so a slow software renderer gives the same video as a fast GPU.
+ * `forest` shows that many trees instead of one, and `path` flies the camera, see stage.js.
  * `at` starts that many seconds into the shot, which is how to take a still from the middle of a video.
  * `outWidth` scales a video down after drawing, which smooths edges more cheaply than MSAA in software GL.
  * Work is spread over JOBS browsers (default 4).
