@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { GrowResult, Quality } from "../core/types";
+import type { WeatherOptions, WeatherState } from "../core/weather";
 import { Tree } from "../three/Tree";
+import { Weather } from "../three/weather";
 import { addVelocity, type VelocityUniforms } from "../three/shaders";
 import { makeGroundTexture, makeHumanTexture } from "../three/textures";
 import { QUALITY_BUDGET } from "../core/quality";
@@ -58,6 +60,12 @@ export class Viewport {
   private framedYear: number | undefined;
   /** The user has moved the camera since the tree was last framed. */
   private moved = false;
+  /** Made when it first rains or snows. */
+  private weather: Weather | null = null;
+  private year: number | null = null;
+  /** Length of the year being played, 0 when it stands still. */
+  private yearSeconds = 0;
+  private clouded = false;
   environment: EnvironmentId = "outdoor";
   quality: Quality = "medium";
 
@@ -136,7 +144,115 @@ export class Viewport {
     if (this.tree) this.tree.setDisplay(this.leafy ? "leafy" : "skeleton");
   }
 
+  /** Bring rain or snow. The scene clears up by itself once both are 0. */
+  setWeather(options: Partial<WeatherOptions>): void {
+    if (!this.weather && !options.rain && !options.snow) return;
+    this.useWeather().set(options);
+  }
+
+  /** Jump to a weather state at once. */
+  resetWeather(state: Partial<WeatherState> = {}): void {
+    if (!this.weather && Object.keys(state).length === 0) return;
+    this.useWeather().reset(state);
+    this.applyWeather(0);
+  }
+
+  private useWeather(): Weather {
+    if (this.weather) return this.weather;
+    this.weather = new Weather({ quality: this.quality, velocity: !this.lite });
+    this.scene.add(this.weather.object);
+    this.weather.addGround(this.ground.mesh.material);
+    const sky = this.sky.material;
+    sky.defines = { ...sky.defines, CF_CLOUDS: "" };
+    sky.needsUpdate = true;
+    if (this.tree) this.weather.add(this.tree);
+    return this.weather;
+  }
+
+  get weatherState(): Readonly<WeatherState> | null {
+    return this.weather && !this.weather.idle ? this.weather.state : null;
+  }
+
+  /** Time of year from 0 to 1, or null for the plain summer tree. */
+  setYear(time: number | null): void {
+    this.year = time;
+    this.yearSeconds = 0;
+    this.tree?.setYear(time);
+  }
+
+  /** Let the year run, starting from the time it is at. */
+  playYear(seconds: number): void {
+    this.yearSeconds = seconds;
+    this.year = this.yearTime ?? 0.12;
+    this.tree?.playYear(seconds, { from: this.year });
+  }
+
+  pauseYear(): void {
+    this.yearSeconds = 0;
+    this.tree?.pauseYear();
+  }
+
+  get yearTime(): number | null {
+    return this.tree?.getYear() ?? this.year;
+  }
+
+  get yearPlaying(): boolean {
+    return this.yearSeconds > 0;
+  }
+
+  /** Blend sky, sun and haze from the current look toward an overcast day. */
+  private applyWeather(dt: number): void {
+    const { weather } = this;
+    if (!weather) return;
+    if (weather.idle) {
+      if (!this.clouded) return;
+      this.clouded = false;
+      this.setEnvironment(this.environment);
+      this.sky.material.uniforms.uClouds.value.x = 0;
+      return;
+    }
+    this.clouded = true;
+    const look = LOOKS[this.environment];
+    const outdoor = this.environment === "outdoor";
+    const { overcast, rain, snow, snowCover } = weather.state;
+    const mix = (color: THREE.Color, from: number, to: THREE.Color, k: number): THREE.Color => color.set(from).lerp(to, k);
+    // Rain clouds are darker than snow clouds.
+    const heavy = Math.min(1, rain * 1.1);
+    const low = new THREE.Color(outdoor ? 0x9aa3ac : 0x4a4e53).lerp(new THREE.Color(outdoor ? 0x858f98 : 0x34373b), heavy);
+    const high = new THREE.Color(outdoor ? 0x828c97 : 0x3a3e43).lerp(new THREE.Color(outdoor ? 0x67727c : 0x26292d), heavy);
+    const sky = this.sky.material.uniforms;
+    mix(sky.uZenith.value, look.zenith, high, overcast);
+    mix(sky.uHorizon.value, look.horizon, low, overcast);
+    mix(sky.uBelow.value, look.below, low, overcast);
+    const clouds = sky.uClouds.value as THREE.Vector4;
+    clouds.x = overcast * (outdoor ? 1 : 0.35);
+    clouds.y += dt * 0.012;
+    clouds.z += dt * 0.004;
+
+    this.sun.color.set(look.sun[0]).lerp(new THREE.Color(0xdfe6ee), overcast);
+    this.sun.intensity = look.sun[1] * (1 - overcast * (0.86 + 0.04 * heavy));
+    mix(this.hemi.color, look.sky[0], new THREE.Color(0xd3dde8), overcast);
+    mix(this.hemi.groundColor, look.sky[1], new THREE.Color(0x6e7072), overcast).lerp(new THREE.Color(0xdde6f0), snowCover * 0.75);
+    this.hemi.intensity = look.sky[2] * (1 + overcast * (0.22 - heavy * 0.12));
+    const { fog } = this.scene;
+    if (fog instanceof THREE.Fog) {
+      fog.color.copy(sky.uHorizon.value);
+      if (this.lite) fog.color.copy(toneMapped(fog.color, look.exposure));
+      this.placeFog();
+      const thick = Math.max(rain * 0.6, snow * 0.85);
+      fog.near *= 1 - thick * 0.7;
+      fog.far *= 1 - thick * 0.7;
+    }
+    this.ground.strength.value = this.showGrid ? look.lineStrength * (1 - Math.min(1, snowCover * 2.2)) * (1 - overcast * 0.85) : 0;
+
+    weather.light.low.copy(sky.uHorizon.value);
+    weather.light.high.copy(sky.uZenith.value);
+    const lit = this.hemi.intensity / Math.PI;
+    weather.light.ambient.copy(this.hemi.color).multiplyScalar(lit * 1.05).addScalar(this.sun.intensity * 0.03);
+  }
+
   setQuality(quality: Quality): void {
+    if (quality !== this.quality) this.weather?.setQuality(quality);
     this.quality = quality;
   }
 
@@ -191,6 +307,8 @@ export class Viewport {
 
   clearTree(): void {
     if (this.tree) {
+      this.weather?.remove(this.tree);
+      this.year = this.yearTime;
       this.scene.remove(this.tree.object);
       this.tree.dispose();
       this.tree = null;
@@ -203,6 +321,7 @@ export class Viewport {
       this.tree = Tree.fromResult(result, { quality: this.quality, velocity: this.velocity });
       this.tree.object.rotation.y = FACING;
       this.scene.add(this.tree.object);
+      this.weather?.add(this.tree);
       this.fitShadow(result);
     }
     this.tree.setGrowthTime(year);
@@ -219,6 +338,11 @@ export class Viewport {
       this.tree = Tree.fromResult(result, { quality: this.quality, velocity: this.velocity });
       this.tree.object.rotation.y = FACING;
       this.scene.add(this.tree.object);
+      this.weather?.add(this.tree);
+    }
+    if (this.year !== null && this.tree.getYear() === null) {
+      this.tree.setYear(this.year);
+      if (this.yearSeconds > 0) this.tree.playYear(this.yearSeconds);
     }
     if (this.lite) this.tree.releasePlayback();
     this.leafy = leafy;
@@ -288,8 +412,8 @@ export class Viewport {
   /** A narrow screen views the tree from farther away; keep the haze behind it. */
   private placeFog(): void {
     const { fog } = this.scene;
-    if (!this.lite || !(fog instanceof THREE.Fog)) return;
-    const extra = Math.max(0, this.camera.position.distanceTo(this.controls.target) - 45);
+    if (!(fog instanceof THREE.Fog)) return;
+    const extra = this.lite ? Math.max(0, this.camera.position.distanceTo(this.controls.target) - 45) : 0;
     const [near, far] = LOOKS[this.environment].fog;
     fog.near = near + extra;
     fog.far = far + extra;
@@ -313,6 +437,8 @@ export class Viewport {
   /** Advance wind and leaf fall without drawing. */
   simulate(dt: number, time: number, windSpeed: number, windTime?: number): void {
     if (!this.tree) return;
+    this.weather?.update(dt, this.camera);
+    this.applyWeather(dt);
     this.tree.setWind({ enabled: this.windEnabled, strength: windSpeed, time: windTime, direction: WIND });
     this.tree.update(dt, time);
   }

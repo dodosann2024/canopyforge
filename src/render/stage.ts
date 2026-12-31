@@ -68,6 +68,7 @@ export function makeSky(velocity: boolean): THREE.Mesh<THREE.SphereGeometry, THR
       uZenith: { value: new THREE.Color() },
       uHorizon: { value: new THREE.Color() },
       uBelow: { value: new THREE.Color() },
+      uClouds: { value: new THREE.Vector4() },
     },
     vertexShader: /* glsl */ `
       varying vec3 vDir;
@@ -83,9 +84,39 @@ export function makeSky(velocity: boolean): THREE.Mesh<THREE.SphereGeometry, THR
       uniform vec3 uHorizon;
       uniform vec3 uBelow;
       varying vec3 vDir;
+      #ifdef CF_CLOUDS
+      uniform vec4 uClouds; // amount, drift xz
+      float cfHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      float cfNoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(cfHash(i), cfHash(i + vec2(1.0, 0.0)), f.x), mix(cfHash(i + vec2(0.0, 1.0)), cfHash(i + 1.0), f.x), f.y);
+      }
+      float cfCloud(vec2 p) {
+        float n = 0.0;
+        float a = 0.5;
+        for (int i = 0; i < 5; i++) {
+          n += a * cfNoise(p);
+          p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.7;
+          a *= 0.5;
+        }
+        return n;
+      }
+      #endif
       void main() {
         float h = normalize(vDir).y;
         vec3 c = mix(uHorizon, uZenith, pow(smoothstep(0.0, 0.75, h), 0.65));
+        #ifdef CF_CLOUDS
+        {
+          vec3 d = normalize(vDir);
+          vec2 p = d.xz / max(0.08, d.y + 0.12) * 0.75 + uClouds.yz;
+          float n = cfCloud(p + 0.35 * cfCloud(p * 1.7));
+          float body = smoothstep(0.25, 0.75, n);
+          // Low clouds: darker bellies, lighter gaps, dissolving into haze at the horizon.
+          c *= 1.0 + uClouds.x * (0.42 - body * 0.72) * smoothstep(0.02, 0.35, h);
+        }
+        #endif
         c = mix(c, uBelow, smoothstep(0.0, -0.05, h));
         gl_FragColor = vec4(c, 1.0);
         ${velocity ? "cfVelocity = vec4(0.0, 0.0, 1000.0, 1.0);" : ""}
