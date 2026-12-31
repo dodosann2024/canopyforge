@@ -47,6 +47,6 @@ export interface EffectBudget {
 export const EFFECT_BUDGET: Record<Quality, EffectBudget> = {
   mobile: { airLeaves: 600, groundLeaves: 2600, flakes: 2600, drops: 2200, splashes: 350, clumps: 140, puffs: 70, drips: 120 },
   low: { airLeaves: 2000, groundLeaves: 7000, flakes: 6500, drops: 5000, splashes: 900, clumps: 350, puffs: 180, drips: 260 },
-  medium: { airLeaves: 4000, groundLeaves: 13000, flakes: 13000, drops: 9000, splashes: 1800, clumps: 700, puffs: 320, drips: 500 },
+  medium: { airLeaves: 4000, groundLeaves: 12500, flakes: 13000, drops: 9000, splashes: 1800, clumps: 700, puffs: 320, drips: 500 },
   high: { airLeaves: 7000, groundLeaves: 22000, flakes: 24000, drops: 16000, splashes: 3200, clumps: 1200, puffs: 550, drips: 900 },
 };
