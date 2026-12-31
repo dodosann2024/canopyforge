@@ -5,7 +5,7 @@
  *   node scripts/previews.mjs [work dir]
  *
  * Draws the shots in capture/previews.json with capture.mjs, turns them into the
- * hero, stills and GIFs, and photographs the demo on a phone-sized screen.
+ * hero, stills and animated WebPs (a third the size of GIFs), and photographs the demo.
  * Shots already in the work dir are kept, so delete a file to draw it again.
  * Takes the same environment variables as capture.mjs.
  */
@@ -41,10 +41,7 @@ ffmpeg(
 
 for (const shot of shots.filter(({ name }) => !name.startsWith("hero-"))) {
   if (!shot.seconds) ffmpeg("-i", drawn(shot), "-vf", "scale=900:-1:flags=lanczos", "-q:v", "4", join(out, `${shot.name}.jpg`));
-  else {
-    const palette = "split[a][b];[a]palettegen=max_colors=128:stats_mode=full[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle";
-    ffmpeg("-i", drawn(shot), "-vf", `scale=420:-1:flags=lanczos,${palette}`, join(out, `${shot.name}.gif`));
-  }
+  else ffmpeg("-i", drawn(shot), "-vf", "scale=480:-1:flags=lanczos", "-c:v", "libwebp_anim", "-q:v", "45", "-compression_level", "6", "-loop", "0", join(out, `${shot.name}.webp`));
 }
 
 const { chromium } = await import(process.env.PLAYWRIGHT ?? "playwright-core");
@@ -54,30 +51,33 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROME ?? "/usr/local/bin/google-chrome",
   args: (process.env.GL_FLAGS ?? "--use-gl=angle --use-angle=gl-egl --ignore-gpu-blocklist").split(" "),
 });
-/** Open the demo in English and wait until the tree stands. */
+/** Open the demo, switch it to English and wait until the tree stands. */
 async function openDemo(options, query) {
   const page = await browser.newPage({ screen: options.viewport, ...options });
   page.setDefaultTimeout(0);
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/${query}`);
-  await page.waitForFunction(() => document.querySelector("#stats").textContent.includes(","));
   if (options.isMobile) {
     await page.locator(".menubar button").first().click();
     await page.locator(".menu-pop button", { hasText: "English" }).click();
   } else await page.locator("#langBtn").click();
+  await page.waitForFunction(() => document.querySelector("#stats").textContent.includes(","));
   return page;
 }
-const photograph = async (page, name, wait) => {
+/** Let the scene settle for `wait` ms. With the wind timeline in view, also wait for the lull after the last gust. */
+const photograph = async (page, name, wait, timeline = true) => {
   await page.waitForTimeout(wait);
+  if (timeline) await page.waitForFunction(() => /  (9\.\d|0\.[0-4]) \/ /.test(document.querySelector("#windReadout").textContent));
   const png = join(work, `${name}.png`);
   await page.screenshot({ path: png });
-  ffmpeg("-i", png, "-q:v", "3", join(out, `${name}.jpg`));
+  // The desktop status bar keeps the message logged before the language switch, so leave it out.
+  ffmpeg("-i", png, "-vf", name === "editor" ? "crop=iw:ih-24:0:0" : "null", "-q:v", "3", join(out, `${name}.jpg`));
 };
 
 const phone = await openDemo({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, "?instant");
 await photograph(phone, "phone", 6000);
 await phone.locator("#weatherBtn").click();
 await phone.locator('[data-season="autumnSeason"]').click();
-await photograph(phone, "phone-weather", 12000);
+await photograph(phone, "phone-weather", 12000, false);
 
 const desktop = await openDemo({ viewport: { width: 1280, height: 760 } }, "?instant&panel=weather");
 await desktop.locator('[data-season="autumnSeason"]').click();
