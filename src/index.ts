@@ -21,6 +21,17 @@ export {
   windSpeedAt,
   sampleWindCurve,
   nextGustId,
+  EFFECT_BUDGET,
+  WeatherModel,
+  LeafFlight,
+  BranchCover,
+  foliageShare,
+  leafDropTime,
+  leafStage,
+  leafTraits,
+  seasonTemperature,
+  seasonWeather,
+  yearDate,
 } from "./core/index";
 
 export type {
@@ -39,9 +50,19 @@ export type {
   LeafFallOptions,
   WindRig,
   QualityBudget,
+  EffectBudget,
+  FlightOptions,
+  LeafStage,
+  LeafTraits,
+  LooseLeaf,
+  SnowSlide,
+  WeatherOptions,
+  WeatherState,
 } from "./core/index";
 
 export { Tree, createTree } from "./three/Tree";
+export { Weather, createWeather } from "./three/weather";
+export type { WeatherLight, WeatherSceneOptions } from "./three/weather";
 export type { TreeOptions, TreeRenderOptions, TreeStats, WindControl } from "./three/Tree";
 export type { VelocityUniforms } from "./three/shaders";
 export type { BarkTextures } from "./three/textures";

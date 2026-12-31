@@ -1,10 +1,18 @@
 import * as THREE from "three";
+import { AUTUMN, LEAF_YEAR, type Rgb } from "../core/season";
 import { TWIG } from "../core/sway";
 
 /** Texels per row in the joint and twig textures. */
 export const RIG_TEXTURE_WIDTH = 512;
 
 const float = (x: number): string => x.toFixed(5);
+const rgb = (c: Rgb): string => `vec3(${c.map(float).join(", ")})`;
+
+/**
+ * Optional features, compiled in only once they are used. Without them the
+ * programs are the same as if the features did not exist.
+ */
+export type ShaderFeature = "CF_YEAR" | "CF_WEATHER";
 
 /** Shared by wood, leaves and their shadow passes. Mirrors SwaySolver.pointAt. */
 const RIG_PARS = /* glsl */ `
@@ -13,6 +21,12 @@ uniform highp sampler2D cfJointsBefore;
 uniform highp sampler2D cfTwigs;
 uniform vec4 cfClock; // flow, previous flow, year, age
 uniform vec3 cfWind;
+#ifdef CF_WEATHER
+uniform highp sampler2D cfCover; // per joint: snow load, twig droop
+uniform vec4 cfRain;             // time, previous time, rain, wetness
+varying float cfSnow;
+float cfHang = 0.0;
+#endif
 
 ivec2 cfTexel(int i) { return ivec2(i % ${RIG_TEXTURE_WIDTH}, i / ${RIG_TEXTURE_WIDTH}); }
 
@@ -61,6 +75,17 @@ void cfBend(CfPose pose, int twig, vec3 centre, inout vec3 p, inout vec3 n, inou
     p = a.xyz + cfSpin(cfSpin(centre - a.xyz, axis, h), side, sway * 0.5) * chord + cfSpin(cfSpin(p - centre, axis, angle), side, sway);
     n = cfSpin(cfSpin(n, axis, angle), side, sway);
     o = cfSpin(o, axis, angle * 0.5);
+#ifdef CF_WEATHER
+    // Loaded twigs hang lower.
+    vec3 over = cross(b.xyz, cfTurn(vec4(-pose.q.xyz, pose.q.w), vec3(0.0, -1.0, 0.0)));
+    float lever = length(over);
+    if (cfHang != 0.0 && lever > 1e-3) {
+      over /= lever;
+      float hang = cfHang * s * lever;
+      p = a.xyz + cfSpin(p - a.xyz, over, hang);
+      n = cfSpin(n, over, hang);
+    }
+#endif
   }
   p = cfTurn(pose.q, p) + pose.t.xyz;
   n = cfTurn(pose.q, n);
@@ -86,7 +111,19 @@ void cfVertex(bool before, out vec3 p, out vec3 n, out vec3 o) {
   int joint = int(cfCentre.w + 0.5);
   CfPose pose;
   if (before) pose = cfPoseBefore(joint); else pose = cfPoseNow(joint);
+#ifdef CF_WEATHER
+  vec4 cover = texelFetch(cfCover, cfTexel(joint), 0);
+  cfHang = cover.y;
+#endif
   cfBend(pose, int(cfMeta.y + 0.5), centre, p, n, o);
+#ifdef CF_WEATHER
+  // Snow piles up on whatever faces the sky. Twigs of one branch fill unevenly.
+  float radius = length(position - cfCentre.xyz);
+  cfSnow = clamp(cover.x * 1.3 - 0.3 * fract(cfMeta.y * 0.618 + cfCentre.y * 0.7), 0.0, 1.0);
+  float pile = cfSnow * thick * smoothstep(0.0, 0.8, n.y);
+  p.y += pile * min(0.009 + radius * 0.55, 0.07);
+  p.xz += n.xz * cfSnow * thick * 0.003 * smoothstep(-0.4, 0.3, n.y);
+#endif
   cfVar = vec4(cfMeta.w, length(position - cfCentre.xyz), cfCentre.y, 0.0);
 }
 `;
@@ -101,6 +138,28 @@ attribute vec4 iLife;    // birth, death, attached-leaf bits, unused
 attribute vec3 iOut;     // outward normal of the foliage mass
 varying vec4 cfVar;      // light, random, is leaf, random 2
 varying vec3 cfOut;
+#ifdef CF_YEAR
+uniform vec4 cfYear;     // time of year, evergreen, lean toward red
+varying vec4 cfLife;     // grown, turned, dried, hue
+
+/** Same calendar as leafTraits and leafStage in core/season.ts. Returns bud size. */
+float cfLeafLife(float phase, float seed, float light, vec3 at) {
+  float other = fract(seed * 7.31 + phase);
+  float patchy = 0.5 + 0.25 * (sin(at.x * 0.83 + at.y * 0.41 + 1.7) + sin(at.z * 0.77 - at.y * 0.53 + 0.4));
+  float early = clamp(other * 0.36 + phase * 0.22 + patchy * 0.42 + (0.5 - light) * 0.16, 0.0, 1.0);
+  float hue = clamp(fract(seed * 5.17 + phase * 3.1) * 0.62 + (1.0 - patchy) * 0.5 - 0.06, 0.0, 1.0);
+  float t = cfYear.x;
+  float opens = ${float(LEAF_YEAR.bud)} + ${float(LEAF_YEAR.budSpread)} * seed;
+  float turns = ${float(LEAF_YEAR.turn)} + ${float(LEAF_YEAR.turnSpread)} * early;
+  float dries = turns + ${float(LEAF_YEAR.dry)};
+  cfLife = vec4(
+    max(cfYear.y, smoothstep(opens, opens + ${float(LEAF_YEAR.grow)}, t)),
+    (1.0 - cfYear.y) * smoothstep(turns, turns + ${float(LEAF_YEAR.colour)}, t),
+    (1.0 - cfYear.y) * smoothstep(dries, dries + ${float(LEAF_YEAR.dryTime)}, t),
+    clamp(hue + cfYear.z, 0.0, 1.0));
+  return max(cfYear.y, smoothstep(${float(LEAF_YEAR.swell)}, opens, t));
+}
+#endif
 
 void cfVertex(bool before, out vec3 p, out vec3 n, out vec3 o) {
   float year = cfClock.z;
@@ -111,15 +170,81 @@ void cfVertex(bool before, out vec3 p, out vec3 n, out vec3 o) {
   bool leaf = id >= 0.0;
   bool kept = !leaf || mod(floor(iLife.z / exp2(id)), 2.0) > 0.5;
   vec3 hinge = iPlace.xyz + cfTurn(iTurn, cfHinge.xyz * size);
+#ifdef CF_YEAR
+  cfLife = vec4(1.0, 0.0, 0.0, 0.0);
+  float bud = cfLeafLife(iRef.z, seed, iRef.w, iPlace.xyz);
+  vec3 shape = position;
+  vec3 face = normal;
+  vec3 midrib = cfBlade;
+  float grown = cfLife.x;
+  if (leaf) {
+    vec3 d = position - cfHinge.xyz;
+    float along = dot(d, cfBlade);
+    vec3 across = d - cfBlade * along;
+    float furl = 1.0 - smoothstep(0.1, 0.9, grown);
+    float wither = cfLife.z * (0.55 + 0.75 * seed);
+    // A closed leaf is folded along its midrib; a dry one rolls up and twists.
+    float narrow = mix(1.0, 0.34, furl) * (1.0 - 0.42 * wither);
+    float curl = length(across) * (furl * 0.4 + wither * 1.15);
+    float corner = sign(uv.x - 0.5) * sign(uv.y - 0.5);
+    d = cfBlade * along * (1.0 - 0.14 * wither) + across * narrow + normal * curl * (0.45 + 0.75 * corner);
+    // Young leaves point along the shoot and lean out as they unfold.
+    vec3 lean = cross(cfBlade, vec3(0.0, 1.0, 0.0)) + vec3(1e-4, 0.0, 0.0);
+    float close = acos(clamp(cfBlade.y, -1.0, 1.0)) * furl * 0.8;
+    lean = normalize(lean);
+    float scale = mix(0.15 * bud, 1.0, grown);
+    shape = cfHinge.xyz + cfSpin(d, lean, close) * scale;
+    face = cfSpin(normal, lean, close);
+    midrib = cfSpin(cfBlade, lean, close);
+  }
+  p = iPlace.xyz + cfTurn(iTurn, shape * size);
+  n = cfTurn(iTurn, face);
+#else
   p = iPlace.xyz + cfTurn(iTurn, position * size);
   n = cfTurn(iTurn, normal);
+#endif
   o = iOut;
   if (!kept) p = hinge;
   int joint = int(iRef.x + 0.5);
   CfPose pose;
   if (before) pose = cfPoseBefore(joint); else pose = cfPoseNow(joint);
+#ifdef CF_WEATHER
+  vec4 cover = texelFetch(cfCover, cfTexel(joint), 0);
+  cfHang = cover.y;
+  cfSnow = leaf ? clamp(cover.x * 1.4 - 0.4 * seed, 0.0, 1.0) : clamp(cover.x * 1.25 - 0.25 * iRef.z, 0.0, 1.0);
+#endif
   if (leaf && kept) {
+#ifdef CF_YEAR
+    vec3 blade = cfTurn(iTurn, midrib);
+#else
     vec3 blade = cfTurn(iTurn, cfBlade);
+#endif
+#if defined(CF_YEAR) || defined(CF_WEATHER)
+    float sag = 0.0;
+#ifdef CF_YEAR
+    // Soft new leaves and dry old ones hang from their stalks.
+    sag += 0.45 * smoothstep(0.1, 0.45, grown) * (1.0 - smoothstep(0.55, 1.0, grown)) + cfLife.z * (0.35 + 0.6 * seed);
+#endif
+#ifdef CF_WEATHER
+    sag += cfRain.w * 0.16 + cfSnow * 0.4;
+    // Drops knock single leaves down; each springs back on its own.
+    for (int k = 0; k < 2; k++) {
+      float clock = (before ? cfRain.y : cfRain.x) * (1.55 + float(k) * 0.7) + fract(seed * 13.7 + iRef.z * 5.3 + float(k) * 0.37);
+      float since = fract(clock);
+      float hit = step(fract(sin(floor(clock) * 12.9898 + iRef.z * 78.233 + id * 3.7) * 43758.5453), cfRain.z * 0.8);
+      sag += hit * exp(-since * 5.5) * sin(since * 19.0) * (0.35 + 0.35 * cfRain.z);
+    }
+#endif
+    vec3 pull = cross(blade, vec3(0.0, -1.0, 0.0));
+    float turnable = length(pull);
+    if (turnable > 1e-3) {
+      pull /= turnable;
+      sag *= turnable;
+      p = hinge + cfSpin(p - hinge, pull, sag);
+      n = cfSpin(n, pull, sag);
+      blade = cfSpin(blade, pull, sag);
+    }
+#endif
     vec3 wind = cfTurn(vec4(-pose.q.xyz, pose.q.w), cfWind);
     float u = pose.t.w;
     vec3 side = normalize(cross(blade, wind) + vec3(0.0, 1e-4, 0.0));
@@ -145,6 +270,10 @@ export interface RigUniforms {
   cfTwigs: THREE.IUniform<THREE.Texture>;
   cfClock: THREE.IUniform<THREE.Vector4>;
   cfWind: THREE.IUniform<THREE.Vector3>;
+  /** Read only while a feature that needs them is compiled in. */
+  cfYear: THREE.IUniform<THREE.Vector4>;
+  cfCover: THREE.IUniform<THREE.Texture | null>;
+  cfRain: THREE.IUniform<THREE.Vector4>;
 }
 
 export interface LookUniforms {
@@ -154,6 +283,8 @@ export interface LookUniforms {
   cfLeafThrough: THREE.IUniform<THREE.Color>;
   /** 1 shows bare wood in a plain tone. */
   cfPlain: THREE.IUniform<number>;
+  /** Mean sky light, reflected by wet surfaces. */
+  cfSky: THREE.IUniform<THREE.Color>;
 }
 
 /** Camera data for screen-space velocity. Shared with whatever blurs the frame. */
@@ -232,18 +363,29 @@ export function setupMaterial(
     f = replace(f, "#include <common>", `#include <common>\n${kind === "wood" ? WOOD_FRAGMENT_PARS : LEAF_FRAGMENT_PARS}\n${view ? VELOCITY_FRAGMENT_PARS : ""}`);
     if (kind === "wood") {
       f = replace(f, "#include <color_fragment>", WOOD_COLOR);
-      f = replace(f, "#include <aomap_fragment>", "reflectedLight.indirectDiffuse *= cfOcclusion;\nreflectedLight.directSpecular *= 0.6;");
+      f = replace(f, "#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${WOOD_WEATHER}`);
+      f = replace(f, "#include <aomap_fragment>", `reflectedLight.indirectDiffuse *= cfOcclusion;\nreflectedLight.directSpecular *= 0.6;\n#define CF_SHEEN 1.0\n${WET_SHEEN}`);
     } else {
       f = replace(f, "#include <lights_physical_pars_fragment>", `#include <lights_physical_pars_fragment>\n${LEAF_LIGHT}`);
       f = replace(f, "#include <map_fragment>", LEAF_MAP);
       f = replace(f, "#include <color_fragment>", LEAF_COLOR);
       f = replace(f, "#include <normal_fragment_maps>", LEAF_NORMAL);
-      f = replace(f, "#include <aomap_fragment>", LEAF_OCCLUSION);
+      f = replace(f, "#include <aomap_fragment>", `${LEAF_OCCLUSION}\n#define CF_SHEEN 0.4\n${WET_SHEEN}`);
     }
     if (view) f = f.replace(/}\s*$/, `${VELOCITY_FRAGMENT}\n}`);
     shader.fragmentShader = f;
   };
   material.customProgramCacheKey = () => `cf-${kind}-${view ? 1 : 0}`;
+  material.needsUpdate = true;
+}
+
+/** Compile a feature into a material made by `setupMaterial` or `makeDepthMaterial`, or take it out again. */
+export function setFeature(material: THREE.Material, feature: ShaderFeature, on: boolean): void {
+  if (on === (feature in (material.defines ?? {}))) return;
+  const defines = { ...material.defines };
+  if (on) defines[feature] = "";
+  else delete defines[feature];
+  material.defines = defines;
   material.needsUpdate = true;
 }
 
@@ -272,10 +414,56 @@ export function makeDepthMaterial(kind: "wood" | "leaf", rig: RigUniforms, map: 
   return material;
 }
 
+const WEATHER_FRAGMENT_PARS = /* glsl */ `
+#ifdef CF_WEATHER
+varying float cfSnow;
+uniform vec4 cfRain;
+uniform vec3 cfSky;
+float cfWhite = 0.0;
+float cfSkyward(vec3 v) { return dot(v, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz); }
+#endif
+`;
+
+const WOOD_WEATHER = /* glsl */ `
+#ifdef CF_WEATHER
+{
+  // Rain runs down the bark and soaks the upper sides first.
+  float up = cfSkyward(nonPerturbedNormal);
+  float grain = sampledDiffuseColor.g;
+  float soaked = cfRain.w * smoothstep(-1.1, 0.1, up + cfRain.w * 0.9 - grain * 0.5);
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(0.34, 0.33, 0.32), soaked);
+  roughnessFactor = mix(roughnessFactor, 0.3, soaked);
+  // Thin twigs have too few sides to tell up from down, so they get a softer edge.
+  float thin = 1.0 - smoothstep(0.004, 0.03, cfVar.y);
+  float edge = mix(0.42, 0.0, thin) + (grain - 0.35) * 0.55 * (1.0 - thin);
+  cfWhite = smoothstep(edge - 0.12, edge + 0.14, up + (cfSnow - 0.6) * 0.5) * smoothstep(0.02, 0.3, cfSnow);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.85, 0.93), cfWhite);
+  roughnessFactor = mix(roughnessFactor, 0.75, cfWhite);
+  normal = normalize(mix(normal, nonPerturbedNormal, cfWhite * 0.85));
+}
+#endif
+`;
+
+/** Water film: sky light mirrored at grazing angles, on top of the sharper sun highlight. */
+const WET_SHEEN = /* glsl */ `
+#ifdef CF_WEATHER
+{
+  vec3 toEye = normalize(vViewPosition);
+  float facing = saturate(dot(normal, toEye));
+  float fresnel = 0.03 + 0.42 * pow(1.0 - facing, 4.0);
+  float open = smoothstep(-0.15, 0.65, cfSkyward(reflect(-toEye, normal)));
+  reflectedLight.indirectSpecular += cfSky * (fresnel * open * cfRain.w * (1.0 - cfWhite) * mix(0.35, 1.0, cfVar.x) * CF_SHEEN);
+  // Behind rain clouds the sun is too soft for sparkles.
+  reflectedLight.directSpecular *= 1.0 - 0.75 * cfRain.z;
+}
+#endif
+`;
+
 const WOOD_FRAGMENT_PARS = /* glsl */ `
 varying vec4 cfVar;
 uniform float cfPlain;
 float cfOcclusion = 1.0;
+${WEATHER_FRAGMENT_PARS}
 `;
 
 const WOOD_COLOR = /* glsl */ `
@@ -297,6 +485,10 @@ uniform float cfPlain;
 uniform vec3 cfLeafColor;
 uniform vec3 cfLeafThrough;
 vec3 cfThrough = vec3(0.0);
+${WEATHER_FRAGMENT_PARS}
+#ifdef CF_YEAR
+varying vec4 cfLife;
+#endif
 
 vec3 cfAutumn(float t) {
   vec3 gold = vec3(0.56, 0.34, 0.045);
@@ -308,7 +500,16 @@ vec3 cfAutumn(float t) {
 
 const LEAF_MAP = /* glsl */ `
 vec4 cfTexel = texture2D(map, vMapUv);
+#ifdef CF_YEAR
+if (cfVar.z > 0.5) {
+  // Closed buds are small ovals; dry leaves crumble at the rim.
+  float oval = 1.4 - 1.4 * length((vMapUv - 0.5) * vec2(2.4, 2.0));
+  float worn = cfTexel.a - cfLife.z * 0.35 * smoothstep(0.25, 0.75, length((vMapUv - vec2(0.5, 0.6)) * vec2(1.0, 1.1)) * (0.75 + 0.5 * fract(cfTexel.g * 17.0 + cfVar.w)));
+  diffuseColor.a *= mix(oval, worn, smoothstep(0.05, 0.16, cfLife.x));
+}
+#else
 if (cfVar.z > 0.5) diffuseColor.a *= cfTexel.a;
+#endif
 `;
 
 const LEAF_COLOR = /* glsl */ `
@@ -318,11 +519,34 @@ if (cfVar.z > 0.5) {
   vec3 green = cfLeafColor * tone;
   green = mix(green, green * vec3(1.55, 1.18, 0.62), smoothstep(0.72, 1.0, cfVar.w) * 0.75);
   green = mix(green, green * vec3(0.72, 0.92, 1.12), smoothstep(0.35, 0.0, cfVar.w) * 0.55);
+#ifdef CF_YEAR
+  {
+    float grown = cfLife.x;
+    float rim = length((vMapUv - vec2(0.5, 0.55)) * vec2(2.0, 1.7));
+    // Fresh leaves are thin and yellow-green, late summer leaves darker.
+    vec3 fresh = vec3(0.150, 0.205, 0.034) * tone;
+    vec3 now = mix(fresh, green, smoothstep(0.45, 1.0, grown));
+    vec3 through = mix(fresh * 1.5, cfLeafThrough * tone, smoothstep(0.45, 1.0, grown));
+    now = mix(vec3(0.125, 0.058, 0.030), now, smoothstep(0.0, 0.2, grown));
+    // Colour creeps in from the rim, green holds out longest along the veins.
+    float t = clamp(cfLife.y * 1.55 - 0.55 * (1.0 - min(rim, 1.0)), 0.0, 1.0);
+    vec3 full = cfLife.w < 0.5 ? mix(${rgb(AUTUMN.yellow)}, ${rgb(AUTUMN.orange)}, cfLife.w * 2.0) : mix(${rgb(AUTUMN.orange)}, ${rgb(AUTUMN.red)}, cfLife.w * 2.0 - 1.0);
+    vec3 turning = mix(${rgb(AUTUMN.yellow)}, full, smoothstep(0.4, 1.0, t)) * tone;
+    now = mix(now, turning, smoothstep(0.0, 0.55, t));
+    through = mix(through, turning * 1.45, smoothstep(0.0, 0.55, t));
+    float d = clamp(cfLife.z * 1.6 - 0.6 * (1.0 - min(rim, 1.0)) + (fract(cfTexel.g * 9.0) - 0.5) * 0.3 * cfLife.z, 0.0, 1.0);
+    now = mix(now, ${rgb(AUTUMN.brown)} * tone, d * 0.9);
+    through = mix(through, ${rgb(AUTUMN.brown)} * tone * 0.8, d * 0.9);
+    diffuseColor.rgb = now * cfTexel.rgb;
+    cfThrough = through * cfTexel.rgb;
+  }
+#else
   float turned = clamp(cfSeason * 1.35 - 0.05 + (cfVar.w - 0.5) * 0.5, 0.0, 1.0);
   vec3 autumn = cfAutumn(clamp(cfSeason * 1.2 - 0.2 + (cfVar.y - 0.5) * 0.5, 0.0, 1.0)) * tone;
   float change = smoothstep(0.05, 0.5, turned) * step(0.001, cfSeason);
   diffuseColor.rgb = mix(green, autumn, change) * cfTexel.rgb;
   cfThrough = mix(cfLeafThrough * tone, autumn * 1.5, change) * cfTexel.rgb;
+#endif
   // Undersides are paler, which is what flashes when wind turns the crown.
   if (!gl_FrontFacing) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))) * vec3(1.5, 1.8, 1.3), 0.45);
 } else {
@@ -335,6 +559,30 @@ const LEAF_NORMAL = /* glsl */ `
 // Lean the shading normal toward the clump's own surface so masses read as volumes.
 vec3 cfFlat = normal;
 normal = normalize(mix(normal, normalize(cfOut), 0.42));
+#ifdef CF_YEAR
+{
+  // Round the shading of furled and curled leaves across the blade.
+  vec3 q0 = dFdx(vViewPosition);
+  vec3 q1 = dFdy(vViewPosition);
+  vec3 side = q0 * dFdy(vMapUv.y) - q1 * dFdx(vMapUv.y);
+  float bent = (1.0 - smoothstep(0.1, 0.9, cfLife.x)) * 0.8 + cfLife.z * 0.9;
+  normal = normalize(normal + side / max(length(side), 1e-6) * (vMapUv.x - 0.5) * 2.0 * bent * cfVar.z);
+}
+#endif
+#ifdef CF_WEATHER
+{
+  float up = cfSkyward(cfFlat);
+  float wetLeaf = cfRain.w * mix(0.55, 1.0, cfVar.x);
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(0.70, 0.76, 0.64), wetLeaf);
+  cfThrough *= mix(1.0, 0.7, wetLeaf);
+  roughnessFactor = mix(roughnessFactor, 0.36, wetLeaf);
+  cfWhite = smoothstep(0.1, 0.45, up + (cfSnow - 0.7) * 0.5) * smoothstep(0.03, 0.3, cfSnow);
+  if (cfVar.z < 0.5) cfWhite = smoothstep(-0.35, 0.25, up) * smoothstep(0.03, 0.3, cfSnow);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.85, 0.93), cfWhite);
+  cfThrough *= 1.0 - cfWhite * 0.9;
+  roughnessFactor = mix(roughnessFactor, 0.75, cfWhite);
+}
+#endif
 `;
 
 /** Direct light plus light that passes through the blade from behind. */
