@@ -50,14 +50,14 @@ async function prepare({ page }, shot) {
   if (shot.warm) await page.evaluate((s) => window.capture.warm(s.warm, s.warmWind ?? s.wind ?? 0), shot);
   await page.evaluate(() => window.capture.rewind());
   if (shot.at) await page.evaluate((s) => window.capture.skipTo(s.at, 1 / (s.fps ?? 24), s), shot);
+  // This step is not drawn; it gives motion blur a previous pose to measure from.
+  await page.evaluate((s) => window.capture.frame(1 / (s.fps ?? 24), s, false), shot);
   return info;
 }
 
 async function still(stage, shot) {
   const info = await prepare(stage, shot);
   const dt = 1 / (shot.fps ?? 24);
-  // The first step is not drawn; it gives motion blur a previous pose to measure from.
-  await stage.page.evaluate(([t, s]) => window.capture.frame(t, s, false), [dt, shot]);
   writeFileSync(join(outDir, `${shot.name}.jpg`), decode(await stage.page.evaluate(([t, s]) => window.capture.frame(t, s), [dt, shot])));
   return info;
 }

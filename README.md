@@ -4,9 +4,11 @@
 
 ![Tree growth](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/growth.gif)
 
-CanopyForge is an MIT library for procedural tree growth, hierarchical wind, and falling leaves in Three.js. The growth simulation runs without a renderer. The editor in this repository is a demo built on the public API.
+CanopyForge is an MIT library for procedural tree growth, hierarchical wind, seasons, and weather in Three.js. The growth simulation runs without a renderer. The editor in this repository is a demo built on the public API.
 
-冠层工坊是一个 MIT 许可的程序化树木库，用于 Three.js 中的逐年生长、层级风力和落叶。生长模拟可以脱离渲染单独使用。本仓库中的编辑器是基于公开 API 的演示。
+冠层工坊是一个 MIT 许可的程序化树木库，用于 Three.js 中的逐年生长、层级风力、四季和天气。生长模拟可以脱离渲染单独使用。本仓库中的编辑器是基于公开 API 的演示。
+
+![A year, from buds to bare branches](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/year.gif)
 
 ## Quick start
 
@@ -20,7 +22,7 @@ npm run build
 npm run dev
 ```
 
-The first command installs the published library. The second block runs this repository: the demo opens at the local Vite URL. `npm test` checks deterministic growth, crown shape, continuous playback, wind bending, and leaf fall. `npm run pack:check` installs the packed library into a separate project and imports it.
+The first command installs the published library. The second block runs this repository: the demo opens at the local Vite URL. `npm test` checks deterministic growth, crown shape, continuous playback, wind bending, leaf fall, seasons, and weather. `npm run pack:check` installs the packed library into a separate project and imports it.
 
 You can also install directly from GitHub:
 
@@ -48,6 +50,16 @@ These images are rendered by this repository.
 
 ![Autumn leaf fall](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/autumn.png)
 
+![Leaves in an autumn wind](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/leaves.gif)
+
+![Snow on winter branches, and a gust that shakes it off](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/snow.gif)
+
+![Drizzle, downpour, and drying](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/rain.gif)
+
+| | | | |
+| --- | --- | --- | --- |
+| ![Buds breaking](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/buds.jpg) | ![Autumn colours](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/october.jpg) | ![Snow-covered tree](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/snow.jpg) | ![Tree in the rain](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/rain.jpg) |
+
 A short preview of staged growth, strong wind, and autumn leaf fall is in [`docs/preview/growth_wind_leaf_fall.mp4`](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/growth_wind_leaf_fall.mp4).
 
 ```js
@@ -72,6 +84,28 @@ function frame(dt, time) {
 ```
 
 `three` is a peer dependency. The published build is ESM.
+
+Seasons and weather are off until you ask for them:
+
+```js
+import { createWeather } from "canopyforge";
+
+// One year of leaves per minute: buds, green, autumn colours, leaf fall, bare branches.
+tree.playYear(60);
+// Or hold a moment. 0 is 1 January, 0.5 early July, 0.82 late October.
+tree.setYear(0.82);
+
+const weather = createWeather({ quality: "medium" });
+scene.add(weather.object);
+weather.add(tree);
+weather.addGround(groundMaterial); // optional: puddles and snow cover
+weather.set({ rain: 0.6 });        // or { snow: 0.8, temperature: -3 }
+
+function frame(dt, time) {
+  weather.update(dt, camera);
+  tree.update(dt, time);
+}
+```
 
 ## API
 
@@ -123,13 +157,45 @@ Quality changes how a tree is drawn, never its shape. For the default 40-year sy
 
 Several `Tree` instances can share one scene. Each keeps its own wind and leaf-fall state.
 
+### Seasons
+
+- `tree.setYear(0..1)` shows the tree at a time of year. Every leaf has its own dates: it buds, unfolds, grows, turns yellow, orange or red, dries and curls, and drops from where it hangs. Move the time in small steps to see leaves fall one by one; larger steps jump. `null` ends the mode and restores the summer leaves.
+- `tree.playYear(seconds, { from, loop })` lets the year run, and `tree.pauseYear()` holds it. `tree.getYear()` and `tree.isYearPlaying` report where it is.
+- Wind brings autumn leaves down early, carries them, and stirs the ones on the ground. Pines stay green.
+- `seasonWeather(time)` and `seasonTemperature(time)` return typical weather for a time of year, if you want weather to follow the seasons.
+
+While a year is set, `setSeason` and `setLeafFall` have no effect.
+
+### Weather
+
+`createWeather({ quality, rain, snow, temperature, pace })` returns a `Weather`.
+
+- `weather.set({ rain, snow })` sets what falls, from 0 to 1. Wetness, puddles, and snow cover follow gradually, and dry or melt afterwards. `temperature` in °C decides how fast snow melts; `pace` speeds everything up.
+- `weather.add(tree)` lets the weather act on a tree. Snow gathers on top of the branches and weighs them down; gusts and swaying shake it loose, and the branches spring back. Rain darkens bark and leaves, makes leaves nod, and drips from the crown.
+- `weather.addGround(material)` gives a standard Three.js ground material wetness, puddles, and snow cover.
+- `weather.state` has the current rain, snow, wetness, puddles, snow cover, and overcast, so you can dim your own sky and sun. `weather.light` holds the sky colours used for reflections and flakes.
+- `weather.reset({ snowCover: 0.8 })` jumps to a state, `weather.setQuality(quality)` changes the number of flakes and drops, and `weather.dispose()` frees everything.
+
+When it is dry and clear again, the weather switches itself off and removes its shader code.
+
+| Quality | Leaves in the air | Leaves on the ground | Snowflakes | Raindrops |
+| --- | --- | --- | --- | --- |
+| `mobile` | 600 | 2 600 | 2 600 | 2 200 |
+| `low` | 2 000 | 7 000 | 6 500 | 5 000 |
+| `medium` | 4 000 | 12 500 | 13 000 | 9 000 |
+| `high` | 7 000 | 22 000 | 24 000 | 16 000 |
+
+These are upper limits. A mature tree has far more leaves than can fly at once, so in autumn a steady share of the leaves that drop is shown in the air.
+
 ### Files
 
 The demo saves settings as `.canopy` JSON (`format: "canopyforge"`) and can export a GLB. Leaf and ground textures are generated procedurally. The bark is a scanned CC0 texture bundled with the library; pass `bark: { map, normalMap }` to `createTree` to use your own.
 
 ## Demo
 
-The live editor is at [https://dodosann2024.github.io/canopyforge/](https://dodosann2024.github.io/canopyforge/). `npm run dev` starts the same demo locally: species presets, growth playback, a searchable parameter panel, wind timeline, autumn leaf fall, and GLB export. The interface defaults to Simplified Chinese and can switch to English.
+The live editor is at [https://dodosann2024.github.io/canopyforge/](https://dodosann2024.github.io/canopyforge/). `npm run dev` starts the same demo locally: species presets, growth playback, a searchable parameter panel, wind timeline, autumn leaf fall, seasons, weather, and GLB export. The interface defaults to Simplified Chinese and can switch to English.
+
+The **Weather** tab has the four seasons, a time-of-year slider, **Play a year**, and rain and snow. Turn on **Weather follows the seasons** to get snow in winter and showers in spring. Add `?panel=weather` to the address to open the tab directly.
 
 Phones and tablets get their own layout, in portrait and landscape. One finger orbits, two fingers zoom and pan. On the wind timeline, drag a dot to move a gust or change its strength, and drag the ends of the highlighted band to change its length. **Details** opens the parameter panel. Phones start at `mobile` quality and tablets at `low`; add `?quality=mobile|low|medium|high` to the address to override it.
 
@@ -187,13 +253,15 @@ npm run dev
 - `createTree` 生成可加入现有 Three.js 场景的树木。
 - `setWind` 控制风向、风速或阵风曲线。
 - `setSeason` 与 `setLeafFall` 控制秋色和落叶，`regrowFoliage` 重新长叶。
+- `setYear(0..1)` 显示一年中的任意时刻，`playYear(秒)` 连续播放：发芽、展叶、变色、干枯、逐片飘落、冬季枯枝。
+- `createWeather` 提供雨和雪：积雪压弯枝条，阵风抖落积雪；雨水打湿树皮、树叶和地面，之后逐渐变干。四季和天气默认关闭，不影响原有画面。
 - `quality` 可选 `mobile`、`low`、`medium`、`high`，只影响绘制精度，不改变树形。
 - 风力分层计算：主干和枝条由弹簧关节带动，细枝保持长度弯曲，叶片绕叶柄抖动且不会脱离枝条。
 - 同一场景可以放置多棵树。用完后调用 `dispose()`。
 
-演示支持参数修改后重新生长、骨架与叶片切换、风力时间轴、保存 `.canopy` 和导出 GLB。手机和平板有专门的横竖屏布局与触控操作：单指旋转，双指缩放和平移，手机默认使用 `mobile` 画质。在线演示见上方链接。
+演示支持参数修改后重新生长、骨架与叶片切换、风力时间轴、四季与天气面板、保存 `.canopy` 和导出 GLB。手机和平板有专门的横竖屏布局与触控操作：单指旋转，双指缩放和平移，手机默认使用 `mobile` 画质。在线演示见上方链接。
 
-预览包括生长、风力和秋日落叶动画，以及成熟树、骨架、生长中、强风和秋日落叶截图，见上方 Preview。也可从 GitHub 安装：`npm install github:dodosann2024/canopyforge three`。
+预览包括生长、风力、落叶、四季、雪和雨的动画，以及成熟树、骨架、生长中、强风和秋日落叶截图，见上方 Preview。也可从 GitHub 安装：`npm install github:dodosann2024/canopyforge three`。
 
 ## License
 
