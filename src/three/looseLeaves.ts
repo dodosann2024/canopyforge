@@ -46,10 +46,17 @@ const GLOW = /* glsl */ `
 #include <lights_physical_pars_fragment>
 void cfLooseDirect(const in IncidentLight light, const in vec3 position, const in vec3 nrm, const in vec3 view, const in vec3 clearcoat, const in PhysicalMaterial material, inout ReflectedLight reflected) {
   RE_Direct_Physical(light, position, nrm, view, clearcoat, material, reflected);
-  reflected.directDiffuse += light.color * material.diffuseColor * RECIPROCAL_PI * saturate(-dot(nrm, light.direction)) * 0.8;
+  reflected.directDiffuse += light.color * material.diffuseColor * RECIPROCAL_PI * saturate(-dot(nrm, light.direction)) * 1.1;
 }
 #undef RE_Direct
 #define RE_Direct cfLooseDirect
+`;
+
+/** Skylight reaches a blade in the air from both sides. */
+const TRANSLUCENT = /* glsl */ `
+#ifndef CF_LITTER
+reflectedLight.indirectDiffuse *= 1.9;
+#endif
 `;
 
 /** Draws a `LeafFlight`: one mesh for leaves in the air, one for those on the ground. */
@@ -86,7 +93,8 @@ export class LooseLeaves {
         shader.fragmentShader = shader.fragmentShader
           .replace("void main() {", "varying vec2 vLeaf;\nuniform vec3 uLitter;\nvoid main() {")
           .replace("#include <color_fragment>", COLOUR)
-          .replace("#include <lights_physical_pars_fragment>", GLOW);
+          .replace("#include <lights_physical_pars_fragment>", GLOW)
+          .replace("#include <aomap_fragment>", TRANSLUCENT);
       };
       if (view) addVelocity(material, view);
       material.customProgramCacheKey = () => `cf-loose-${view ? 1 : 0}`;

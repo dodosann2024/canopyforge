@@ -370,7 +370,7 @@ export function setupMaterial(
       f = replace(f, "#include <map_fragment>", LEAF_MAP);
       f = replace(f, "#include <color_fragment>", LEAF_COLOR);
       f = replace(f, "#include <normal_fragment_maps>", LEAF_NORMAL);
-      f = replace(f, "#include <aomap_fragment>", `${LEAF_OCCLUSION}\n#define CF_SHEEN 0.4\n${WET_SHEEN}`);
+      f = replace(f, "#include <aomap_fragment>", `${LEAF_OCCLUSION}\n#define CF_SHEEN 0.35\n${WET_SHEEN}`);
     }
     if (view) f = f.replace(/}\s*$/, `${VELOCITY_FRAGMENT}\n}`);
     shader.fragmentShader = f;
@@ -435,8 +435,11 @@ const WOOD_WEATHER = /* glsl */ `
   roughnessFactor = mix(roughnessFactor, 0.3, soaked);
   // Thin twigs have too few sides to tell up from down, so they get a softer edge.
   float thin = 1.0 - smoothstep(0.004, 0.03, cfVar.y);
-  float edge = mix(0.42, 0.0, thin) + (grain - 0.35) * 0.55 * (1.0 - thin);
+  // Nothing sticks to the upright trunk, however uneven its bark is.
+  float edge = mix(0.42 + 0.26 * smoothstep(0.12, 0.3, cfVar.y), 0.0, thin) + (grain - 0.35) * 0.55 * (1.0 - thin);
   cfWhite = smoothstep(edge - 0.12, edge + 0.14, up + (cfSnow - 0.6) * 0.5) * smoothstep(0.02, 0.3, cfSnow);
+  // Roots that run out along the ground end up under the snow.
+  cfWhite = max(cfWhite, smoothstep(0.05, 0.35, cfSnow) * smoothstep(0.2, 0.09, cfVar.y) * smoothstep(0.3, 0.14, cfVar.z));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.85, 0.93), cfWhite);
   roughnessFactor = mix(roughnessFactor, 0.75, cfWhite);
   normal = normalize(mix(normal, nonPerturbedNormal, cfWhite * 0.85));
@@ -452,6 +455,8 @@ const WET_SHEEN = /* glsl */ `
   float facing = saturate(dot(normal, toEye));
   float fresnel = 0.03 + 0.42 * pow(1.0 - facing, 4.0);
   float open = smoothstep(-0.15, 0.65, cfSkyward(reflect(-toEye, normal)));
+  // Three mirrors the hemisphere light in smooth surfaces, also deep inside the crown. The film replaces that.
+  reflectedLight.indirectSpecular *= mix(1.0, 0.2 * cfVar.x, cfRain.w);
   reflectedLight.indirectSpecular += cfSky * (fresnel * open * cfRain.w * (1.0 - cfWhite) * mix(0.35, 1.0, cfVar.x) * CF_SHEEN);
   // Behind rain clouds the sun is too soft for sparkles.
   reflectedLight.directSpecular *= 1.0 - 0.75 * cfRain.z;

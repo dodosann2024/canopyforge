@@ -233,7 +233,7 @@ export class Viewport {
     this.sun.intensity = look.sun[1] * (1 - overcast * (0.86 + 0.04 * heavy));
     mix(this.hemi.color, look.sky[0], new THREE.Color(0xd3dde8), overcast);
     mix(this.hemi.groundColor, look.sky[1], new THREE.Color(0x6e7072), overcast).lerp(new THREE.Color(0xdde6f0), snowCover * 0.75);
-    this.hemi.intensity = look.sky[2] * (1 + overcast * (0.22 - heavy * 0.12));
+    this.hemi.intensity = look.sky[2] * (1 + overcast * (0.3 + heavy * 0.6));
     const { fog } = this.scene;
     if (fog instanceof THREE.Fog) {
       fog.color.copy(sky.uHorizon.value);

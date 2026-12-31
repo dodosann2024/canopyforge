@@ -81,8 +81,8 @@ const SURFACE = /* glsl */ `
   float depthOf = uGround.z * mix(0.62, 1.0, exposed);
   float line = rough * 0.6 + grain * 0.4;
   cfLying = smoothstep(line - 0.10, line + 0.14, depthOf * 1.5 - 0.08) * smoothstep(0.0, 0.08, uGround.z);
-  diffuseColor.rgb *= mix(1.0, 0.6, wet);
-  diffuseColor.rgb *= mix(1.0, 0.55, cfPool);
+  diffuseColor.rgb *= mix(1.0, 0.68, wet);
+  diffuseColor.rgb *= mix(1.0, 0.7, cfPool);
   vec3 snow = vec3(0.79, 0.84, 0.92) * (0.93 + 0.12 * grain);
   diffuseColor.rgb = mix(diffuseColor.rgb, snow, cfLying);
 }
