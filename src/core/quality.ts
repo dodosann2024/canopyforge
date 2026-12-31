@@ -27,3 +27,26 @@ export const QUALITY_BUDGET: Record<Quality, QualityBudget> = {
   medium: { joints: 4500, leavesPerShoot: 9, leafScale: 1.18, foldedLeaves: false, stalks: true, twigStep: 2, radial: [40, 20, 9, 5, 3], shadowShare: 1, shadowMap: 2048 },
   high: { joints: 8000, leavesPerShoot: 18, leafScale: 1, foldedLeaves: true, stalks: true, twigStep: 1, radial: [64, 28, 12, 6, 4], shadowShare: 1, shadowMap: 4096 },
 };
+
+export interface EffectBudget {
+  /** Loose leaves in the air, and lying on the ground. */
+  airLeaves: number;
+  groundLeaves: number;
+  /** Snowflakes and raindrops drawn at full intensity. */
+  flakes: number;
+  drops: number;
+  /** Splashes on the ground at full rain. */
+  splashes: number;
+  /** Lumps of snow, clouds of snow dust, and drips in the air. */
+  clumps: number;
+  puffs: number;
+  drips: number;
+}
+
+/** Limits for season and weather effects. Nothing here is allocated until an effect is used. */
+export const EFFECT_BUDGET: Record<Quality, EffectBudget> = {
+  mobile: { airLeaves: 450, groundLeaves: 2600, flakes: 2600, drops: 2200, splashes: 350, clumps: 140, puffs: 70, drips: 120 },
+  low: { airLeaves: 1200, groundLeaves: 7000, flakes: 6500, drops: 5000, splashes: 900, clumps: 350, puffs: 180, drips: 260 },
+  medium: { airLeaves: 2200, groundLeaves: 13000, flakes: 13000, drops: 9000, splashes: 1800, clumps: 700, puffs: 320, drips: 500 },
+  high: { airLeaves: 3600, groundLeaves: 22000, flakes: 24000, drops: 16000, splashes: 3200, clumps: 1200, puffs: 550, drips: 900 },
+};

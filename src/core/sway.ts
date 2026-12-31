@@ -38,6 +38,12 @@ export class SwaySolver {
   /** Distance-like phase that runs faster in stronger wind. Drives flutter. */
   flow = 0;
   previousFlow = 0;
+  /** Extra weight hanging on each joint in newtons, such as snow or rain water. Unset means none. */
+  weight: Float32Array | null = null;
+  /** Extra droop of the twigs on each joint in radians. Unset means none. */
+  droop: Float32Array | null = null;
+  /** Leaf area the wind can push on, 1 for a full crown. */
+  foliage = 1;
   /** Unit wind direction, horizontal. */
   readonly direction = new Float32Array([1, 0, 0]);
 
@@ -92,6 +98,11 @@ export class SwaySolver {
     this.previous.set(this.current);
     this.started = false;
     this.leftover = 0;
+  }
+
+  /** How fast a joint is turning relative to its parent, rad/s. */
+  shake(joint: number): number {
+    return Math.hypot(this.omega[joint * 3], this.omega[joint * 3 + 1], this.omega[joint * 3 + 2]);
   }
 
   setDirection(x: number, z: number): void {
@@ -180,11 +191,15 @@ export class SwaySolver {
       const bz = lz + ow * tz + ox * ty - oy * tx;
 
       // Drag grows a little slower than u² because leaves fold in strong wind.
-      const force = (AIR * DRAG * u * u * rig.sail[j]) / (1 + u * 0.035);
+      const force = (AIR * DRAG * u * u * rig.sail[j] * this.foliage) / (1 + u * 0.035);
       // torque = lever × force, wind has no vertical part
-      const mx = by * wz * force;
+      let mx = by * wz * force;
       const my = (bz * wx - bx * wz) * force;
-      const mz = -by * wx * force;
+      let mz = -by * wx * force;
+      if (this.weight) {
+        mx += bz * this.weight[j];
+        mz -= bx * this.weight[j];
+      }
       // into the parent's frame
       tx = 2 * (-qy * mz + qz * my);
       ty = 2 * (-qz * mx + qx * mz);
@@ -277,6 +292,16 @@ export class SwaySolver {
       const chord = Math.abs(h) < 1e-3 ? 1 : Math.sin(h) / h;
       const r = spin(spin(d, axis, h), side, sway * 0.5);
       p = [pivot[0] + r[0] * chord, pivot[1] + r[1] * chord, pivot[2] + r[2] * chord];
+      const hang = this.droop ? this.droop[joint] * s : 0;
+      if (hang !== 0) {
+        const down = turn([-q[0], -q[1], -q[2], q[3]], [0, -1, 0]);
+        const over: Vec = [dir[1] * down[2] - dir[2] * down[1], dir[2] * down[0] - dir[0] * down[2], dir[0] * down[1] - dir[1] * down[0]];
+        const lever = Math.hypot(...over);
+        if (lever > 1e-3) {
+          const b = spin([p[0] - pivot[0], p[1] - pivot[1], p[2] - pivot[2]], [over[0] / lever, over[1] / lever, over[2] / lever], hang * lever);
+          p = [pivot[0] + b[0], pivot[1] + b[1], pivot[2] + b[2]];
+        }
+      }
     }
     const r = turn(q, p);
     return [r[0] + current[c + 4], r[1] + current[c + 5], r[2] + current[c + 6]];
