@@ -40,8 +40,9 @@ ffmpeg(
 );
 
 for (const shot of shots.filter(({ name }) => !name.startsWith("hero-"))) {
+  // libwebp stores every frame whole. libwebp_anim is no smaller and leaves stale blocks in the sky.
   if (!shot.seconds) ffmpeg("-i", drawn(shot), "-vf", "scale=900:-1:flags=lanczos", "-q:v", "4", join(out, `${shot.name}.jpg`));
-  else ffmpeg("-i", drawn(shot), "-vf", "scale=480:-1:flags=lanczos", "-c:v", "libwebp_anim", "-q:v", "45", "-compression_level", "6", "-loop", "0", join(out, `${shot.name}.webp`));
+  else ffmpeg("-i", drawn(shot), "-vf", "scale=480:-1:flags=lanczos", "-c:v", "libwebp", "-q:v", "45", "-compression_level", "6", "-loop", "0", join(out, `${shot.name}.webp`));
 }
 
 const { chromium } = await import(process.env.PLAYWRIGHT ?? "playwright-core");
