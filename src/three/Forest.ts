@@ -145,6 +145,8 @@ export class Forest {
   private readonly trail = new WindTrail();
   private readonly toBake: (() => void)[] = [];
   private baker: ImpostorBaker | null = null;
+  /** Known from the first draw on. */
+  private renderer: THREE.WebGLRenderer | null = null;
   private lines = 1080;
   private readonly windWorld = new THREE.Vector3(1, 0, 0.22).normalize();
   private windStrength = 3.2;
@@ -278,7 +280,6 @@ export class Forest {
       mesh.onAfterShadow = () => (geometry.instanceCount = 0);
     }
     for (const batch of [...form.levels, form.far, form.shadow]) this.object.add(...batch.meshes);
-    // Baking needs a renderer, and the first draw brings one along.
     for (const batch of [...form.levels, form.far]) for (const mesh of batch.meshes) mesh.onBeforeRender = (renderer) => this.beforeDraw(renderer);
   }
 
@@ -286,8 +287,13 @@ export class Forest {
     const target = renderer.getRenderTarget();
     // Reflections and other small pictures say nothing about the size of trees on screen.
     this.lines = target && target.height > 256 ? target.height : renderer.domElement.height;
-    if (this.toBake.length === 0) return;
-    this.baker ??= new ImpostorBaker(renderer);
+    this.renderer = renderer;
+  }
+
+  /** Take one picture per frame. This has to wait for `update`: drawing in the middle of a draw upsets three.js. */
+  private bakeNext(): void {
+    if (this.toBake.length === 0 || !this.renderer) return;
+    this.baker ??= new ImpostorBaker(this.renderer);
     this.toBake.shift()!();
     if (this.toBake.length === 0) this.freeBaker();
   }
@@ -296,6 +302,8 @@ export class Forest {
     if (!this.baker || form.baked[what]) return;
     form.impostor.bake(this.baker, what);
     form.baked[what] = true;
+    // It costs less from now on, so work out the detail afresh.
+    this.factor = 0;
   }
 
   private freeBaker(): void {
@@ -509,6 +517,7 @@ export class Forest {
     const step = Math.min(Math.max(dt, 0), 0.25);
     const before = this.clock;
     this.clock = time;
+    this.bakeNext();
     this.stepWind(step, before);
     this.stepYear(step);
     this.stepWeather(step, before);
@@ -641,7 +650,11 @@ export class Forest {
     const detail: TreeDetail = { level: -1, keep: 0, impostor: 1 };
     const pick = (i: number, factor: number): TreeDetail => {
       treeDetail(pixels(i) * factor, budget, detail);
-      if (!forms[tree[i]].baked.leafy) Object.assign(detail, { impostor: 0, level: Math.max(0, detail.level === -1 ? 2 : detail.level) });
+      if (forms[tree[i]].baked.leafy) return detail;
+      // No picture of it yet, so the mesh has to do at any distance.
+      detail.impostor = 0;
+      if (detail.level < 0) detail.level = 2;
+      detail.keep = Math.max(detail.keep, SHADOW_KEEP);
       return detail;
     };
     const cost = (factor: number): number => {
@@ -747,6 +760,7 @@ export class Forest {
     for (const form of this.forms) for (const batch of [...form.levels, form.far, form.shadow]) batch.dispose();
     for (const item of this.owned) item.dispose();
     this.freeBaker();
+    this.renderer = null;
     this.object.clear();
   }
 }
