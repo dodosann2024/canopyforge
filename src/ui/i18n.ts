@@ -133,6 +133,17 @@ const zh: Record<string, string> = {
   snow: "雪",
   weatherState: "湿润 {wet} · 地面积雪 {snow}",
   weatherIdle: "用下方时间轴的阵风吹落树叶、抖落积雪。",
+  mode: "场景",
+  singleTree: "单棵",
+  forest: "森林",
+  treeCount: "树木数量",
+  treesN: "{n} 棵",
+  buildingForest: "正在生成森林",
+  inView: "视野内",
+  meshes: "近景网格",
+  impostors: "远景贴图",
+  drawCalls: "绘制调用",
+  shadows: "阴影",
 };
 
 const en: Record<string, string> = {
@@ -268,6 +279,17 @@ const en: Record<string, string> = {
   snow: "Snow",
   weatherState: "Wetness {wet} · snow on the ground {snow}",
   weatherIdle: "Gusts on the wind timeline bring down leaves and shake off snow.",
+  mode: "Scene",
+  singleTree: "Tree",
+  forest: "Forest",
+  treeCount: "Trees",
+  treesN: "{n} trees",
+  buildingForest: "Building the forest",
+  inView: "in view",
+  meshes: "meshes",
+  impostors: "impostors",
+  drawCalls: "draw calls",
+  shadows: "shadows",
 };
 
 export class I18n {

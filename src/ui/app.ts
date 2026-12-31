@@ -15,6 +15,7 @@ import { exportGlb } from "../io/glb";
 import { Viewport } from "../render/viewport";
 import type { GrowReply } from "../core/growWorker";
 import { NARROW, readDevice } from "./device";
+import { ForestMode } from "./forestMode";
 import { I18n } from "./i18n";
 import { svgIcon } from "./icons";
 import { WeatherPanel } from "./weatherPanel";
@@ -73,6 +74,9 @@ const COMPACT_TOOLS = [
   ["grid", "grid"],
   ["ruler", "ruler"],
 ];
+
+/** Tools that only make sense for a single tree. */
+const TREE_TOOLS = new Set(["skeleton", "leafy", "grid", "ruler", "regrow"]);
 
 const isQuality = (value: string | null): value is Quality => value !== null && value in QUALITY_BUDGET;
 
@@ -151,6 +155,30 @@ export function startApp(root: HTMLElement): void {
 
   const $ = <T extends HTMLElement>(sel: string) => root.querySelector(sel) as T;
 
+  const quality = (): Quality => {
+    const asked = new URLSearchParams(location.search).get("quality");
+    return isQuality(asked) ? asked : device.quality;
+  };
+  const forest = new ForestMode(viewportEl, viewport, i18n, {
+    quality,
+    species: () => doc.params.species,
+    loading: showLoading,
+    enter: () => {
+      if (playingGrowth) finishGrowth();
+      // The single tree grows once it is asked for again.
+      if (!result) growId++;
+      worker?.terminate();
+      worker = null;
+    },
+    changed: () => {
+      if (forest.count === null && !result) requestGrow(true);
+      else showStatus();
+      syncTitle();
+      syncTools();
+      refreshStats();
+    },
+  });
+
   function log(msg: string): void {
     logs.unshift(`${new Date().toLocaleTimeString()}  ${msg}`);
     if (logs.length > 80) logs.pop();
@@ -158,6 +186,12 @@ export function startApp(root: HTMLElement): void {
   }
 
   function requestGrow(animate: boolean): void {
+    // Only the single tree shows what its parameters do.
+    if (forest.count !== null) {
+      result = null;
+      forest.close();
+      return;
+    }
     const id = ++growId;
     showLoading(0);
     playingGrowth = animate;
@@ -165,8 +199,7 @@ export function startApp(root: HTMLElement): void {
     result = null;
     $("#statusLeft").textContent = i18n.t("growing");
     if (new URLSearchParams(location.search).get("view") !== "leafy") viewport.setLeafy(false);
-    const qualityParam = new URLSearchParams(location.search).get("quality");
-    viewport.setQuality(isQuality(qualityParam) ? qualityParam : device.quality);
+    viewport.setQuality(quality());
     // A new worker per tree drops growth that is no longer wanted and hands its memory back.
     worker?.terminate();
     worker = new Worker(new URL("../core/growWorker.ts", import.meta.url), { type: "module" });
@@ -208,10 +241,11 @@ export function startApp(root: HTMLElement): void {
   /** Growth progress from 0 to 1 over the viewport of the compact layout, null when done. */
   function showLoading(progress: number | null): void {
     $("#loading").classList.toggle("hidden", progress === null);
+    $("#loading").classList.toggle("forest-loading", forest.count !== null);
     if (progress === null) return;
-    $("#loadingText").textContent = i18n.t(progress < 0.95 ? "growing" : "building");
+    $("#loadingText").textContent = i18n.t(progress < 0.95 ? "growing" : forest.count === null ? "building" : "buildingForest");
     $("#loadingBar").style.transform = `scaleX(${Math.max(0.03, progress)})`;
-    $("#loadingHint").textContent = i18n.t("hintTouch");
+    $("#loadingHint").textContent = compact ? i18n.t("hintTouch") : "";
   }
 
   function finishGrowth(): void {
@@ -237,17 +271,37 @@ export function startApp(root: HTMLElement): void {
       playingGrowth = true;
       refreshStats();
     }
-    const ms = result.growMs;
-    const time = ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`;
+    showStatus();
+    log(`${i18n.t("grownIn")} ${growTime(result)}, ${result.nodeCount} nodes, ${result.height.toFixed(1)} m`);
+    refreshStats();
+  }
+
+  const growTime = ({ growMs: ms }: GrowResult): string => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`);
+
+  function showStatus(): void {
+    if (forest.count !== null) {
+      $("#statusLeft").textContent = `${i18n.t("forest")}   ${i18n.t("treesN", { n: viewport.forestStats?.trees ?? forest.count })}`;
+      return;
+    }
+    if (!result) return;
     $("#statusLeft").textContent = playingGrowth
       ? `${i18n.t("yearN", { n: Math.max(1, Math.round(growthYear)) })}   ${result.age} ${i18n.t("years")}`
-      : `${i18n.t("grownIn")} ${time}   ${result.age} ${i18n.t("years")}`;
-    log(`${i18n.t("grownIn")} ${time}, ${result.nodeCount} nodes, ${result.height.toFixed(1)} m`);
-    refreshStats();
+      : `${i18n.t("grownIn")} ${growTime(result)}   ${result.age} ${i18n.t("years")}`;
   }
 
   function refreshStats(): void {
     const stats = $("#stats");
+    const many = viewport.forestStats;
+    if (many) {
+      const line = (key: string, value: number): string => `${i18n.t(key).padEnd(12, " ")}${value.toLocaleString()}`;
+      const fps = `FPS ${frameTime > 0 ? Math.round(1 / frameTime) : "–"}`;
+      const seen = [line("triangles", many.triangles + many.shadowTriangles), line("drawCalls", many.drawCalls + many.shadowDrawCalls)];
+      stats.textContent = compact
+        ? [fps, ...seen.map((text) => text.replace(/ +(?=\S+$)/, " "))].join("\n")
+        : [`${i18n.t("forest").toUpperCase()}  ${i18n.t("treesN", { n: many.trees })}`, line("inView", many.visible), line("meshes", many.meshes.reduce((a, b) => a + b, 0)), line("impostors", many.impostors), ...seen, fps].join("\n");
+      $("#rulerLabel").textContent = "";
+      return;
+    }
     if (!result) {
       stats.textContent = "";
       return;
@@ -387,6 +441,7 @@ export function startApp(root: HTMLElement): void {
     $("#stormLbl").textContent = i18n.t("storm");
     $("#windyLbl").textContent = i18n.t("windy");
     weather.render();
+    forest.render();
     syncPlay();
     syncTools();
   }
@@ -396,10 +451,12 @@ export function startApp(root: HTMLElement): void {
     renderChrome();
     rebuildDetails();
     refreshStats();
+    if (forest.count !== null) showStatus();
   }
 
   function syncTitle(): void {
-    if (compact) $("#title").textContent = `${i18n.t(doc.params.species)} · ${doc.params.age} ${i18n.t("years")}`;
+    if (compact && forest.count !== null) $("#title").textContent = `${i18n.t("forest")} · ${i18n.t("treesN", { n: forest.count })}`;
+    else if (compact) $("#title").textContent = `${i18n.t(doc.params.species)} · ${doc.params.age} ${i18n.t("years")}`;
   }
 
   /** The selector keeps the play sign from turning into an emoji. */
@@ -464,6 +521,7 @@ export function startApp(root: HTMLElement): void {
         (id === "blur" && blurOn) ||
         (id === "autumn" && autumnOn);
       btn.classList.toggle("active", on);
+      (btn as HTMLButtonElement).disabled = forest.count !== null && TREE_TOOLS.has(id);
     });
   }
 
@@ -902,7 +960,9 @@ export function startApp(root: HTMLElement): void {
   viewport.setEnvironment(doc.view.environment);
   const boot = new URLSearchParams(location.search);
   if (boot.get("view") === "skeleton") setLeafy(false);
-  requestGrow(!boot.has("instant"));
+  const trees = ForestMode.asked(boot);
+  if (trees === null) requestGrow(!boot.has("instant"));
+  else forest.open(trees);
   if (boot.has("season")) viewport.setSeason(Number(boot.get("season")));
   if (boot.get("fall") === "autumn") {
     autumnOn = true;
@@ -925,6 +985,9 @@ export function startApp(root: HTMLElement): void {
       ? 1 / 24
       : 0;
   let last = performance.now();
+  /** Smoothed seconds per frame, and time since the forest's numbers were last shown. */
+  let frameTime = 0;
+  let statsAge = 0;
   let simTime = 0;
   const stepFrame = (dt: number, time: number) => {
     if (playingGrowth && result) {
@@ -953,6 +1016,15 @@ export function startApp(root: HTMLElement): void {
       if (compact) viewport.reframe();
     }
     const dt = fixedDt > 0 ? fixedDt : Math.min(0.25, Math.max(0, now - last) / 1000);
+    if (forest.count !== null) {
+      const real = (now - last) / 1000;
+      if (real > 0 && real < 1) frameTime = frameTime === 0 ? real : frameTime + (real - frameTime) * 0.08;
+      statsAge += real;
+      if (statsAge > 0.3) {
+        statsAge = 0;
+        refreshStats();
+      }
+    }
     last = now;
     simTime += dt;
     stepFrame(dt, fixedDt > 0 ? simTime : now / 1000);
@@ -961,7 +1033,7 @@ export function startApp(root: HTMLElement): void {
   resize();
   if (capture) {
     const captureApi = {
-      ready: () => Boolean(result),
+      ready: () => Boolean(result) || viewport.forestStats !== null,
       growing: () => playingGrowth,
       year: () => growthYear,
       age: () => result?.age ?? 0,

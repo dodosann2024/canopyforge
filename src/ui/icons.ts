@@ -1,5 +1,7 @@
 /** Line icons for the touch toolbar. Text glyphs turn into emoji on some phones. */
 const PATHS: Record<string, string> = {
+  tree: "M12 21v-7M12 14a5.500 5.500 0 1 1 0-11 5.500 5.500 0 0 1 0 11zM12 11.500l2.500-2.500",
+  forest: "M7.500 20v-4M7.500 16H3.200L7.500 5l4.300 11zM16.500 20v-4M16.500 16h-3.200M11.200 8.500 13.500 3l6.300 13h-3.300",
   skeleton: "M12 21V9M12 15l-6-5M12 12l6-5M12 9V3M6 10V6M18 7V3",
   studio: "M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18",
   wind: "M3 9h11a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h7a2 2 0 1 1-2 2",

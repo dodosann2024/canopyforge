@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { GrowResult, Quality } from "../core/types";
 import type { WeatherOptions, WeatherState } from "../core/weather";
+import type { ForestPlan } from "../core/forest";
+import { Forest, type ForestStats } from "../three/Forest";
 import { Tree } from "../three/Tree";
 import { Weather } from "../three/weather";
 import { addVelocity, type VelocityUniforms } from "../three/shaders";
@@ -21,6 +23,19 @@ const FACING = 3.93;
 const LITE_PIXELS = 1.1e6;
 /** A light viewport redraws its shadow map every this many frames. */
 const LITE_SHADOW_EVERY = 3;
+
+/** Haze that suits a forest seen from inside, and a mossier floor. */
+const FOREST_FOG: [number, number] = [55, 330];
+const FOREST_FLOOR = 0x3d4630;
+/** Metres of forest per tree along one side. */
+const FOREST_PITCH = 8.6;
+
+/** A forest for `count` trees with a glade winding through it, so there is always something to see. */
+export function demoForest(count: number): ForestPlan {
+  const area = Math.sqrt(count) * FOREST_PITCH + 16;
+  return { count, area, keep: (x, z) => Math.abs(x - gladeAt(z)) > 8 + 2.5 * Math.sin(z * 0.05 + 1), scale: [0.78, 1.12] };
+}
+const gladeAt = (z: number): number => 9 * Math.sin(z * 0.045);
 
 export interface ViewportOptions {
   /**
@@ -47,6 +62,8 @@ export class Viewport {
   private readonly ruler: THREE.Group;
   private readonly rulerMaterial = new THREE.LineBasicMaterial({ color: 0xe7e1d4 });
   private tree: Tree | null = null;
+  /** Takes the place of the single tree while it is there. */
+  private forest: Forest | null = null;
   private leafy = true;
   private showGrid = true;
   private showRuler = true;
@@ -66,6 +83,7 @@ export class Viewport {
   /** Length of the year being played, 0 when it stands still. */
   private yearSeconds = 0;
   private clouded = false;
+  private season = 0;
   environment: EnvironmentId = "outdoor";
   quality: Quality = "medium";
 
@@ -132,9 +150,9 @@ export class Viewport {
     this.scene.fog = fog;
     this.placeFog();
     const mat = this.ground.mesh.material;
-    mat.color.set(look.ground);
+    mat.color.set(this.floorColor);
     this.ground.line.value.set(look.line);
-    this.ground.strength.value = this.showGrid ? look.lineStrength : 0;
+    this.ground.strength.value = this.gridShown ? look.lineStrength : 0;
     this.sun.color.set(look.sun[0]);
     this.sun.intensity = look.sun[1];
     this.hemi.color.set(look.sky[0]);
@@ -142,6 +160,14 @@ export class Viewport {
     this.hemi.intensity = look.sky[2];
     this.renderer.toneMappingExposure = look.exposure;
     if (this.tree) this.tree.setDisplay(this.leafy ? "leafy" : "skeleton");
+  }
+
+  private get gridShown(): boolean {
+    return this.showGrid && !this.forest;
+  }
+
+  private get floorColor(): number {
+    return this.forest && this.environment === "outdoor" ? FOREST_FLOOR : LOOKS[this.environment].ground;
   }
 
   /** Bring rain or snow. The scene clears up by itself once both are 0. */
@@ -165,7 +191,8 @@ export class Viewport {
     const sky = this.sky.material;
     sky.defines = { ...sky.defines, CF_CLOUDS: "" };
     sky.needsUpdate = true;
-    if (this.tree) this.weather.add(this.tree);
+    const subject = this.forest ?? this.tree;
+    if (subject) this.weather.add(subject);
     return this.weather;
   }
 
@@ -178,6 +205,8 @@ export class Viewport {
     this.year = time;
     this.yearSeconds = 0;
     this.tree?.setYear(time);
+    this.forest?.setYear(time);
+    if (time === null) this.tintForest();
   }
 
   /** Let the year run, starting from the time it is at. */
@@ -185,14 +214,18 @@ export class Viewport {
     this.yearSeconds = seconds;
     this.year = this.yearTime ?? 0.12;
     this.tree?.playYear(seconds, { from: this.year });
+    this.forest?.playYear(seconds, { from: this.year });
   }
 
   pauseYear(): void {
+    this.year = this.yearTime;
     this.yearSeconds = 0;
     this.tree?.pauseYear();
+    this.forest?.pauseYear();
   }
 
   get yearTime(): number | null {
+    if (this.forest) return this.year === null ? null : this.forest.getYear();
     return this.tree?.getYear() ?? this.year;
   }
 
@@ -243,7 +276,7 @@ export class Viewport {
       fog.near *= 1 - thick * 0.7;
       fog.far *= 1 - thick * 0.7;
     }
-    this.ground.strength.value = this.showGrid ? look.lineStrength * (1 - Math.min(1, snowCover * 2.2)) * (1 - overcast * 0.85) : 0;
+    this.ground.strength.value = this.gridShown ? look.lineStrength * (1 - Math.min(1, snowCover * 2.2)) * (1 - overcast * 0.85) : 0;
 
     weather.light.low.copy(sky.uHorizon.value);
     weather.light.high.copy(sky.uZenith.value);
@@ -263,11 +296,12 @@ export class Viewport {
 
   setGrid(v: boolean): void {
     this.showGrid = v;
-    this.ground.strength.value = v ? LOOKS[this.environment].lineStrength : 0;
+    this.ground.strength.value = this.gridShown ? LOOKS[this.environment].lineStrength : 0;
   }
 
   setRuler(v: boolean): void {
     this.showRuler = v;
+    if (this.forest) return;
     this.ruler.visible = v;
     this.human.visible = v;
     if (this.lite) this.reframe();
@@ -283,7 +317,14 @@ export class Viewport {
   }
 
   setSeason(season: number): void {
+    this.season = season;
     this.tree?.setSeason(season);
+    this.tintForest();
+  }
+
+  /** The autumn tool also lets leaves come down, which a forest does by the calendar. */
+  private tintForest(): void {
+    if (this.year === null) this.forest?.setYear(this.season > 0 ? 0.6 + 0.24 * this.season : null);
   }
 
   setLeafFall(enabled: boolean, mode: "occasional" | "autumn"): void {
@@ -303,6 +344,80 @@ export class Viewport {
     const wood = stats?.woodTriangles ?? 0;
     const leaves = this.leafy ? (stats?.leafTriangles ?? 0) : 0;
     return { wood, leaves, total: wood + leaves, attached: stats?.attachedLeaves ?? 0, falling: stats?.fallingLeaves ?? 0 };
+  }
+
+  /** Numbers of the forest in view, or null while there is only one tree. */
+  get forestStats(): ForestStats | null {
+    return this.forest?.getStats() ?? null;
+  }
+
+  /** Swap the single tree for a forest of already grown ones, or change how many trees it has. */
+  showForest(plan: ForestPlan, results?: Forest["results"]): void {
+    if (this.forest && (!results || results === this.forest.results)) {
+      this.forest.scatter(plan);
+      this.frameForest();
+      return;
+    }
+    const time = this.yearTime;
+    this.leaveForest();
+    this.forest = new Forest({ ...plan, quality: this.quality, velocity: this.velocity, results: results && [...results] });
+    if (this.tree) this.tree.object.visible = false;
+    this.scene.add(this.forest.object);
+    this.passWeather(this.tree, this.forest);
+    this.human.visible = this.ruler.visible = false;
+    this.year = time;
+    if (time !== null) this.forest.setYear(time);
+    if (time !== null && this.yearSeconds > 0) this.forest.playYear(this.yearSeconds, { from: time });
+    this.tintForest();
+    this.forest.prepare(this.renderer);
+    this.camera.far = 900;
+    this.controls.maxDistance = 330;
+    this.setEnvironment(this.environment);
+    this.frameForest();
+  }
+
+  /** Back to the single tree, with the same season and weather. */
+  leaveForest(): void {
+    const { forest, tree } = this;
+    if (!forest) return;
+    this.year = this.yearTime;
+    this.forest = null;
+    forest.object.visible = false;
+    this.camera.far = 600;
+    this.controls.maxDistance = 140;
+    this.setEnvironment(this.environment);
+    this.human.visible = this.ruler.visible = this.showRuler;
+    if (tree) {
+      tree.object.visible = true;
+      if (tree.getYear() !== this.year) tree.setYear(this.year);
+    }
+    this.passWeather(forest, tree);
+    forest.dispose();
+    if (!tree) return;
+    if (this.year !== null && this.yearSeconds > 0) tree.playYear(this.yearSeconds, { from: this.year });
+    this.fitShadow(tree.result);
+    this.frameTree();
+  }
+
+  /** What stands there now takes over the snow and the wetness. */
+  private passWeather(from: Tree | Forest | null, to: Tree | Forest | null): void {
+    const { weather } = this;
+    if (!weather) return;
+    if (from) weather.remove(from);
+    if (to) weather.add(to);
+    weather.reset({ ...weather.state });
+  }
+
+  /** Stand in the glade and look along it. */
+  private frameForest(): void {
+    this.moved = false;
+    const tall = this.camera.aspect < 1;
+    const [from, to] = tall ? [52, 0] : [44, 2];
+    this.controls.target.set(gladeAt(to), tall ? 8.5 : 6, to);
+    this.camera.position.set(gladeAt(from) + 1, tall ? 5 : 4, from);
+    this.camera.updateProjectionMatrix();
+    this.controls.update();
+    this.placeFog();
   }
 
   clearTree(): void {
@@ -372,6 +487,7 @@ export class Viewport {
   }
 
   frameTree(year = this.tree?.growthProgress ?? 0): void {
+    if (this.forest) return this.frameForest();
     const turn = 0.42;
     this.framedYear = year;
     this.moved = false;
@@ -413,6 +529,11 @@ export class Viewport {
   private placeFog(): void {
     const { fog } = this.scene;
     if (!(fog instanceof THREE.Fog)) return;
+    if (this.forest && this.environment === "outdoor") {
+      const back = Math.max(0, this.camera.position.distanceTo(this.controls.target) - 60);
+      [fog.near, fog.far] = FOREST_FOG.map((v) => v + back);
+      return;
+    }
     const extra = this.lite ? Math.max(0, this.camera.position.distanceTo(this.controls.target) - 45) : 0;
     const [near, far] = LOOKS[this.environment].fog;
     fog.near = near + extra;
@@ -431,14 +552,22 @@ export class Viewport {
 
   /** Resolves when textures are decoded. */
   ready(): Promise<void> {
-    return this.tree?.ready ?? Promise.resolve();
+    return (this.forest ?? this.tree)?.ready ?? Promise.resolve();
   }
 
   /** Advance wind and leaf fall without drawing. */
   simulate(dt: number, time: number, windSpeed: number, windTime?: number): void {
-    if (!this.tree) return;
+    const { forest } = this;
+    if (!forest && !this.tree) return;
     this.weather?.update(dt, this.camera);
     this.applyWeather(dt);
+    if (forest) {
+      forest.setWind({ enabled: this.windEnabled, strength: windSpeed, direction: WIND });
+      forest.aimShadow(this.sun, this.camera);
+      forest.update(dt, this.camera, time);
+      return;
+    }
+    if (!this.tree) return;
     this.tree.setWind({ enabled: this.windEnabled, strength: windSpeed, time: windTime, direction: WIND });
     this.tree.update(dt, time);
   }
@@ -463,7 +592,7 @@ export class Viewport {
 
   /** Trade resolution for speed once a device proves too slow. Long gaps are stalls or hidden tabs, not slow frames. */
   private keepPace(dt: number): void {
-    if (!this.tree || this.growing || dt > 0.2) return;
+    if (!(this.forest ?? this.tree) || (!this.forest && this.growing) || dt > 0.2) return;
     this.slowness += (dt - this.slowness) * 0.04;
     if (this.slowness < 1 / 27 || this.maxRatio <= 1) return;
     this.slowness = 0;

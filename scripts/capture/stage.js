@@ -2,12 +2,15 @@ import { growTree } from "/src/core/grow.ts";
 import { defaultParams } from "/src/core/params.ts";
 import { defaultWindClip, windSpeedAt } from "/src/core/windclip.ts";
 import { seasonTemperature, seasonWeather } from "/src/core/season.ts";
-import { Viewport } from "/src/render/viewport.ts";
+import { forestTrees } from "/src/core/forest.ts";
+import { demoForest, Viewport } from "/src/render/viewport.ts";
 
 // Driven frame by frame from scripts/capture.mjs. There is no animation loop here,
 // so the time a frame takes to draw never changes what is on it.
 let view = null;
 let result = null;
+/** Trees of the last forest shot, by what they were grown for. */
+let grove = { key: "", results: [] };
 let clip = defaultWindClip();
 let time = 0;
 
@@ -60,6 +63,7 @@ const api = {
     view.camera.fov = shot.fov ?? 32;
     view.resize(shot.width, shot.height);
     const params = { ...defaultParams(shot.species ?? "sycamore"), ...shot.params };
+    view.leaveForest();
     if (!result || JSON.stringify(result.params) !== JSON.stringify(params)) result = growTree(params);
     view.clearTree();
     view.setResult(result, shot.view !== "skeleton");
@@ -77,6 +81,13 @@ const api = {
     view.setYear(null);
     conditions(shot, 0);
     if (shot.weather) view.resetWeather(shot.weather);
+    if (shot.forest) {
+      const plan = { ...demoForest(shot.forest), species: shot.mix ?? [{ species: params.species, weight: 5 }, { species: "birch", weight: 2 }, { species: "pine", weight: 1 }] };
+      const trees = forestTrees(plan, shot.quality ?? "high");
+      const key = JSON.stringify(trees);
+      if (grove.key !== key) grove = { key, results: trees.map((tree) => growTree(tree.params)) };
+      view.showForest(plan, grove.results);
+    }
     view.frameTree();
     if (shot.camera) {
       view.camera.position.set(...shot.camera);
