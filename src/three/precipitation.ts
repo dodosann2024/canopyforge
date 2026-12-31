@@ -9,6 +9,8 @@ export interface Shelter {
   half: number;
   /** 0 lets everything through, 1 nothing. */
   density: number;
+  /** Trunk x and z at the ground, and its radius there. */
+  foot?: THREE.Vector3;
 }
 
 const MAX_SHELTERS = 4;
@@ -18,6 +20,8 @@ export interface PrecipitationUniforms {
   uTime: THREE.IUniform<number>;
   uShelter: THREE.IUniform<THREE.Vector4[]>;
   uShelterHalf: THREE.IUniform<THREE.Vector2[]>;
+  /** Trunk x, trunk z, trunk radius. */
+  uFoot: THREE.IUniform<THREE.Vector3[]>;
 }
 
 export function precipitationUniforms(): PrecipitationUniforms {
@@ -25,6 +29,7 @@ export function precipitationUniforms(): PrecipitationUniforms {
     uTime: { value: 0 },
     uShelter: { value: Array.from({ length: MAX_SHELTERS }, () => new THREE.Vector4(0, -100, 0, 0.001)) },
     uShelterHalf: { value: Array.from({ length: MAX_SHELTERS }, () => new THREE.Vector2(1, 0)) },
+    uFoot: { value: Array.from({ length: MAX_SHELTERS }, () => new THREE.Vector3(1e4, 1e4, 0)) },
   };
 }
 
@@ -34,11 +39,15 @@ export function setShelters(uniforms: PrecipitationUniforms, shelters: Shelter[]
     if (s) uniforms.uShelter.value[i].set(s.centre.x, s.centre.y, s.centre.z, s.radius);
     else uniforms.uShelter.value[i].set(0, -100, 0, 0.001);
     uniforms.uShelterHalf.value[i].set(s?.half ?? 1, s?.density ?? 0);
+    if (s?.foot) uniforms.uFoot.value[i].copy(s.foot);
+    else uniforms.uFoot.value[i].set(1e4, 1e4, 0);
   }
 }
 
 /** How exposed a point is: 1 under open sky, near 0 below a crown. Drops blow in from the windward side. */
 export const SHELTER_GLSL = /* glsl */ `
+#define CF_SHELTERS ${MAX_SHELTERS}
+uniform vec3 uFoot[${MAX_SHELTERS}]; // trunk xz, radius
 uniform vec4 uShelter[${MAX_SHELTERS}];
 uniform vec2 uShelterHalf[${MAX_SHELTERS}]; // half height, density
 float cfExposed(vec3 p, vec2 slant) {
@@ -112,6 +121,7 @@ export class Precipitation {
         uniform float uAmount;
         centroid varying vec2 vUv;
         varying float vShow;
+        varying float vSeed;
         #include <fog_pars_vertex>
         ${SHELTER_GLSL}
         void main() {
@@ -134,20 +144,32 @@ export class Precipitation {
           vShow *= mix(0.12, 1.0, cfExposed(at, slant));
           vec4 mvPosition = viewMatrix * vec4(at, 1.0);
           float depth = max(0.1, -mvPosition.z);
-          vShow *= smoothstep(0.6, 2.2, depth);
+          vShow *= smoothstep(0.9, 2.6, depth);
+          vSeed = 0.0;
           #ifdef CF_RAIN
-            float smallest = 0.00052 * depth;
-            float width = max(0.0014, smallest);
+            // Drops are about two millimetres thick. Close ones are out of focus, and distant
+            // ones are drawn a pixel wide but fainter by as much as they had to be widened.
+            float own2 = fract(aPlace.w * 7.31 + aPlace.x);
+            float thick = mix(0.0006, 0.0014, own2 * own2) * mix(0.75, 1.0, uAmount);
+            float width = max(thick + 0.0042 * (1.0 - smoothstep(1.5, 8.0, depth)), 0.00042 * depth);
             vec2 along = (viewMatrix * vec4(uVelocity, 0.0)).xy;
             float run = max(length(along), 1e-3);
             along /= run;
-            mvPosition.xy += vec2(-along.y, along.x) * position.x * width + along * position.y * run * (0.014 + 0.014 * aPlace.w);
-            vShow *= clamp(0.0045 / width, 0.16, 1.0) * mix(0.38, 0.46, uAmount);
+            mvPosition.xy += vec2(-along.y, along.x) * position.x * width + along * position.y * run * mix(0.006, 0.019, own2) * mix(0.5, 1.0, uAmount);
+            vShow *= pow(thick / width, 0.65) * mix(0.16, 0.42, uAmount);
           #else
-            float size = mix(0.009, 0.022, aPlace.w * aPlace.w);
-            float smallest = 0.00095 * depth;
-            vShow *= clamp(size * 1.6 / smallest, 0.45, 1.0);
-            mvPosition.xy += position.xy * max(size, smallest);
+            float size = mix(0.0022, 0.0062, pow(aPlace.w, 3.0));
+            float radius = max(size + 0.0045 * (1.0 - smoothstep(1.2, 6.5, depth)), 0.00062 * depth);
+            vShow *= clamp(pow(size / radius, 0.7) * 1.25, 0.0, 0.9);
+            // Flakes are thin: they turn as they sink and show their edge now and then.
+            float spin = uTime * (0.8 + 1.7 * aPlace.y) * (aPlace.x < 0.5 ? -1.0 : 1.0) + aPlace.z * 40.0;
+            vec2 shape = position.xy * vec2(1.0, mix(0.45, 1.0, abs(cos(spin * 0.73 + aPlace.x * 9.0))));
+            shape = mat2(cos(spin), sin(spin), -sin(spin), cos(spin)) * shape * radius;
+            vec2 along = (viewMatrix * vec4(uVelocity, 0.0)).xy;
+            float run = length(along);
+            if (run > 1e-3) shape += along / run * dot(shape / radius, along / run) * run * 0.0022;
+            mvPosition.xy += shape;
+            vSeed = aPlace.y * 6.28;
           #endif
           gl_Position = projectionMatrix * mvPosition;
           if (vShow < 0.004) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -160,6 +182,7 @@ export class Precipitation {
         #endif
         centroid varying vec2 vUv;
         varying float vShow;
+        varying float vSeed;
         uniform vec3 uLight;
         #include <common>
         #include <fog_pars_fragment>
@@ -169,7 +192,9 @@ export class Precipitation {
             vec2 uv = clamp(vUv, -1.0, 1.0);
             float a = (1.0 - uv.x * uv.x) * (1.0 - uv.y * uv.y);
           #else
-            float a = 1.0 - smoothstep(0.35, 1.0, length(vUv));
+            // A loose clump of crystals, not a disc.
+            float angle = atan(vUv.y, vUv.x);
+            float a = 1.0 - smoothstep(0.15, 1.0, length(vUv) * (1.12 + 0.16 * sin(angle * 3.0 + vSeed) + 0.1 * sin(angle * 5.0 - vSeed * 2.0)));
           #endif
           gl_FragColor = vec4(uLight, a * vShow);
           #ifdef CF_VELOCITY
@@ -266,8 +291,9 @@ export class Splashes {
           vec3 at = vec3(uFocus.x + (r.x - 0.5) * 2.0 * uReach, 0.0, uFocus.z + (r.y - 0.5) * 2.0 * uReach);
           vInfo = vec3(fract(clock), r.x, step(cfHash(r * 91.0), mix(0.05, 1.0, cfExposed(at, uSlant))));
           vec4 mvPosition = viewMatrix * vec4(at, 1.0);
-          float size = max(0.035 + 0.05 * r.y, 0.0016 * -mvPosition.z);
-          vInfo.z *= clamp((0.035 + 0.05 * r.y) / size, 0.25, 1.0);
+          float full = 0.016 + 0.030 * r.y * r.y;
+          float size = max(full, 0.0014 * -mvPosition.z);
+          vInfo.z *= clamp(full / size, 0.12, 1.0);
           mvPosition.xy += position.xy * vec2(size, size * 1.25);
           gl_Position = projectionMatrix * mvPosition;
           if (vInfo.z < 0.01) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -295,7 +321,7 @@ export class Splashes {
             a = max(a, 1.0 - smoothstep(0.02, 0.11, length(vUv - at)));
           }
           a = max(a, (1.0 - smoothstep(0.0, 0.10, abs(length(vUv * vec2(1.0, 5.0)) - t * 0.9))) * 0.6);
-          a *= (1.0 - t) * vInfo.z * 0.6;
+          a *= (1.0 - t) * vInfo.z * 0.38;
           if (a < 0.01) discard;
           gl_FragColor = vec4(uLight, a);
           #ifdef CF_VELOCITY

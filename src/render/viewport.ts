@@ -159,7 +159,7 @@ export class Viewport {
 
   private useWeather(): Weather {
     if (this.weather) return this.weather;
-    this.weather = new Weather({ quality: this.quality, velocity: !this.lite });
+    this.weather = new Weather({ quality: this.quality, velocity: this.velocity ?? false });
     this.scene.add(this.weather.object);
     this.weather.addGround(this.ground.mesh.material);
     const sky = this.sky.material;
@@ -230,7 +230,7 @@ export class Viewport {
     clouds.z += dt * 0.004;
 
     this.sun.color.set(look.sun[0]).lerp(new THREE.Color(0xdfe6ee), overcast);
-    this.sun.intensity = look.sun[1] * (1 - overcast * (0.86 + 0.04 * heavy));
+    this.sun.intensity = look.sun[1] * (1 - overcast * (0.86 + 0.09 * heavy));
     mix(this.hemi.color, look.sky[0], new THREE.Color(0xd3dde8), overcast);
     mix(this.hemi.groundColor, look.sky[1], new THREE.Color(0x6e7072), overcast).lerp(new THREE.Color(0xdde6f0), snowCover * 0.75);
     this.hemi.intensity = look.sky[2] * (1 + overcast * (0.3 + heavy * 0.6));
@@ -239,7 +239,7 @@ export class Viewport {
       fog.color.copy(sky.uHorizon.value);
       if (this.lite) fog.color.copy(toneMapped(fog.color, look.exposure));
       this.placeFog();
-      const thick = Math.max(rain * 0.6, snow * 0.85);
+      const thick = Math.max(rain * 0.68, snow * 0.8);
       fog.near *= 1 - thick * 0.7;
       fog.far *= 1 - thick * 0.7;
     }
@@ -448,11 +448,15 @@ export class Viewport {
     this.simulate(dt, time, windSpeed, windTime);
     this.human.rotation.y = Math.atan2(this.camera.position.x - this.human.position.x, this.camera.position.z - this.human.position.z);
     if (this.lite) {
-      if (this.frames++ % LITE_SHADOW_EVERY === 0) this.renderer.shadowMap.needsUpdate = true;
+      const turn = this.frames++ % LITE_SHADOW_EVERY;
+      if (turn === 0) this.renderer.shadowMap.needsUpdate = true;
+      // Reflections cost about as much as shadows, so they take turns.
+      if (turn === 1) this.weather?.renderReflections(this.renderer, this.scene, this.camera);
       this.renderer.render(this.scene, this.camera);
       this.keepPace(dt);
       return;
     }
+    this.weather?.renderReflections(this.renderer, this.scene, this.camera);
     this.frame.shutter = this.motionBlur ? 1 / 40 : 0;
     this.frame.render(this.renderer, this.scene, this.camera, dt);
   }
