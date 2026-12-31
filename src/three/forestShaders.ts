@@ -386,7 +386,16 @@ export function makeCardMaterial(forest: ForestUniforms, kind: KindUniforms, for
       if (cfIsLeaf > 0.5) {
         if (!cfLeaf(cfOwn, clamp((cfTexel.b - 0.353) / 0.647, 0.0, 1.0), cfTexel.r, cfVar.x, cfTree.xyz, diffuseColor.rgb)) discard;
         if (!gl_FrontFacing) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))) * vec3(1.5, 1.8, 1.3), 0.25);
-      } else diffuseColor.rgb = vec3(0.080, 0.063, 0.048);`,
+      } else {
+        // The thinnest twigs hang on leaves, not on wood, so they go when the leaves do.
+        #ifdef CF_YEAR
+        vec3 none;
+        if (!cfLeaf(cfCard.z, 0.9, 1.0, cfVar.x, cfTree.xyz, none)) discard;
+        cfThrough = vec3(0.0);
+        cfSun = mix(cfVar.y, 1.0, cfVar.z);
+        #endif
+        diffuseColor.rgb = vec3(0.080, 0.063, 0.048);
+      }`,
     );
     f = replace(
       f,
@@ -458,11 +467,12 @@ export function makeForestDepth(part: "card" | "branch", forest: ForestUniforms,
       vec4 cfTexel = texture2D(cfCards, cfCard.xy);
       if (cfTexel.a < 0.5) discard;
       #ifdef CF_YEAR
-      if (cfHabit.x < 0.5 && cfTexel.b > 0.17) {
-        float own = fract(cfTexel.g + cfCard.z);
+      if (cfHabit.x < 0.5) {
+        bool leaf = cfTexel.b > 0.17;
+        float own = leaf ? fract(cfTexel.g + cfCard.z) : cfCard.z;
         float t = cfTime.x + (fract(cfGrow.x * 9.1) - 0.5) * 0.035;
         float opens = ${float(LEAF_YEAR.bud)} + ${float(LEAF_YEAR.budSpread)} * own;
-        if ((cfTexel.b - 0.353) / 0.647 < 1.0 - 1.1 * smoothstep(opens, opens + ${float(LEAF_YEAR.grow)}, t)) discard;
+        if ((leaf ? (cfTexel.b - 0.353) / 0.647 : 0.9) < 1.0 - 1.1 * smoothstep(opens, opens + ${float(LEAF_YEAR.grow)}, t)) discard;
         if (cfTime.y < 0.5 && t > ${float(LEAF_YEAR.turn + LEAF_YEAR.fall)} + ${float(LEAF_YEAR.turnSpread)} * (fract(own * 7.31 + cfGrow.x) * 0.58 + 0.21) + ${float(LEAF_YEAR.fallSpread)} * own) discard;
       }
       #endif`,

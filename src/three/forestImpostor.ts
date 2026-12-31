@@ -35,7 +35,8 @@ export interface ImpostorUniforms extends FormUniforms {
 /** Pictures of one tree from every direction above the ground. */
 export class Impostor {
   readonly uniforms: ImpostorUniforms;
-  private readonly leafy: THREE.WebGLRenderTarget;
+  private readonly leaves: THREE.WebGLRenderTarget;
+  private readonly shape: THREE.WebGLRenderTarget;
   private bare: THREE.WebGLRenderTarget | null = null;
   private readonly parts: TreeParts;
   private readonly cards: THREE.Texture;
@@ -47,12 +48,13 @@ export class Impostor {
     this.cards = cards;
     this.span = span;
     this.size = budget.views * budget.tile;
-    this.leafy = atlas(this.size, 2);
+    this.leaves = atlas(this.size);
+    this.shape = atlas(this.size);
     this.uniforms = {
       uBall: { value: new THREE.Vector2(...parts.ball) },
       uGrid: { value: new THREE.Vector2(budget.views, budget.tile) },
-      uLeaves: { value: this.leafy.textures[0] },
-      uShape: { value: this.leafy.textures[1] },
+      uLeaves: { value: this.leaves.texture },
+      uShape: { value: this.shape.texture },
       uBare: { value: null },
       uBark: { value: new THREE.Color(...BARK_MEAN).multiply(bark) },
       uFull: { value: 0 },
@@ -67,19 +69,27 @@ export class Impostor {
 
   /** Take the pictures. They stay valid for as long as the tree does. */
   bake(baker: ImpostorBaker, what: "leafy" | "bare"): void {
-    if (what === "bare") this.uniforms.uBare.value = (this.bare ??= atlas(this.size, 1)).texture;
-    baker.take(what === "bare" ? this.bare! : this.leafy, this.parts, this.cards, this.span, this.uniforms, what === "bare");
+    const targets: [Picture, THREE.WebGLRenderTarget][] =
+      what === "leafy"
+        ? [["leaves", this.leaves], ["shape", this.shape]]
+        : [["bare", (this.bare ??= atlas(this.size))]];
+    for (const [picture, target] of targets) baker.take(target, picture, this.parts, this.cards, this.span, this.uniforms);
+    if (this.bare) this.uniforms.uBare.value = this.bare.texture;
   }
 
   dispose(): void {
-    this.leafy.dispose();
+    this.leaves.dispose();
+    this.shape.dispose();
     this.bare?.dispose();
   }
 }
 
-function atlas(size: number, count: number): THREE.WebGLRenderTarget {
-  const target = new THREE.WebGLRenderTarget(size, size, { count, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
-  for (const texture of target.textures) texture.colorSpace = THREE.NoColorSpace;
+/** Leaves with their light and coverage, normals with depth, or the normals of the wood alone with coverage. */
+type Picture = "leaves" | "shape" | "bare";
+
+function atlas(size: number): THREE.WebGLRenderTarget {
+  const target = new THREE.WebGLRenderTarget(size, size, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
+  target.texture.colorSpace = THREE.NoColorSpace;
   return target;
 }
 
@@ -141,9 +151,8 @@ void main() {
 }
 `;
 
-const BAKE_FRAGMENT = (kind: "card" | "branch"): string => /* glsl */ `
-layout(location = 0) out highp vec4 oLeaves;
-layout(location = 1) out highp vec4 oShape;
+const BAKE_FRAGMENT = (kind: "card" | "branch", picture: Picture): string => /* glsl */ `
+out highp vec4 oPicture;
 in vec4 vData;
 in vec3 vNormal_;
 in vec3 vOut;
@@ -163,30 +172,20 @@ void main() {
   n = normalize(n + vec3(cos(a), 0.25, sin(a)) * 0.8 * leaf);
   n = normalize(mix(n, normalize(vOut), 0.42));
   // Blue holds the place on the leaf, and stays below 0.17 on wood.
-  oLeaves = vec4(own, leaf > 0.5 ? t.b : 0.0, vData.y, 1.0);`
-      : "oLeaves = vec4(0.5, 0.0, vData.y, 1.0);"
+  vec4 leaves = vec4(own, leaf > 0.5 ? t.b : 0.0, vData.y, 1.0);`
+      : "vec4 leaves = vec4(0.5, 0.0, vData.y, 1.0);"
   }
-  oShape = vec4(n * 0.5 + 0.5, vData.z * 0.5 + 0.5);
+  oPicture = ${picture === "leaves" ? "leaves" : `vec4(n * 0.5 + 0.5, ${picture === "bare" ? "1.0" : "vData.z * 0.5 + 0.5"})`};
 }
 `;
 
-/** Averages four samples. Colours are weighed by coverage, which later mips need as well. */
-const SHRINK_FRAGMENT = (bare: boolean): string => /* glsl */ `
-layout(location = 0) out highp vec4 oLeaves;
-${bare ? "" : "layout(location = 1) out highp vec4 oShape;"}
-uniform sampler2D uA;
-uniform sampler2D uB;
+/** Averages four samples. Empty ones are 0, so the result is weighed by coverage, as later mips need it. */
+const SHRINK_FRAGMENT = /* glsl */ `
+out highp vec4 oPicture;
+uniform sampler2D uLarge;
 void main() {
   ivec2 at = ivec2(gl_FragCoord.xy) * 2;
-  vec4 a = vec4(0.0);
-  vec4 b = vec4(0.0);
-  for (int i = 0; i < 4; i++) {
-    ivec2 p = at + ivec2(i & 1, i >> 1);
-    vec4 s = texelFetch(uA, p, 0);
-    a += vec4(s.rgb * s.a, s.a) * 0.25;
-    b += texelFetch(uB, p, 0) * s.a * 0.25;
-  }
-  ${bare ? "oLeaves = vec4(b.rgb, a.a);" : "oLeaves = a;\n  oShape = b;"}
+  oPicture = (texelFetch(uLarge, at, 0) + texelFetch(uLarge, at + ivec2(1, 0), 0) + texelFetch(uLarge, at + ivec2(0, 1), 0) + texelFetch(uLarge, at + ivec2(1, 1), 0)) * 0.25;
 }
 `;
 
@@ -200,16 +199,16 @@ export class ImpostorBaker {
     this.renderer = renderer;
   }
 
-  take(target: THREE.WebGLRenderTarget, parts: TreeParts, cards: THREE.Texture, span: number, look: ImpostorUniforms, bare: boolean): void {
+  take(target: THREE.WebGLRenderTarget, picture: Picture, parts: TreeParts, cards: THREE.Texture, span: number, look: ImpostorUniforms): void {
     const { renderer, camera } = this;
     const views = look.uGrid.value.x ** 2;
     const size = target.width * 2;
     if (this.large?.width !== size) {
       this.large?.dispose();
-      this.large = new THREE.WebGLRenderTarget(size, size, { count: 2, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+      this.large = new THREE.WebGLRenderTarget(size, size, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     }
     const keep = Math.min(1, BAKE_CARDS / parts.cardCount);
-    const uniforms = { uBall: look.uBall, uGrid: look.uGrid, cfSpan: { value: span }, cfCards: { value: cards }, uKeep: { value: keep }, uWiden: { value: bare ? 0.32 : 0.45 } };
+    const uniforms = { uBall: look.uBall, uGrid: look.uGrid, cfSpan: { value: span }, cfCards: { value: cards }, uKeep: { value: keep }, uWiden: { value: picture === "bare" ? 0.32 : 0.45 } };
     const owned: { dispose(): void }[] = [];
     const part = (source: THREE.BufferGeometry, kind: "card" | "branch", indices: number): THREE.Mesh => {
       const geometry = share(source);
@@ -219,7 +218,7 @@ export class ImpostorBaker {
         glslVersion: THREE.GLSL3,
         uniforms,
         vertexShader: BAKE_VERTEX(kind),
-        fragmentShader: BAKE_FRAGMENT(kind),
+        fragmentShader: BAKE_FRAGMENT(kind, picture),
         side: THREE.DoubleSide,
         blending: THREE.NoBlending,
       });
@@ -231,14 +230,14 @@ export class ImpostorBaker {
     const scene = new THREE.Scene();
     const wood = views * parts.wood.fine.index!.count > 6e6 ? parts.wood.coarse : parts.wood.fine;
     scene.add(part(wood, "branch", Infinity));
-    if (!bare) scene.add(part(parts.cards, "card", Math.ceil(parts.cardCount * keep) * 6));
+    if (picture !== "bare") scene.add(part(parts.cards, "card", Math.ceil(parts.cardCount * keep) * 6));
 
     const square = new THREE.PlaneGeometry(2, 2);
     const shrink = new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3,
-      uniforms: { uA: { value: this.large.textures[0] }, uB: { value: this.large.textures[1] } },
+      uniforms: { uLarge: { value: this.large.texture } },
       vertexShader: "void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }",
-      fragmentShader: SHRINK_FRAGMENT(bare),
+      fragmentShader: SHRINK_FRAGMENT,
       depthTest: false,
       depthWrite: false,
       blending: THREE.NoBlending,
