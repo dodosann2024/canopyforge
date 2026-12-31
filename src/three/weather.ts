@@ -2,15 +2,19 @@ import * as THREE from "three";
 import { EFFECT_BUDGET } from "../core/quality";
 import type { Quality } from "../core/types";
 import { WeatherModel, type WeatherOptions, type WeatherState } from "../core/weather";
+import { Curtain } from "./curtain";
+import { GroundMirror } from "./mirror";
 import { Precipitation, precipitationUniforms, setShelters, Splashes, type Shelter } from "./precipitation";
 import type { Tree } from "./Tree";
-import { dressGround, type GroundUniforms } from "./weatherGround";
+import { makeRelief } from "./relief";
+import type { VelocityUniforms } from "./shaders";
+import { dressGround, makeSnowBlanket, type GroundUniforms } from "./weatherGround";
 
 export interface WeatherSceneOptions extends Partial<WeatherOptions> {
   /** Sets how many flakes and drops are drawn. */
   quality?: Quality;
   /** Set when the scene is drawn into a target with a velocity attachment. */
-  velocity?: boolean;
+  velocity?: boolean | VelocityUniforms;
 }
 
 /** Colours the weather borrows from the scene around it, in linear light. */
@@ -34,15 +38,27 @@ export class Weather {
   private readonly shared = precipitationUniforms();
   private readonly ground: GroundUniforms;
   private readonly velocity: boolean;
+  private readonly view: VelocityUniforms | null;
+  /** The view was not handed in, so it has to be recorded here. */
+  private readonly ownView: boolean;
+  private readonly grounds = new Set<THREE.Material>();
+  private readonly rainLight = new THREE.Color();
   private snow!: Precipitation;
   private rain!: Precipitation;
   private splashes!: Splashes;
+  private rainFar!: Curtain;
+  private snowFar!: Curtain;
+  private blanket!: ReturnType<typeof makeSnowBlanket>;
+  private mirror: GroundMirror | null = null;
+  private mirrorSize = 0;
   private readonly wind = new THREE.Vector3();
   private readonly windMean = new THREE.Vector3();
   private asleep = true;
 
   constructor({ quality = "medium", velocity = false, ...options }: WeatherSceneOptions = {}) {
-    this.velocity = velocity;
+    this.velocity = velocity !== false;
+    this.ownView = velocity === true;
+    this.view = velocity === true ? { cfViewBefore: { value: new THREE.Matrix4() } } : velocity || null;
     this.object.name = "CanopyForgeWeather";
     this.ground = {
       ...this.shared,
@@ -51,6 +67,9 @@ export class Weather {
       uSkyLow: { value: this.light.low },
       uSkyHigh: { value: this.light.high },
       uCrown: { value: new THREE.Color(0.035, 0.045, 0.03) },
+      uRelief: { value: makeRelief() },
+      uMirror: { value: null },
+      uMirrorMatrix: { value: new THREE.Matrix4() },
     };
     this.setQuality(quality);
     this.set(options);
@@ -58,12 +77,23 @@ export class Weather {
 
   /** Change how many flakes and drops are drawn. */
   setQuality(quality: Quality): void {
-    for (const part of [this.snow, this.rain, this.splashes]) part?.dispose();
+    for (const part of [this.snow, this.rain, this.splashes, this.rainFar, this.snowFar]) part?.dispose();
+    this.dropBlanket();
+    this.dropMirror();
     const budget = EFFECT_BUDGET[quality];
     this.snow = new Precipitation("snow", budget.flakes, this.shared, this.velocity);
     this.rain = new Precipitation("rain", budget.drops, this.shared, this.velocity);
     this.splashes = new Splashes(budget.splashes, this.shared, this.velocity);
-    this.object.add(this.snow.mesh, this.rain.mesh, this.splashes.mesh);
+    const layers = quality === "mobile" ? 1 : 2;
+    this.rainFar = new Curtain("rain", layers, this.velocity);
+    this.snowFar = new Curtain("snow", layers, this.velocity);
+    this.blanket = makeSnowBlanket(this.ground, budget.blanket, this.view);
+    if (this.ownView) {
+      const { value } = this.view!.cfViewBefore;
+      this.blanket.onAfterRender = (_renderer, _scene, camera) => value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    }
+    this.mirrorSize = budget.mirror;
+    this.object.add(this.snow.mesh, this.rain.mesh, this.splashes.mesh, this.rainFar.mesh, this.snowFar.mesh, this.blanket);
   }
 
   /** Change what falls. Everything follows gradually. */
@@ -96,9 +126,36 @@ export class Weather {
     if (this.trees.delete(tree)) tree.setWeather(null);
   }
 
-  /** Let a ground material get wet, hold puddles and gather snow. */
+  /** Let a ground material get wet, hold puddles and gather snow. The ground should lie at height 0. */
   addGround(material: THREE.Material): void {
     dressGround(material, this.ground);
+    this.grounds.add(material);
+  }
+
+  /**
+   * Draw what the puddles reflect. Optional: call it before drawing the scene,
+   * after `update`. It does nothing while there are no puddles. Without it,
+   * puddles show the sky and a rough outline of the trees.
+   */
+  renderReflections(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera): void {
+    if (this.asleep || this.grounds.size === 0 || this.model.state.puddles < 0.06) return;
+    this.mirror ??= new GroundMirror(this.mirrorSize);
+    // The camera down there must not look at the ground from below, nor draw the picture into itself.
+    const shown: THREE.Object3D[] = [this.object];
+    scene.traverseVisible((item) => {
+      const { material } = item as THREE.Mesh;
+      if (material && !Array.isArray(material) && this.grounds.has(material)) shown.push(item);
+    });
+    const visible = shown.map((item) => item.visible);
+    for (const item of shown) item.visible = false;
+    for (const tree of this.trees) tree.setCoarse(true);
+    const drawn = this.mirror.render(renderer, scene, camera);
+    for (const tree of this.trees) tree.setCoarse(false);
+    shown.forEach((item, i) => (item.visible = visible[i]));
+    if (!drawn || this.ground.uMirror.value) return;
+    this.ground.uMirror.value = this.mirror.texture;
+    this.ground.uMirrorMatrix.value = this.mirror.matrix;
+    this.setMirrored(true);
   }
 
   /** Jump to a state, for example `{ snowCover: 0.8 }`. Branches take the same snow load. */
@@ -137,10 +194,16 @@ export class Weather {
     }
     setShelters(this.shared, shelters);
     this.snow.step(h, state.snow, this.windMean, focus, camera, this.light.ambient);
-    this.rain.step(h, state.rain, this.windMean, focus, camera, this.light.ambient);
+    // Drops gather the light of the whole sky, so they are hardly brighter than it.
+    this.rainLight.copy(this.light.low).lerp(this.light.ambient, 0.25);
+    this.rain.step(h, state.rain, this.windMean, focus, camera, this.rainLight);
+    this.rainFar.step(h, state.rain, this.rain.velocity, focus, camera, this.light.low);
+    this.snowFar.step(h, state.snow, this.snow.velocity, focus, camera, this.light.ambient);
+    this.blanket.visible = this.grounds.size > 0 && state.snowCover > 0.004;
+    this.blanket.position.set(focus.x, 0, focus.z);
     const v = this.rain.velocity;
     this.ground.uSlant.value.set(v.x, v.z).divideScalar(-v.y);
-    this.splashes.step(state.rain, focus, reach, this.ground.uSlant.value, this.light.ambient);
+    this.splashes.step(state.rain, focus, reach, this.ground.uSlant.value, this.rainLight);
     this.ground.uGround.value.set(state.wet, state.puddles, state.snowCover, state.rain);
     if (this.model.idle && [...this.trees].every((tree) => tree.snowLoad < 0.004)) {
       this.sleep();
@@ -156,6 +219,35 @@ export class Weather {
     this.snow.dispose();
     this.rain.dispose();
     this.splashes.dispose();
+    this.rainFar.dispose();
+    this.snowFar.dispose();
+    this.dropBlanket();
+    this.dropMirror();
+    this.ground.uRelief.value.dispose();
+  }
+
+  private dropBlanket(): void {
+    if (!this.blanket) return;
+    this.blanket.removeFromParent();
+    this.blanket.geometry.dispose();
+    this.blanket.material.dispose();
+  }
+
+  private dropMirror(): void {
+    if (this.ground.uMirror.value) this.setMirrored(false);
+    this.mirror?.dispose();
+    this.mirror = null;
+    this.ground.uMirror.value = null;
+  }
+
+  private setMirrored(on: boolean): void {
+    for (const material of this.grounds) {
+      const defines = { ...material.defines };
+      if (on) defines.CF_MIRROR = "";
+      else delete defines.CF_MIRROR;
+      material.defines = defines;
+      material.needsUpdate = true;
+    }
   }
 
   /** The last trace has gone: switch every effect off. */
@@ -163,7 +255,8 @@ export class Weather {
     this.asleep = true;
     this.model.reset();
     this.ground.uGround.value.set(0, 0, 0, 0);
-    for (const { mesh } of [this.snow, this.rain, this.splashes]) mesh.visible = false;
+    for (const { mesh } of [this.snow, this.rain, this.splashes, this.rainFar, this.snowFar]) mesh.visible = false;
+    this.blanket.visible = false;
     for (const tree of this.trees) tree.setWeather(null);
   }
 

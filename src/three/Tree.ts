@@ -98,6 +98,9 @@ export class Tree {
   private readonly past: THREE.Mesh[] = [];
   private readonly pastLeaves: { mesh: THREE.Mesh; from: number; to: number }[] = [];
   private readonly owned: { dispose(): void }[] = [];
+  /** Switch each mesh to its share for shadows, and back. */
+  private readonly coarse: [() => void, () => void][] = [];
+  private readonly trunk: number;
   private readonly woodTriangles: number;
   private readonly leafTotal: number;
   /** Leaves in the order they will drop: foliage part, and leaf slot within it. */
@@ -140,6 +143,7 @@ export class Tree {
     const seed = result.params.seed;
     this.result = result;
     this.quality = quality;
+    this.trunk = result.skeleton.radius[0];
     this.growthYear = result.age;
     this.object.name = "CanopyForgeTree";
     this.leafLength = (species.look.leafSize * budget.leafScale) / 0.8;
@@ -209,6 +213,7 @@ export class Tree {
       mesh.raycast = () => {};
       mesh.onBeforeShadow = () => geometry.setDrawRange(0, shadowIndices);
       mesh.onAfterShadow = () => geometry.setDrawRange(0, Infinity);
+      if (!past) this.coarse.push([mesh.onBeforeShadow as () => void, mesh.onAfterShadow as () => void]);
       this.owned.push(geometry);
       this.object.add(mesh);
       if (past) this.past.push(mesh);
@@ -239,6 +244,7 @@ export class Tree {
         geometry.instanceCount = count;
         this.setLeafRange(part);
       };
+      if (this.foliage.includes(part)) this.coarse.push([part.mesh.onBeforeShadow as () => void, part.mesh.onAfterShadow as () => void]);
       this.owned.push(geometry);
       this.object.add(part.mesh);
     }
@@ -561,14 +567,21 @@ export class Tree {
     return this.windWorld;
   }
 
+  /** @internal Draw only what matters in a shadow or a rippled reflection: thick wood and the outer leaves. */
+  setCoarse(on: boolean): void {
+    for (const [begin, end] of this.coarse) (on ? begin : end)();
+  }
+
   /** Rough extent of the crown in world space, for sheltering what is below it. */
-  crown(): { centre: THREE.Vector3; radius: number; half: number; density: number } {
+  crown(): { centre: THREE.Vector3; radius: number; half: number; density: number; foot: THREE.Vector3 } {
     const { bounds, height } = this.result;
     const grown = this.growthYear / this.result.age;
     const scale = this.object.getWorldScale(new THREE.Vector3()).y * grown;
     const base = height * 0.28;
     const centre = this.object.localToWorld(new THREE.Vector3((bounds.minX + bounds.maxX) / 2, (base + height) / 2, (bounds.minZ + bounds.maxZ) / 2).multiplyScalar(grown));
-    return { centre, radius: Math.max(0.1, ((bounds.maxX - bounds.minX + bounds.maxZ - bounds.minZ) / 4) * scale), half: Math.max(0.1, ((height - base) / 2) * scale), density: this.display === "skeleton" ? 0.12 : 0.12 + 0.78 * (this.leafYear?.share ?? 1) };
+    const { x, z } = this.object.getWorldPosition(new THREE.Vector3());
+    const foot = new THREE.Vector3(x, z, Math.max(0.02, this.trunk * scale));
+    return { centre, foot, radius: Math.max(0.1, ((bounds.maxX - bounds.minX + bounds.maxZ - bounds.minZ) / 4) * scale), half: Math.max(0.1, ((height - base) / 2) * scale), density: this.display === "skeleton" ? 0.12 : 0.12 + 0.78 * (this.leafYear?.share ?? 1) };
   }
 
   /** Skeleton node positions after the latest wind step, xyz in tree space. */

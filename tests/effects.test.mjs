@@ -381,11 +381,130 @@ test("weather acts on its trees and lets go once it has cleared up", () => {
   tree.dispose();
 });
 
+test("puddles fill the hollows first and take in ground as they rise", async () => {
+  const { reliefData } = await server.ssrLoadModule("/src/three/relief.ts");
+  const relief = reliefData();
+  const size = Math.sqrt(relief.length / 4);
+  const at = (x, y, c) => relief[(((y + size) % size) * size + ((x + size) % size)) * 4 + c];
+  // A water level of `s` floods a share `s` of the ground.
+  for (const level of [0.1, 0.3, 0.6]) {
+    let under = 0;
+    for (let i = 0; i < relief.length; i += 4) if (relief[i] < level) under++;
+    assert.ok(Math.abs(under / (size * size) - level) < 0.01);
+  }
+  // It repeats without a seam, and hollows are wide: neighbours are alike everywhere, also across the border.
+  for (const c of [0, 2]) for (const [dx, dy] of [[1, 0], [0, 1]]) {
+    let inside = 0;
+    let border = 0;
+    for (let i = 0; i < size; i++) {
+      for (let j = 0; j < size - 1; j++) {
+        const [x, y] = dx ? [j, i] : [i, j];
+        inside = Math.max(inside, Math.abs(at(x, y, c) - at(x + dx, y + dy, c)));
+      }
+      const [x, y] = dx ? [size - 1, i] : [i, size - 1];
+      border = Math.max(border, Math.abs(at(x, y, c) - at(x + dx, y + dy, c)));
+    }
+    assert.ok(border <= inside * 1.1, `seam ${border} against ${inside}`);
+    assert.ok(inside < 0.25);
+  }
+});
+
+test("snow lies on the ground in depth, and distant rain and snow hang behind the tree", () => {
+  const tree = plant();
+  const weather = new Weather({ quality: "mobile" });
+  weather.add(tree);
+  const part = (name) => weather.object.getObjectByName(name);
+  const camera = new THREE.PerspectiveCamera();
+  const step = () => weather.update(1 / 30, camera);
+  weather.set({ snow: 1, temperature: -4 });
+  weather.reset({ snow: 1, snowCover: 0.8 });
+  step();
+  assert.equal(part("SnowBlanket").visible, false, "there is no ground to lie on yet");
+  weather.addGround(new THREE.MeshLambertMaterial());
+  step();
+  assert.ok(part("SnowBlanket").visible && part("SnowCurtain").visible && !part("RainCurtain").visible);
+
+  // It banks up around the trunk, wherever the tree stands.
+  tree.object.position.set(7, 0, -3);
+  tree.object.updateMatrixWorld(true);
+  const { foot } = tree.crown();
+  assert.ok(Math.abs(foot.x - 7) < 1e-6 && Math.abs(foot.y + 3) < 1e-6 && foot.z > 0.2 && foot.z < 2);
+
+  weather.set({ snow: 0, rain: 1, temperature: 12 });
+  weather.reset({ rain: 1, puddles: 0.5 });
+  step();
+  assert.ok(!part("SnowBlanket").visible && part("RainCurtain").visible);
+  // Drizzle has no curtain.
+  weather.set({ rain: 0.05 });
+  weather.reset({ rain: 0.05 });
+  step();
+  assert.equal(part("RainCurtain").visible, false);
+  weather.dispose();
+  tree.dispose();
+});
+
+test("reflections are drawn only when there are puddles, without the ground or the rain, and leave no trace", () => {
+  const tree = plant();
+  const weather = new Weather({ quality: "mobile" });
+  const scene = new THREE.Scene();
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), new THREE.MeshLambertMaterial());
+  scene.add(ground, tree.object, weather.object);
+  weather.add(tree);
+  weather.addGround(ground.material);
+  const camera = new THREE.PerspectiveCamera(40, 2, 0.1, 100);
+  camera.position.set(0, 2, 12);
+  const range = () => tree.object.children.filter((mesh) => mesh.geometry).map((mesh) => `${mesh.geometry.drawRange.start} ${mesh.geometry.drawRange.count} ${mesh.geometry.instanceCount}`).join();
+  const whole = range();
+  const calls = [];
+  let target = null;
+  const renderer = {
+    shadowMap: { autoUpdate: true, needsUpdate: true },
+    getRenderTarget: () => target,
+    setRenderTarget: (next) => (target = next),
+    clear() {},
+    render: (_scene, from) => calls.push({ ground: ground.visible, weather: weather.object.visible, tree: tree.object.visible, y: from.position.y, width: target.width, height: target.height, lighter: range() !== whole, shadows: renderer.shadowMap.needsUpdate || renderer.shadowMap.autoUpdate }),
+  };
+  weather.renderReflections(renderer, scene, camera);
+  weather.set({ rain: 1 });
+  weather.reset({ rain: 1, puddles: 0 });
+  weather.renderReflections(renderer, scene, camera);
+  assert.equal(calls.length, 0);
+
+  weather.reset({ rain: 1, wet: 1, puddles: 0.7 });
+  weather.renderReflections(renderer, scene, camera);
+  const { mirror } = core.EFFECT_BUDGET.mobile;
+  assert.deepEqual(calls, [{ ground: false, weather: false, tree: true, y: -2, width: mirror, height: mirror / 2, lighter: true, shadows: false }]);
+  assert.ok("CF_MIRROR" in ground.material.defines);
+  assert.ok(ground.visible && weather.object.visible && target === null && range() === whole);
+  assert.ok(renderer.shadowMap.autoUpdate && renderer.shadowMap.needsUpdate);
+
+  // From below the ground there is nothing to see.
+  camera.position.y = -1;
+  weather.renderReflections(renderer, scene, camera);
+  assert.equal(calls.length, 1);
+  assert.equal(range(), whole);
+  weather.dispose();
+  assert.ok(!("CF_MIRROR" in ground.material.defines));
+  tree.dispose();
+});
+
 test("effect budgets grow with quality and stay small on phones", () => {
   const { mobile, low, medium, high } = core.EFFECT_BUDGET;
   for (const key of Object.keys(mobile)) assert.ok(mobile[key] < low[key] && low[key] < medium[key] && medium[key] < high[key], key);
-  // Triangles of everything that weather and seasons can add at once.
-  const extra = (b) => b.airLeaves * 16 + b.groundLeaves * 8 + 2 * (Math.max(b.flakes, b.drops) + b.splashes + b.clumps + b.puffs + b.drips);
-  assert.ok(extra(mobile) < 40000);
-  assert.ok(extra(medium) < 200000);
+  // Triangles of everything that weather and seasons can add at once, counted on the real meshes.
+  const extra = (quality) => {
+    const b = core.EFFECT_BUDGET[quality];
+    const tree = plant(quality);
+    tree.setYear(0.8);
+    tree.update(1 / 30);
+    const weather = new Weather({ quality });
+    const triangles = (mesh) => mesh.geometry.index.count / 3;
+    const leaves = b.airLeaves * triangles(tree.object.getObjectByName("LeavesInAir")) + b.groundLeaves * triangles(tree.object.getObjectByName("LeavesOnGround"));
+    const surfaces = ["SnowBlanket", "RainCurtain", "SnowCurtain"].reduce((sum, name) => sum + triangles(weather.object.getObjectByName(name)), 0);
+    weather.dispose();
+    tree.dispose();
+    return leaves + surfaces + 2 * (Math.max(b.flakes, b.drops) + b.splashes + b.clumps + b.puffs + b.drips);
+  };
+  assert.ok(extra("mobile") < 40000);
+  assert.ok(extra("medium") < 200000);
 });

@@ -109,7 +109,7 @@ export class LooseLeaves {
       this.owned.push(geometry, material, mesh);
       return [mesh, curl];
     };
-    [this.air, this.airCurl] = make(limits.air, 2, 4, false);
+    [this.air, this.airCurl] = make(limits.air, 2, 2, false);
     [this.ground, this.groundCurl] = make(limits.ground, 2, 2, true);
     this.air.name = "LeavesInAir";
     this.ground.name = "LeavesOnGround";

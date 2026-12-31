@@ -121,7 +121,7 @@ export class TreeCover {
     const clouds = Math.max(1, Math.round(mass * puffs.options.capacity * 0.014));
     for (let n = 0; n < clouds; n++) {
       const p = this.nodeAt(joint);
-      if (p) puffs.add(p[0], p[1], p[2], rng.range(0.1, 0.24) * (0.6 + amount * 0.7), rng.signed() * 0.5, rng.range(-0.5, 0.3), rng.signed() * 0.5);
+      if (p) puffs.add(p[0], p[1], p[2], rng.range(0.07, 0.18) * (0.6 + amount * 0.7), rng.signed() * 0.5, rng.range(-0.5, 0.3), rng.signed() * 0.5);
     }
   }
 
@@ -184,7 +184,7 @@ class DebrisMesh {
             vec2 along = (modelViewMatrix * vec4(aGo, 0.0)).xy;
             float run = length(along);
             along = run > 1e-3 ? along / run : vec2(0.0, -1.0);
-            mvPosition.xy += vec2(-along.y, along.x) * position.x * size * 0.6 + along * position.y * (size + run * 0.011);
+            mvPosition.xy += vec2(-along.y, along.x) * position.x * size * 0.4 + along * position.y * (size + run * 0.011);
           #else
             float a = aSeed * 6.28 + aAge * (aSeed - 0.5) * 3.0;
             mvPosition.xy += mat2(cos(a), sin(a), -sin(a), cos(a)) * position.xy * size;
@@ -219,10 +219,12 @@ class DebrisMesh {
             color *= 0.78 + 0.22 * smoothstep(-0.6, 0.6, vUv.y);
           #elif defined(CF_PUFF)
             float cloud = cfNoise(vUv * 2.1 + vInfo.y * 40.0) * 0.6 + cfNoise(vUv * 5.3 + vInfo.y * 90.0) * 0.4;
-            a = smoothstep(1.0, 0.1, r + (cloud - 0.5) * 0.9) * (0.35 + cloud * 0.5) * 0.62;
+            a = smoothstep(0.95, 0.0, r + (cloud - 0.5) * 1.1) * (0.35 + cloud * 0.5) * 0.42;
+            // Loose grains, not mist.
+            a *= 0.45 + 1.3 * smoothstep(0.5, 0.85, cfNoise(vUv * 19.0 + vInfo.y * 70.0));
             a *= smoothstep(0.0, 0.05, vInfo.x) * pow(1.0 - vInfo.x, 1.7);
           #else
-            a = (1.0 - smoothstep(0.35, 1.0, abs(vUv.x))) * (1.0 - vUv.y * vUv.y) * 0.75 * vInfo.z;
+            a = (1.0 - smoothstep(0.35, 1.0, abs(vUv.x))) * (1.0 - vUv.y * vUv.y) * 0.42 * vInfo.z;
           #endif
           if (a < 0.004) discard;
           gl_FragColor = vec4(color, a);

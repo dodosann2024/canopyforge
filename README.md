@@ -104,6 +104,7 @@ weather.set({ rain: 0.6 });        // or { snow: 0.8, temperature: -3 }
 function frame(dt, time) {
   weather.update(dt, camera);
   tree.update(dt, time);
+  weather.renderReflections(renderer, scene, camera); // optional: puddles mirror the scene
 }
 ```
 
@@ -172,18 +173,19 @@ While a year is set, `setSeason` and `setLeafFall` have no effect.
 
 - `weather.set({ rain, snow })` sets what falls, from 0 to 1. Wetness, puddles, and snow cover follow gradually, and dry or melt afterwards. `temperature` in °C decides how fast snow melts; `pace` speeds everything up.
 - `weather.add(tree)` lets the weather act on a tree. Snow gathers on top of the branches and weighs them down; gusts and swaying shake it loose, and the branches spring back. Rain darkens bark and leaves, makes leaves nod, and drips from the crown.
-- `weather.addGround(material)` gives a standard Three.js ground material wetness, puddles, and snow cover.
+- `weather.addGround(material)` gives a standard Three.js ground material wetness, puddles, and snow cover. Puddles collect in the hollows, soak the soil around them, and grow and shrink with the rain. Snow starts in patches, rises to real depth with soft drifts, and banks up around trunks and roots. The ground should be level and at height 0.
+- `weather.renderReflections(renderer, scene, camera)` draws the scene once more, from below and at reduced size, so that puddles mirror the trees and the sky. Call it after `update` and `tree.update`, just before you draw. It does nothing while there are no puddles. Without it, puddles show the sky and a rough outline of the trees.
 - `weather.state` has the current rain, snow, wetness, puddles, snow cover, and overcast, so you can dim your own sky and sun. `weather.light` holds the sky colours used for reflections and flakes.
 - `weather.reset({ snowCover: 0.8 })` jumps to a state, `weather.setQuality(quality)` changes the number of flakes and drops, and `weather.dispose()` frees everything.
 
 When it is dry and clear again, the weather switches itself off and removes its shader code.
 
-| Quality | Leaves in the air | Leaves on the ground | Snowflakes | Raindrops |
-| --- | --- | --- | --- | --- |
-| `mobile` | 600 | 2 600 | 2 600 | 2 200 |
-| `low` | 2 000 | 7 000 | 6 500 | 5 000 |
-| `medium` | 4 000 | 12 500 | 13 000 | 9 000 |
-| `high` | 7 000 | 22 000 | 24 000 | 16 000 |
+| Quality | Leaves in the air | Leaves on the ground | Snowflakes | Raindrops | Reflection width |
+| --- | --- | --- | --- | --- | --- |
+| `mobile` | 1 000 | 2 600 | 2 600 | 2 200 | 320 px |
+| `low` | 3 500 | 7 000 | 6 500 | 5 500 | 448 px |
+| `medium` | 6 800 | 12 500 | 13 000 | 12 000 | 640 px |
+| `high` | 12 000 | 22 000 | 24 000 | 22 000 | 1024 px |
 
 These are upper limits. A mature tree has far more leaves than can fly at once, so in autumn a steady share of the leaves that drop is shown in the air.
 
@@ -254,7 +256,7 @@ npm run dev
 - `setWind` 控制风向、风速或阵风曲线。
 - `setSeason` 与 `setLeafFall` 控制秋色和落叶，`regrowFoliage` 重新长叶。
 - `setYear(0..1)` 显示一年中的任意时刻，`playYear(秒)` 连续播放：发芽、展叶、变色、干枯、逐片飘落、冬季枯枝。
-- `createWeather` 提供雨和雪：积雪压弯枝条，阵风抖落积雪；雨水打湿树皮、树叶和地面，之后逐渐变干。四季和天气默认关闭，不影响原有画面。
+- `createWeather` 提供雨和雪：积雪压弯枝条，阵风抖落积雪；雨水打湿树皮、树叶和地面，在低洼处积成映出树影的水洼，之后逐渐变干；地面积雪有真实厚度，会逐渐掩埋树根。四季和天气默认关闭，不影响原有画面。
 - `quality` 可选 `mobile`、`low`、`medium`、`high`，只影响绘制精度，不改变树形。
 - 风力分层计算：主干和枝条由弹簧关节带动，细枝保持长度弯曲，叶片绕叶柄抖动且不会脱离枝条。
 - 同一场景可以放置多棵树。用完后调用 `dispose()`。
