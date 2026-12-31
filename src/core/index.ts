@@ -33,3 +33,5 @@ export type {
   Quality,
 } from "./types";
 export type { GrowthSample } from "./grow";
+export { FOREST_BUDGET, forestTrees, scatterForest } from "./forest";
+export type { ForestArea, ForestBudget, ForestLayout, ForestPlacement, ForestPlan, ForestSpecies, ForestTree, ScatterOptions } from "./forest";

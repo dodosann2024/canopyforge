@@ -161,6 +161,8 @@ export class Forest {
   private weather: WeatherState | null = null;
   private weatherPace = 1;
   private load = 0;
+  /** Scale on sizes that keeps the meshes within the budget. It follows slowly, so detail does not flicker. */
+  private factor = 0;
   private light: THREE.DirectionalLight | null = null;
   private aimed = false;
   private readonly focus = new THREE.Vector3();
@@ -169,6 +171,8 @@ export class Forest {
 
   constructor(options: ForestOptions = {}) {
     const { quality = "medium", bark, velocity, results, floor = true, ...plan } = options;
+    const trees = forestTrees(plan, quality);
+    if (results && results.length !== trees.length) throw new Error(`CanopyForge: this forest needs ${trees.length} grown trees, got ${results.length}`);
     this.plan = plan;
     this.quality = quality;
     this.view = velocity ?? null;
@@ -192,8 +196,6 @@ export class Forest {
     const barkMaps = bark ?? loadBarkTextures();
     if (!bark) this.owned.push(barkMaps.map, ...(barkMaps.normalMap ? [barkMaps.normalMap] : []));
     this.ready = barkMaps.ready ?? Promise.resolve();
-    const trees = forestTrees(plan, quality);
-    if (results && results.length !== trees.length) throw new Error(`CanopyForge: this forest needs ${trees.length} grown trees, got ${results.length}`);
     this.forms = trees.map((tree, i) => this.makeForm(tree, results?.[i] ?? growTree(tree.params), barkMaps));
 
     this.floor = floor ? new ForestFloor(this.uniforms, this.view) : null;
@@ -423,35 +425,6 @@ export class Forest {
     this.load = Math.min(1, Math.max(0, load));
   }
 
-  /** Crown of the tree closest to a point in world space. Weather uses it for shelter. */
-  crown(near: THREE.Vector3 = this.focus): Crown {
-    return this.shelters(near, 1)[0] ?? { centre: near.clone(), foot: new THREE.Vector3(near.x, near.z, 0.02), radius: 0.1, half: 0.1, density: 0 };
-  }
-
-  /** Crowns of the trees closest to a point in world space, nearest first. */
-  shelters(near: THREE.Vector3, count: number): Crown[] {
-    const { position, scale, tree } = this.layout;
-    const at = this.object.worldToLocal(near.clone());
-    const best: { i: number; d: number }[] = [];
-    for (let i = 0; i < this.layout.count; i++) {
-      const d = Math.hypot(position[i * 3] - at.x, position[i * 3 + 2] - at.z);
-      if (best.length === count && d >= best[count - 1].d) continue;
-      best.push({ i, d });
-      best.sort((a, b) => a.d - b.d);
-      best.length = Math.min(best.length, count);
-    }
-    const world = this.object.getWorldScale(new THREE.Vector3()).y;
-    const share = this.year === null ? 1 : foliageShare(this.year);
-    return best.map(({ i }) => {
-      const { parts, result } = this.forms[tree[i]];
-      const [middle, radius, half] = parts.crown;
-      const size = scale[i];
-      const foot = this.object.localToWorld(new THREE.Vector3().fromArray(position, i * 3));
-      const centre = this.object.localToWorld(new THREE.Vector3(position[i * 3], position[i * 3 + 1] + middle * size, position[i * 3 + 2]));
-      return { centre, foot: new THREE.Vector3(foot.x, foot.z, parts.trunk * size * world), radius: radius * size * world, half: half * size * world, density: 0.12 + 0.78 * (isEvergreen(result.params.species) ? 1 : share) };
-    });
-  }
-
   /** Point in world space that the camera looks at, on the ground of the forest. Set by `update`. */
   get lookingAt(): Readonly<THREE.Vector3> {
     return this.focus;
@@ -541,7 +514,7 @@ export class Forest {
     this.stepWeather(step, before);
     this.look(camera);
     this.findSun();
-    this.choose(camera);
+    this.choose(camera, step);
     this.loose.step(this.layout, this.forms.map((form) => form.parts), this.forms.map((form) => isEvergreen(form.result.params.species)), this.object.worldToLocal(this.focus.clone()), this.year, this.currentWindSpeed(), this.clock);
   }
 
@@ -638,7 +611,7 @@ export class Forest {
   }
 
   /** Cull, pick levels within the triangle budget, and fill the instance buffers. */
-  private choose(camera: THREE.Camera): void {
+  private choose(camera: THREE.Camera, dt: number): void {
     const { layout, forms, budget, distance, windNow, windBefore } = this;
     const { position, scale, yaw, tree, seed } = layout;
     camera.updateMatrixWorld();
@@ -681,7 +654,9 @@ export class Forest {
       }
       return sum;
     };
-    const factor = fitDetail(cost, budget.triangles);
+    const wanted = fitDetail(cost, budget.triangles);
+    this.factor = this.factor === 0 ? wanted : this.factor + (wanted - this.factor) * (1 - Math.exp(-dt * 5));
+    const { factor } = this;
 
     for (const { levels, far, shadow } of forms) for (const batch of [...levels, far, shadow]) batch.count = 0;
     const write = (batch: Batch, i: number, keep: number, impostor: number, at = batch.count++): void => {
@@ -777,16 +752,6 @@ export class Forest {
 }
 
 type Job = (() => void) & { bare?: Form };
-
-/** Rough extent of a crown in world space. */
-export interface Crown {
-  centre: THREE.Vector3;
-  radius: number;
-  half: number;
-  density: number;
-  /** x and z of the foot, and the radius of the trunk. */
-  foot: THREE.Vector3;
-}
 
 /** Grow a few trees and make a forest out of them. See `forestTrees` to grow them in workers. */
 export function createForest(options: ForestOptions = {}): Forest {
