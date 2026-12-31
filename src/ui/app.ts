@@ -520,8 +520,9 @@ export function startApp(root: HTMLElement): void {
         (id === "wind" && windOn) ||
         (id === "blur" && blurOn) ||
         (id === "autumn" && autumnOn);
-      btn.classList.toggle("active", on);
-      (btn as HTMLButtonElement).disabled = forest.count !== null && TREE_TOOLS.has(id);
+      const idle = forest.count !== null && TREE_TOOLS.has(id);
+      btn.classList.toggle("active", on && !idle);
+      (btn as HTMLButtonElement).disabled = idle;
     });
   }
 

@@ -74,6 +74,8 @@ export class Viewport {
   private frames = 0;
   private slowness = 0;
   private maxRatio = 2;
+  /** `maxRatio` of the single tree while a forest is shown. */
+  private treeRatio = 2;
   private framedYear: number | undefined;
   /** The user has moved the camera since the tree was last framed. */
   private moved = false;
@@ -370,6 +372,8 @@ export class Viewport {
     if (time !== null && this.yearSeconds > 0) this.forest.playYear(this.yearSeconds, { from: time });
     this.tintForest();
     this.forest.prepare(this.renderer);
+    this.treeRatio = this.maxRatio;
+    this.slowness = 0;
     this.camera.far = 900;
     this.controls.maxDistance = 330;
     this.setEnvironment(this.environment);
@@ -383,6 +387,11 @@ export class Viewport {
     this.year = this.yearTime;
     this.forest = null;
     forest.object.visible = false;
+    if (this.maxRatio !== this.treeRatio) {
+      this.maxRatio = this.treeRatio;
+      this.resize(this.canvas.clientWidth, this.canvas.clientHeight);
+    }
+    this.slowness = 0;
     this.camera.far = 600;
     this.controls.maxDistance = 140;
     this.setEnvironment(this.environment);
@@ -573,6 +582,8 @@ export class Viewport {
   }
 
   update(dt: number, time: number, windSpeed: number, windTime?: number): void {
+    // Before drawing, because a new size clears the canvas.
+    if (this.lite) this.keepPace(dt);
     this.controls.update();
     this.simulate(dt, time, windSpeed, windTime);
     this.human.rotation.y = Math.atan2(this.camera.position.x - this.human.position.x, this.camera.position.z - this.human.position.z);
@@ -582,7 +593,6 @@ export class Viewport {
       // Reflections cost about as much as shadows, so they take turns.
       if (turn === 1) this.weather?.renderReflections(this.renderer, this.scene, this.camera);
       this.renderer.render(this.scene, this.camera);
-      this.keepPace(dt);
       return;
     }
     this.weather?.renderReflections(this.renderer, this.scene, this.camera);
