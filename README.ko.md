@@ -20,6 +20,7 @@ CanopyForge는 MIT 라이선스로 배포되는 JavaScript 라이브러리입니
 - **낙엽.** 잎은 달려 있던 자리에서 떨어져 바람에 나부끼며 흘러가다 땅에 내려앉습니다. 강한 돌풍이 불면 더 일찍 떨어집니다.
 - **눈.** 눈송이는 바람을 따라 흩날립니다. 가지에 쌓인 눈은 돌풍에 떨어질 때까지 가지를 짓누르고, 땅에 쌓인 눈은 실제로 두께를 이루었다가 천천히 녹습니다.
 - **비와 물웅덩이.** 이슬비부터 폭우까지 조절할 수 있습니다. 비가 오면 나무껍질과 잎, 흙이 짙어지고 움푹한 곳에 물웅덩이가 생깁니다. 물웅덩이는 나무와 하늘을 비추고 잔물결이 일다가, 비가 그치면 말라 갑니다.
+- **숲.** 자라난 나무 몇 그루를 바탕으로 한 장면에 수백 그루를 그립니다. 가까운 나무는 여러 단계의 디테일을 가진 메시이고 먼 나무는 평면 이미지이며, 바람과 계절, 날씨가 모든 나무에 적용됩니다.
 - **품질 단계.** `mobile`, `low`, `medium`, `high`는 그리는 세밀함만 바꾸며 나무의 모양은 바꾸지 않습니다.
 - **모바일.** `mobile` 단계는 휴대전화용입니다. 데모에는 휴대전화와 태블릿 전용 터치 레이아웃이 있습니다.
 
@@ -131,6 +132,34 @@ weather.renderReflections(renderer, scene, camera); // 선택 사항: 물웅덩�
 renderer.render(scene, camera);
 ```
 
+### 숲
+
+![나무 500그루로 이루어진 숲](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/forest.jpg)
+
+`createForest`는 서로 다른 나무 몇 그루를 키운 뒤 각각을 여러 번 그립니다. 나무마다 크기, 방향, 색조, 흔들림이 다릅니다. 위의 예제에 이어지는 코드입니다.
+
+```js
+import { createForest } from "canopyforge";
+
+const forest = createForest({
+  count: 500,
+  area: 210, // 정사각형 한 변의 길이(미터). [너비, 깊이] 또는 { radius }도 가능
+  species: [{ species: "sycamore", weight: 3 }, "birch", "pine"],
+  quality: "medium",
+});
+scene.add(forest.object);
+forest.setYear(0.8); // 선택 사항
+weather.add(forest); // 선택 사항
+
+// 애니메이션 루프에서 카메라를 움직인 뒤:
+forest.aimShadow(sun, camera); // 선택 사항: 카메라 근처의 선명한 그림자
+forest.update(dt, camera, time);
+```
+
+`createForest`는 0.1.1 이후에 추가되었습니다. 다음 릴리스 전까지는 위에 나온 방법으로 GitHub에서 설치하세요.
+
+디테일은 거리에 따라 줄어들고 삼각형 예산에 맞춰지므로, 1,000그루를 그리는 비용은 200그루와 비슷합니다. 나무를 키우는 데는 몇 초가 걸립니다. 페이지가 멈추지 않게 하려면 `forestTrees(options, quality)`가 돌려주는 나무를 워커에서 키운 다음, 같은 순서로 `results`에 담아 `createForest`에 전달하세요.
+
 ### 시뮬레이션만 실행
 
 ```js
@@ -199,6 +228,21 @@ console.log(result.height, result.nodeCount);
 
 날씨는 서서히 바뀌며, 모두 마르고 맑아지면 스스로 꺼집니다. 조명이나 배경은 바꾸지 않으므로, 어둡게 하려면 `weather.state`를 참고해 직접 조절하세요.
 
+### 숲
+
+| 호출 | 설명 |
+| --- | --- |
+| `createForest(options)` | `Forest`를 반환합니다. `count`, `area`, `spacing`, `species`, `variants`, `scale`, `seed`, `quality`를 받으며, 고르지 않은 땅에는 `height(x, z)`, 길과 빈터에는 `keep(x, z)`와 `clearings`, 정확한 위치에는 `placements`를 쓰고, `results`도 전달할 수 있습니다. `species`의 각 항목에는 `age`, `variants`, `scale`, `params`도 지정할 수 있습니다. |
+| `forest.object`<br>`forest.update(dt, camera, time)` | 장면에 추가할 `THREE.Group`입니다. `update`는 시야 밖의 나무를 걸러 내고 디테일을 고르며 바람과 계절을 진행합니다. 프레임마다 한 번 호출하세요. |
+| `forest.scatter(options)` | 그루 수나 면적을 바꾸는 등 나무를 다시 배치합니다. 나무를 새로 키우지 않으므로 빠릅니다. |
+| `forest.setWind(options)`<br>`forest.setSeason(0..1)`<br>`forest.setYear(0..1)`<br>`forest.playYear(seconds, { from, loop })` | `Tree`와 같은 방식으로 동작합니다. 돌풍은 숲을 차례로 지나가고, 나무마다 계절이 며칠씩 이르거나 늦습니다. 잎은 한 해 중의 시점을 설정한 동안에만 떨어집니다. |
+| `forest.aimShadow(light, camera)` | 방향성 조명의 그림자가 카메라를 따라 움직이게 합니다. 더 먼 나무 아래에도 부드러운 그림자가 남습니다. `update` 전에 호출하세요. |
+| `forest.prepare(renderer)` | 먼 나무에 쓸 이미지를 시작할 때 프레임마다 한 장씩 그리지 않고 바로 모두 그립니다. |
+| `forestTrees(options, quality)` | 이 옵션에 필요한 나무를 `{ params }` 형태로 반환합니다. `canopyforge/core`에도 있습니다. |
+| `forest.getStats()`<br>`forest.dispose()` | 시야 안의 나무, 메시, 이미지, 삼각형, 드로 콜 수를 반환합니다. 모든 자원을 해제합니다. |
+
+`weather.add(forest)`는 나무 한 그루일 때와 같은 방식으로 동작하며, 땅이 평평하고 높이가 0이어야 합니다.
+
 ## 품질 단계
 
 삼각형 수와 잎 수는 기본값인 수령 40년 버즘나무 기준입니다. 나머지 열은 상한값입니다.
@@ -212,11 +256,21 @@ console.log(result.height, result.nodeCount);
 
 `QUALITY_BUDGET[quality].shadowMap`은 권장 그림자 맵 크기를 알려 줍니다. 조명과 그림자는 직접 설정해야 합니다.
 
+숲에는 별도의 한도가 있으며 `FOREST_BUDGET`에서 확인할 수 있습니다. 삼각형 수는 시야 안에 있는 모든 나무 메시의 합계이며 그림자는 제외합니다.
+
+| 품질 | 삼각형 | 서로 다른 나무 | 선명한 그림자 범위 |
+| --- | --- | --- | --- |
+| `mobile` | 17만 | 3 | 26 m |
+| `low` | 42만 | 4 | 36 m |
+| `medium` | 120만 | 5 | 48 m |
+| `high` | 300만 | 6 | 64 m |
+
 ## 데모
 
 [라이브 데모](https://dodosann2024.github.io/canopyforge/)는 작은 나무 편집기입니다. 수종 프리셋, 성장 재생, 검색할 수 있는 매개변수 패널, 바람 타임라인, 사계절, 날씨를 갖추고 있습니다. 화면은 중국어 간체로 시작하며 영어로 바꿀 수 있습니다.
 
 - **Weather**(날씨) 패널에는 사계절 버튼, 시기 슬라이더, 비, 눈이 있습니다. [`?panel=weather`](https://dodosann2024.github.io/canopyforge/?panel=weather)로 바로 열 수 있습니다.
+- 화면 위쪽의 **숲**(Forest) 스위치를 누르면 나무 50~1,000그루와 프레임 속도, 삼각형 수, 드로 콜 수를 볼 수 있습니다. [`?forest=500`](https://dodosann2024.github.io/canopyforge/?forest=500)으로 바로 열 수 있습니다.
 - 터치 화면에서는 한 손가락으로 돌리고, 두 손가락으로 확대·축소하고 이동합니다. 기본 품질은 휴대전화가 `mobile`, 태블릿이 `low`, 그 밖의 기기가 `medium`입니다. `?quality=high`처럼 주소에 붙여 직접 지정할 수도 있습니다.
 - 데모에서는 설정을 `.canopy` 파일로 저장하고, 정지 상태의 나무를 GLB로 내보낼 수 있습니다. 둘 다 데모의 기능이며 라이브러리 API에는 포함되지 않습니다.
 

@@ -20,6 +20,7 @@ CanopyForge est une bibliothèque JavaScript sous licence MIT. Elle simule la cr
 - **Chute des feuilles.** Les feuilles se détachent de l’endroit où elles poussaient, tourbillonnent, dérivent avec le vent et se posent au sol. Les fortes rafales les font tomber plus tôt.
 - **Neige.** Les flocons dérivent avec le vent. La neige s’accumule sur les branches et les fait ployer jusqu’à ce qu’une rafale la décroche. Au sol, elle forme une couche d’une réelle épaisseur, puis fond lentement.
 - **Pluie et flaques.** De la bruine au déluge, la pluie assombrit l’écorce, les feuilles et la terre. Les flaques se forment dans les creux, reflètent l’arbre et le ciel, se rident sous les gouttes, puis s’assèchent.
+- **Forêts.** Des centaines d’arbres dans une même scène, dessinés à partir de quelques arbres simulés. Les arbres proches sont des maillages à plusieurs niveaux de détail, les plus lointains de simples images, et le vent, les saisons et la météo agissent sur tous.
 - **Niveaux de qualité.** `mobile`, `low`, `medium` et `high` modifient la finesse du rendu, jamais la forme de l’arbre.
 - **Mobile.** Le niveau `mobile` est destiné aux téléphones, et la démo dispose d’une interface tactile dédiée aux téléphones et aux tablettes.
 
@@ -131,6 +132,34 @@ weather.renderReflections(renderer, scene, camera); // facultatif : reflets de l
 renderer.render(scene, camera);
 ```
 
+### Forêts
+
+![Une forêt de 500 arbres](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/forest.jpg)
+
+`createForest` fait pousser quelques arbres différents et dessine chacun d’eux de nombreuses fois, avec une taille, une orientation, une teinte et un balancement propres. Suite des exemples précédents :
+
+```js
+import { createForest } from "canopyforge";
+
+const forest = createForest({
+  count: 500,
+  area: 210, // côté d’un carré en mètres ; aussi [largeur, profondeur] ou { radius }
+  species: [{ species: "sycamore", weight: 3 }, "birch", "pine"],
+  quality: "medium",
+});
+scene.add(forest.object);
+forest.setYear(0.8); // facultatif
+weather.add(forest); // facultatif
+
+// Dans la boucle d’animation, après avoir déplacé la caméra :
+forest.aimShadow(sun, camera); // facultatif : ombres nettes près de la caméra
+forest.update(dt, camera, time);
+```
+
+`createForest` est postérieur à la version 0.1.1. En attendant la prochaine version, installez la bibliothèque depuis GitHub comme indiqué plus haut.
+
+Le détail diminue avec la distance et respecte un budget de triangles : dessiner 1 000 arbres coûte donc à peu près autant que 200. La simulation des arbres prend quelques secondes. Pour que la page reste réactive, faites pousser dans des workers les arbres que renvoie `forestTrees(options, quality)`, puis passez les résultats à `createForest` dans `results`, dans le même ordre.
+
 ### Simulation seule
 
 ```js
@@ -199,6 +228,21 @@ Tant qu’un moment de l’année est défini, `setSeason` et `setLeafFall` n’
 
 La météo évolue progressivement et se désactive d’elle-même une fois que tout est sec et dégagé. Elle ne modifie ni vos lumières ni votre arrière-plan ; servez-vous de `weather.state` pour les assombrir.
 
+### Forêt
+
+| Appel | Rôle |
+| --- | --- |
+| `createForest(options)` | Renvoie une `Forest`. Accepte `count`, `area`, `spacing`, `species`, `variants`, `scale`, `seed`, `quality`, `height(x, z)` pour un sol accidenté, `keep(x, z)` et `clearings` pour les chemins et les clairières, `placements` pour des positions exactes, et `results`. Chaque élément de `species` peut aussi définir `age`, `variants`, `scale` et `params`. |
+| `forest.object`<br>`forest.update(dt, camera, time)` | Le `THREE.Group` à ajouter à la scène. `update` écarte les arbres hors champ, choisit le niveau de détail et fait avancer le vent et les saisons. À appeler une fois par image. |
+| `forest.scatter(options)` | Replace les arbres, par exemple avec un autre nombre ou une autre surface. Rien n’est simulé à nouveau, c’est donc rapide. |
+| `forest.setWind(options)`<br>`forest.setSeason(0..1)`<br>`forest.setYear(0..1)`<br>`forest.playYear(seconds, { from, loop })` | Fonctionnent comme sur un `Tree`. Les rafales traversent la forêt et chaque arbre a quelques jours d’avance ou de retard. Les feuilles ne tombent que si un moment de l’année est défini. |
+| `forest.aimShadow(light, camera)` | Déplace l’ombre d’une lumière directionnelle avec la caméra. Les arbres plus éloignés gardent une ombre douce au sol. À appeler avant `update`. |
+| `forest.prepare(renderer)` | Dessine tout de suite les images des arbres lointains, au lieu d’une par image affichée au démarrage. |
+| `forestTrees(options, quality)` | Les arbres à faire pousser pour ces options, sous la forme `{ params }`. Également dans `canopyforge/core`. |
+| `forest.getStats()`<br>`forest.dispose()` | Arbres visibles, maillages, images, triangles et appels de dessin ; libère toutes les ressources. |
+
+`weather.add(forest)` s’utilise comme pour un arbre et demande un sol plat à la hauteur 0.
+
 ## Niveaux de qualité
 
 Les nombres de triangles et de feuilles correspondent au platane de 40 ans par défaut. Les autres colonnes sont des limites maximales.
@@ -212,11 +256,21 @@ Les nombres de triangles et de feuilles correspondent au platane de 40 ans par d
 
 `QUALITY_BUDGET[quality].shadowMap` indique une taille conseillée pour la carte d’ombres. La bibliothèque ne configure ni les lumières ni les ombres à votre place.
 
+Les forêts ont leurs propres limites, dans `FOREST_BUDGET`. Les triangles comptent tous les maillages d’arbres visibles, sans les ombres :
+
+| Qualité | Triangles | Arbres différents | Portée des ombres nettes |
+| --- | --- | --- | --- |
+| `mobile` | 170 k | 3 | 26 m |
+| `low` | 420 k | 4 | 36 m |
+| `medium` | 1,2 M | 5 | 48 m |
+| `high` | 3 M | 6 | 64 m |
+
 ## Démo
 
 La [démo en ligne](https://dodosann2024.github.io/canopyforge/) est un petit éditeur d’arbres : essences prédéfinies, lecture de la croissance, panneau de paramètres avec recherche, ligne de temps du vent, saisons et météo. L’interface s’ouvre en chinois simplifié et peut passer en anglais.
 
 - Le panneau **Weather** (météo) réunit les quatre saisons, un curseur pour le moment de l’année, la pluie et la neige. Ouvrez-le directement avec [`?panel=weather`](https://dodosann2024.github.io/canopyforge/?panel=weather).
+- **Forêt** (Forest), le sélecteur au-dessus de l’image, affiche de 50 à 1 000 arbres avec la fréquence d’images, les triangles et les appels de dessin. Accès direct : [`?forest=500`](https://dodosann2024.github.io/canopyforge/?forest=500).
 - Sur écran tactile, un doigt fait tourner la vue, deux doigts zooment et la déplacent. Les téléphones démarrent en `mobile`, les tablettes en `low` et les autres appareils en `medium`. Pour choisir un autre niveau, ajoutez par exemple `?quality=high` à l’adresse.
 - La démo enregistre les réglages dans des fichiers `.canopy` et exporte l’arbre au repos au format GLB. Ces deux fonctions appartiennent à la démo et ne font pas partie de l’API de la bibliothèque.
 

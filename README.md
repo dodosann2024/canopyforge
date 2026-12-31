@@ -20,6 +20,7 @@ CanopyForge is an MIT-licensed JavaScript library. It simulates how a tree grows
 - **Falling leaves.** Leaves drop from where they hang, flutter and drift with the wind, and settle on the ground. Strong gusts bring them down early.
 - **Snow.** Flakes drift in the wind. Snow gathers on branches and weighs them down until gusts shake it loose. On the ground it builds up real depth and slowly melts away.
 - **Rain and puddles.** Rain ranges from drizzle to downpour. It darkens bark, leaves, and soil. Puddles collect in hollows, reflect the tree and the sky, ripple, and dry up again.
+- **Forests.** Hundreds of trees in one scene, drawn from a few grown ones. Near trees are meshes with several levels of detail, far ones are flat pictures, and wind, seasons, and weather reach all of them.
 - **Quality levels.** `mobile`, `low`, `medium`, and `high` change how much detail is drawn, never the shape of the tree.
 - **Mobile.** The `mobile` level is meant for phones, and the demo has its own touch layout for phones and tablets.
 
@@ -131,6 +132,34 @@ weather.renderReflections(renderer, scene, camera); // optional: puddles mirror 
 renderer.render(scene, camera);
 ```
 
+### Forests
+
+![A forest of 500 trees](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/forest.jpg)
+
+`createForest` grows a few different trees and draws each of them many times, with its own size, heading, tint, and sway. This continues the examples above:
+
+```js
+import { createForest } from "canopyforge";
+
+const forest = createForest({
+  count: 500,
+  area: 210, // side of a square in metres; also [width, depth] or { radius }
+  species: [{ species: "sycamore", weight: 3 }, "birch", "pine"],
+  quality: "medium",
+});
+scene.add(forest.object);
+forest.setYear(0.8); // optional
+weather.add(forest); // optional
+
+// In the animation loop, after moving the camera:
+forest.aimShadow(sun, camera); // optional: sharp shadows near the camera
+forest.update(dt, camera, time);
+```
+
+`createForest` is newer than version 0.1.1. Until the next release, install from GitHub as shown above.
+
+Detail falls with distance and keeps to a triangle budget, so 1,000 trees cost about as much to draw as 200. Growing the trees takes a few seconds. To keep the page responsive, grow the list from `forestTrees(options, quality)` in workers and pass the results to `createForest` as `results`, in the same order.
+
 ### Simulation only
 
 ```js
@@ -199,6 +228,21 @@ While a time of year is set, `setSeason` and `setLeafFall` have no effect.
 
 The weather changes gradually and switches itself off once everything is dry and clear. It does not change your lights or background; use `weather.state` to dim them.
 
+### Forest
+
+| Call | What it does |
+| --- | --- |
+| `createForest(options)` | Returns a `Forest`. Accepts `count`, `area`, `spacing`, `species`, `variants`, `scale`, `seed`, `quality`, `height(x, z)` for uneven ground, `keep(x, z)` and `clearings` for paths and gaps, `placements` for exact positions, and `results`. An entry of `species` can also set `age`, `variants`, `scale`, and `params`. |
+| `forest.object`<br>`forest.update(dt, camera, time)` | The `THREE.Group` to add to your scene. `update` culls, picks the detail, and advances wind and seasons. Call it once per frame. |
+| `forest.scatter(options)` | Places the trees again, with another count or area for example. Nothing is grown, so it is quick. |
+| `forest.setWind(options)`<br>`forest.setSeason(0..1)`<br>`forest.setYear(0..1)`<br>`forest.playYear(seconds, { from, loop })` | Work as on a `Tree`. Gusts travel through the forest, and each tree is a few days early or late. Leaves fall only while a time of year is set. |
+| `forest.aimShadow(light, camera)` | Moves the shadow of a directional light along with the camera. Trees farther away keep a soft shadow on the ground. Call it before `update`. |
+| `forest.prepare(renderer)` | Draws the pictures for far trees right away instead of one per frame at the start. |
+| `forestTrees(options, quality)` | The trees to grow for these options, as `{ params }`. Also in `canopyforge/core`. |
+| `forest.getStats()`<br>`forest.dispose()` | Trees in view, meshes, pictures, triangles, and draw calls; frees everything. |
+
+`weather.add(forest)` works as for a tree and needs level ground at height 0.
+
 ## Quality levels
 
 Triangles and leaves are for the default 40-year-old sycamore. The other columns are upper limits.
@@ -212,11 +256,21 @@ Triangles and leaves are for the default 40-year-old sycamore. The other columns
 
 `QUALITY_BUDGET[quality].shadowMap` gives a suggested shadow map size. The library does not set up lights or shadows for you.
 
+Forests have their own limits, in `FOREST_BUDGET`. The triangles are for all tree meshes in view, without shadows:
+
+| Quality | Triangles | Different trees | Range of sharp shadows |
+| --- | --- | --- | --- |
+| `mobile` | 170 k | 3 | 26 m |
+| `low` | 420 k | 4 | 36 m |
+| `medium` | 1.2 M | 5 | 48 m |
+| `high` | 3 M | 6 | 64 m |
+
 ## Demo
 
 The [live demo](https://dodosann2024.github.io/canopyforge/) is a small tree editor with species presets, growth playback, a searchable parameter panel, a wind timeline, seasons, and weather. The interface starts in Simplified Chinese and can be switched to English.
 
 - **Weather** has the four seasons, a time-of-year slider, rain, and snow. Open it directly with [`?panel=weather`](https://dodosann2024.github.io/canopyforge/?panel=weather).
+- **Forest**, the switch above the picture, shows 50 to 1,000 trees with frame rate, triangles, and draw calls. Open it directly with [`?forest=500`](https://dodosann2024.github.io/canopyforge/?forest=500).
 - On touch screens, one finger orbits and two fingers zoom and pan. Phones start at `mobile`, tablets at `low`, and other devices at `medium`. Add `?quality=high`, for example, to override this.
 - The demo saves settings as `.canopy` files and exports the resting tree as GLB. Both belong to the demo and are not part of the library API.
 

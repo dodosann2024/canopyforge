@@ -20,6 +20,7 @@ CanopyForge は MIT ライセンスの JavaScript ライブラリです。樹木
 - **落ち葉。** 葉はついていた場所から離れ、風に舞いながら流され、地面に降り積もります。強い突風が吹くと早く散ります。
 - **雪。** 雪片は風に流されます。枝に積もった雪は枝をたわませ、突風で振り落とされます。地面の雪は実際に厚みを増し、ゆっくり解けていきます。
 - **雨と水たまり。** 霧雨から豪雨まで調整できます。樹皮、葉、土は濡れて暗くなり、くぼみに水たまりができます。水たまりは木と空を映して波紋を広げ、やがて乾きます。
+- **森。** 育てた数本の木をもとに、1 つのシーンに数百本を描画します。近くの木は複数の詳細度を持つメッシュ、遠くの木は平面の画像で、風・四季・天気はすべての木に作用します。
 - **品質レベル。** `mobile`、`low`、`medium`、`high` で変わるのは描画の細かさだけで、木の形は変わりません。
 - **モバイル。** `mobile` レベルはスマートフォン向けです。デモには、スマートフォンとタブレット専用のタッチ操作レイアウトがあります。
 
@@ -131,6 +132,34 @@ weather.renderReflections(renderer, scene, camera); // 任意：水たまりに�
 renderer.render(scene, camera);
 ```
 
+### 森
+
+![500 本の木からなる森](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/forest.jpg)
+
+`createForest` は数種類の木を育て、それぞれを何度も描画します。1 本ごとに大きさ、向き、色合い、揺れ方が異なります。上の例の続きです。
+
+```js
+import { createForest } from "canopyforge";
+
+const forest = createForest({
+  count: 500,
+  area: 210, // 正方形の一辺（メートル）。[幅, 奥行き] や { radius } も可
+  species: [{ species: "sycamore", weight: 3 }, "birch", "pine"],
+  quality: "medium",
+});
+scene.add(forest.object);
+forest.setYear(0.8); // 任意
+weather.add(forest); // 任意
+
+// アニメーションループ内で、カメラを動かした後に：
+forest.aimShadow(sun, camera); // 任意：カメラ付近のくっきりした影
+forest.update(dt, camera, time);
+```
+
+`createForest` は 0.1.1 より後に追加されました。次のリリースまでは、上記の方法で GitHub からインストールしてください。
+
+詳細度は距離に応じて下がり、三角形の予算内に収まるよう調整されます。そのため 1,000 本でも描画の負荷は 200 本とほぼ同じです。木を育てるには数秒かかります。ページを止めたくない場合は、`forestTrees(options, quality)` が返す木を Worker で育て、結果を同じ順序で `results` として `createForest` に渡してください。
+
 ### シミュレーションのみ
 
 ```js
@@ -199,6 +228,21 @@ console.log(result.height, result.nodeCount);
 
 天気は徐々に変化し、すべてが乾いて晴れると自動的に停止します。シーンの照明や背景は変更しないため、暗くする場合は `weather.state` を参照して調整してください。
 
+### 森
+
+| 呼び出し | 説明 |
+| --- | --- |
+| `createForest(options)` | `Forest` を返します。`count`、`area`、`spacing`、`species`、`variants`、`scale`、`seed`、`quality` のほか、起伏のある地面には `height(x, z)`、道や空き地には `keep(x, z)` と `clearings`、正確な位置の指定には `placements`、さらに `results` を渡せます。`species` の各項目には `age`、`variants`、`scale`、`params` も指定できます。 |
+| `forest.object`<br>`forest.update(dt, camera, time)` | シーンに追加する `THREE.Group`。`update` は視野外の木を除き、詳細度を選び、風と季節を進めます。毎フレーム 1 回呼び出します。 |
+| `forest.scatter(options)` | 本数や広さを変えるなどして、木を配置し直します。木を育て直さないので高速です。 |
+| `forest.setWind(options)`<br>`forest.setSeason(0..1)`<br>`forest.setYear(0..1)`<br>`forest.playYear(seconds, { from, loop })` | `Tree` と同じように使えます。突風は森の中を順に通り抜け、季節の進み方は木ごとに数日ずれます。葉が落ちるのは、1 年の中の時点を設定している間だけです。 |
+| `forest.aimShadow(light, camera)` | 平行光源の影をカメラに合わせて動かします。遠くの木の下にも柔らかい影が残ります。`update` の前に呼び出してください。 |
+| `forest.prepare(renderer)` | 遠くの木に使う画像を、開始時に 1 フレームに 1 枚ずつではなく、すぐに描画します。 |
+| `forestTrees(options, quality)` | この設定で育てる必要のある木を `{ params }` の形で返します。`canopyforge/core` にもあります。 |
+| `forest.getStats()`<br>`forest.dispose()` | 視野内の木、メッシュ、画像、三角形、ドローコールの数を返します。すべてのリソースを解放します。 |
+
+`weather.add(forest)` は 1 本の木と同じように使えます。地面は水平で、高さ 0 である必要があります。
+
 ## 品質レベル
 
 三角形数と葉の枚数は、既定の樹齢 40 年のスズカケノキの値です。その他の列は上限を示します。
@@ -212,11 +256,21 @@ console.log(result.height, result.nodeCount);
 
 `QUALITY_BUDGET[quality].shadowMap` で推奨シャドウマップサイズを取得できます。照明と影は自分で設定してください。
 
+森には専用の上限があり、`FOREST_BUDGET` で確認できます。三角形数は視野内のすべての木のメッシュの合計で、影は含みません。
+
+| 品質 | 三角形 | 異なる木の数 | くっきりした影の範囲 |
+| --- | --- | --- | --- |
+| `mobile` | 17 万 | 3 | 26 m |
+| `low` | 42 万 | 4 | 36 m |
+| `medium` | 120 万 | 5 | 48 m |
+| `high` | 300 万 | 6 | 64 m |
+
 ## デモ
 
 [ライブデモ](https://dodosann2024.github.io/canopyforge/)は小さな樹木エディターです。樹種プリセット、成長の再生、検索できるパラメーターパネル、風のタイムライン、四季、天気を備えています。画面は簡体字中国語で始まり、英語に切り替えられます。
 
 - **Weather**（天気）パネルには、四季、一年の時期を選ぶスライダー、雨、雪があります。[`?panel=weather`](https://dodosann2024.github.io/canopyforge/?panel=weather) で直接開けます。
+- 画面上部の**森**（Forest）スイッチで、50〜1,000 本の木と、フレームレート、三角形数、ドローコール数を表示できます。[`?forest=500`](https://dodosann2024.github.io/canopyforge/?forest=500) で直接開けます。
 - タッチ画面では、1 本指で回転、2 本指でズームと平行移動ができます。既定の品質は、スマートフォンが `mobile`、タブレットが `low`、その他の端末が `medium` です。`?quality=high` のように URL で指定することもできます。
 - デモでは、設定を `.canopy` ファイルに保存したり、静止状態の木を GLB で書き出したりできます。どちらもデモの機能で、ライブラリの API には含まれません。
 

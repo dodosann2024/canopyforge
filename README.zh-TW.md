@@ -20,6 +20,7 @@ CanopyForge 是採用 MIT 授權的 JavaScript 函式庫。它會先模擬樹木
 - **落葉。** 葉片從原本生長的位置脫落，隨風翻飛飄移，最後落到地面。強陣風會讓葉子提早掉落。
 - **雪。** 雪花隨風飄移。積雪會壓彎枝條，直到被陣風抖落；地面積雪具有真實的厚度，並會慢慢融化。
 - **雨與水窪。** 雨勢可從毛毛雨一路調到暴雨。雨水會讓樹皮、樹葉與泥土的顏色變深，並在低窪處積成水窪。水窪會倒映樹木與天空、泛起漣漪，雨停後逐漸乾涸。
+- **森林。** 用少數幾棵長成的樹，在同一場景中繪製數百棵樹。近處的樹是具有多級細節的網格，遠處的樹是平面影像，風、四季和天氣對它們全部有效。
 - **畫質等級。** `mobile`、`low`、`medium`、`high` 只改變繪製的精細程度，不會改變樹的形狀。
 - **行動裝置。** `mobile` 等級專為手機設計；展示頁面也為手機與平板提供專屬的觸控版面。
 
@@ -131,6 +132,34 @@ weather.renderReflections(renderer, scene, camera); // 選用：讓水窪倒映�
 renderer.render(scene, camera);
 ```
 
+### 森林
+
+![500 棵樹的森林](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/forest.jpg)
+
+`createForest` 先生成幾棵不同的樹，再把每棵重複繪製多次，每一份都有自己的大小、朝向、色調和擺動。接續上面的範例：
+
+```js
+import { createForest } from "canopyforge";
+
+const forest = createForest({
+  count: 500,
+  area: 210, // 正方形邊長（公尺），也可以是 [寬, 深] 或 { radius }
+  species: [{ species: "sycamore", weight: 3 }, "birch", "pine"],
+  quality: "medium",
+});
+scene.add(forest.object);
+forest.setYear(0.8); // 選用
+weather.add(forest); // 選用
+
+// 在動畫迴圈中，移動相機之後：
+forest.aimShadow(sun, camera); // 選用：相機附近的清晰陰影
+forest.update(dt, camera, time);
+```
+
+`createForest` 在 0.1.1 版之後才加入。下個版本發布之前，請依上文的方法從 GitHub 安裝。
+
+細節隨距離降低，並保持在三角形預算之內，因此繪製 1,000 棵樹的開銷與 200 棵相近。生成樹木需要幾秒鐘。若不想讓頁面卡住，可以在 Worker 中生成 `forestTrees(options, quality)` 列出的樹，再依相同順序透過 `results` 傳給 `createForest`。
+
 ### 只執行模擬
 
 ```js
@@ -199,6 +228,21 @@ console.log(result.height, result.nodeCount);
 
 天氣會逐漸變化，等一切變乾、放晴後便自動關閉。它不會更動你的燈光或背景，你可以依據 `weather.state` 自行調暗。
 
+### 森林
+
+| 呼叫 | 用途 |
+| --- | --- |
+| `createForest(options)` | 傳回 `Forest`。可傳入 `count`、`area`、`spacing`、`species`、`variants`、`scale`、`seed`、`quality`；用 `height(x, z)` 配合起伏的地面，用 `keep(x, z)` 和 `clearings` 留出道路和空地，用 `placements` 指定準確位置，以及 `results`。`species` 中的每一項還可以設定 `age`、`variants`、`scale` 和 `params`。 |
+| `forest.object`<br>`forest.update(dt, camera, time)` | 要加入場景的 `THREE.Group`。`update` 負責剔除視野外的樹、選擇細節等級，並推進風和四季。每幀呼叫一次。 |
+| `forest.scatter(options)` | 重新布置樹木，例如改變數量或面積。不會重新生成樹，所以很快。 |
+| `forest.setWind(options)`<br>`forest.setSeason(0..1)`<br>`forest.setYear(0..1)`<br>`forest.playYear(seconds, { from, loop })` | 用法與 `Tree` 相同。陣風會依序吹過森林，每棵樹的時節略有早晚。只有設定了一年中的時刻，樹葉才會飄落。 |
+| `forest.aimShadow(light, camera)` | 讓平行光的陰影跟隨相機移動。更遠的樹在地面上仍有柔和的陰影。請在 `update` 之前呼叫。 |
+| `forest.prepare(renderer)` | 立即繪製遠處樹木所用的影像，而不是在開始時每幀繪製一張。 |
+| `forestTrees(options, quality)` | 這些選項需要生成的樹，形式為 `{ params }`。`canopyforge/core` 中也有。 |
+| `forest.getStats()`<br>`forest.dispose()` | 傳回視野內的樹、網格、影像、三角形和繪製呼叫的數量；釋放全部資源。 |
+
+`weather.add(forest)` 的用法與單棵樹相同，要求地面水平且高度為 0。
+
 ## 畫質等級
 
 三角形與葉片數量以預設的 40 年樹齡懸鈴木為準，其餘各欄為上限。
@@ -212,11 +256,21 @@ console.log(result.height, result.nodeCount);
 
 `QUALITY_BUDGET[quality].shadowMap` 提供建議的陰影貼圖尺寸。燈光與陰影需由你自行設定。
 
+森林有單獨的上限，見 `FOREST_BUDGET`。三角形數量指視野內所有樹木網格的總和，不含陰影：
+
+| 畫質 | 三角形 | 不同的樹 | 清晰陰影範圍 |
+| --- | --- | --- | --- |
+| `mobile` | 17 萬 | 3 | 26 m |
+| `low` | 42 萬 | 4 | 36 m |
+| `medium` | 120 萬 | 5 | 48 m |
+| `high` | 300 萬 | 6 | 64 m |
+
 ## 展示
 
 [線上展示](https://dodosann2024.github.io/canopyforge/)是一個小型樹木編輯器，提供預設樹種、生長重播、可搜尋的參數面板、風力時間軸、四季與天氣。介面預設為簡體中文，可切換為英文。
 
 - **天氣**面板包含四季按鈕、一年中的時間滑桿、雨與雪。可透過 [`?panel=weather`](https://dodosann2024.github.io/canopyforge/?panel=weather) 直接開啟。
+- 畫面上方的**森林**開關可以顯示 50 到 1,000 棵樹，以及幀率、三角形和繪製呼叫數量。可透過 [`?forest=500`](https://dodosann2024.github.io/canopyforge/?forest=500) 直接開啟。
 - 在觸控螢幕上，單指旋轉，雙指縮放與平移。手機預設使用 `mobile`，平板預設使用 `low`，其他裝置預設使用 `medium`。可在網址後方加上參數來指定，例如 `?quality=high`。
 - 展示程式可將設定儲存為 `.canopy` 檔案，並將靜止狀態的樹匯出為 GLB。這兩項功能屬於展示程式，不包含在函式庫的 API 中。
 
