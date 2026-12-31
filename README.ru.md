@@ -1,0 +1,241 @@
+[English](README.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Français](README.fr.md) | [Español](README.es.md) | [Русский](README.ru.md)
+
+# CanopyForge
+
+[![npm](https://img.shields.io/npm/v/canopyforge)](https://www.npmjs.com/package/canopyforge)
+
+Процедурные деревья для Three.js: растут год за годом, гнутся на ветру и встречают смену сезонов, снег и дождь.
+
+![Одно дерево весной, летом, осенью и зимой](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/hero.jpg)
+
+**[Открыть онлайн-демо](https://dodosann2024.github.io/canopyforge/)**
+
+CanopyForge — это библиотека JavaScript с лицензией MIT. Она моделирует рост дерева и выводит результат как обычный объект Three.js, который можно добавить в свою сцену. Моделирование роста работает и без рендерера, например в воркере или в Node.js. Редактор в этом репозитории — демо, построенное на основе библиотеки.
+
+## Возможности
+
+- **Рост.** Почки соперничают за свет, затенённые ветви отмирают, древесина утолщается с каждым годом. Одинаковые параметры и начальное значение (`seed`) всегда дают одно и то же дерево. Есть готовые наборы параметров для платана, дуба, сосны, берёзы и ивы.
+- **Ветер.** Ствол и ветви раскачиваются на пружинах, тонкие веточки изгибаются дугой, а каждый лист трепещет вокруг своего черешка. Можно задать постоянный ветер или воспроизвести временную шкалу с порывами.
+- **Времена года и жизнь листа.** У каждого листа свои сроки: он появляется из почки, раскрывается, растёт, желтеет, становится оранжевым или красным, засыхает и опадает. Можно остановить любой момент года или запустить весь год. Сосны остаются зелёными.
+- **Листопад.** Листья отрываются там, где росли, кружатся, летят по ветру и ложатся на землю. Сильные порывы срывают их раньше срока.
+- **Снег.** Хлопья сносит ветром. Снег копится на ветвях и пригибает их, пока его не стряхнёт порыв. На земле он образует слой настоящей толщины и постепенно тает.
+- **Дождь и лужи.** От мороси до ливня: дождь делает кору, листья и почву темнее. Лужи собираются в низинах, отражают дерево и небо, покрываются рябью и затем высыхают.
+- **Уровни качества.** `mobile`, `low`, `medium` и `high` меняют детальность отрисовки, но не форму дерева.
+- **Мобильные устройства.** Уровень `mobile` рассчитан на телефоны, а у демо есть отдельный сенсорный интерфейс для телефонов и планшетов.
+
+## Галерея
+
+Все изображения получены с помощью библиотеки и демо из этого репозитория. Анимации ускорены или сокращены.
+
+| Рост | Ветер |
+| --- | --- |
+| ![Рост](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/growth.webp) | ![Ветер](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/wind.webp) |
+| **Год из жизни листвы** | **Осенний листопад** |
+| ![Год из жизни листвы](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/year.webp) | ![Осенний листопад](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/leaves.webp) |
+| **Снег накапливается, затем его стряхивает порыв** | **Дождь, лужи и высыхание** |
+| ![Снег накапливается, затем его стряхивает порыв](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/snow.webp) | ![Дождь, лужи и высыхание](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/rain.webp) |
+
+| Платан, 40 лет | Вид скелета | Буря, 30 м/с |
+| --- | --- | --- |
+| ![Платан, 40 лет](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/mature.jpg) | ![Вид скелета](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/skeleton.jpg) | ![Буря, 30 м/с](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/storm.jpg) |
+| **Раскрываются почки** | **Октябрь** | **Снег на ветвях и земле** |
+| ![Раскрываются почки](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/buds.jpg) | ![Октябрь](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/october.jpg) | ![Снег на ветвях и земле](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/winter.jpg) |
+| **Ливень** | **Отражение дерева в луже** | **Демо на компьютере** |
+| ![Ливень](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/downpour.jpg) | ![Отражение дерева в луже](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/puddles.jpg) | ![Демо на компьютере](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/editor.jpg) |
+
+Демо на экране размером с телефон:
+
+<p>
+  <img src="https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/phone.jpg" width="260" alt="Демо на телефоне">
+  <img src="https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/phone-weather.jpg" width="260" alt="Панель погоды на телефоне">
+</p>
+
+## Установка
+
+```bash
+npm install canopyforge three
+```
+
+Можно также установить последнюю версию `main` с GitHub; в этом случае библиотека собирается во время установки:
+
+```bash
+npm install github:dodosann2024/canopyforge three
+```
+
+`three` — одноранговая зависимость (peer dependency) версии 0.160 или новее; при разработке используется 0.188. Пакет поставляется только в формате ESM и содержит объявления типов TypeScript.
+
+## Быстрый старт
+
+```js
+import * as THREE from "three";
+import { createTree } from "canopyforge";
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+document.body.append(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9fb4cc);
+scene.add(new THREE.HemisphereLight(0xcfe0f5, 0x6b5d48, 1.5));
+const sun = new THREE.DirectionalLight(0xfff2dd, 3);
+sun.position.set(15, 30, 20);
+scene.add(sun);
+
+const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 300);
+camera.position.set(0, 7, 42);
+camera.lookAt(0, 9.5, 0);
+
+const tree = createTree({ species: "sycamore", quality: "medium" });
+tree.setWind({ direction: [1, 0, 0.25], strength: 8 }); // скорость ветра, м/с
+tree.playGrowth(8); // лет в секунду
+scene.add(tree.object);
+
+let last = 0;
+renderer.setAnimationLoop((ms) => {
+  const time = ms / 1000;
+  tree.update(time - last, time);
+  last = time;
+  renderer.render(scene, camera);
+});
+```
+
+`tree.object` — это `THREE.Group`, поэтому его можно перемещать, вращать и масштабировать. В одной сцене может быть несколько деревьев, у каждого свой ветер и своя листва. Когда дерево больше не нужно, вызовите `tree.dispose()`.
+
+### Времена года и погода
+
+Обе возможности выключены, пока вы их не используете. Продолжение примера выше:
+
+```js
+import { createWeather } from "canopyforge";
+
+tree.playYear(60); // один год за минуту
+tree.setYear(0.82); // или остановить момент: 0 — 1 января, 0.82 — конец октября
+
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(200, 200),
+  new THREE.MeshStandardMaterial({ color: 0x6b6152 }),
+);
+ground.rotation.x = -Math.PI / 2;
+scene.add(ground);
+
+const weather = createWeather({ quality: "medium" });
+scene.add(weather.object);
+weather.add(tree);
+weather.addGround(ground.material); // необязательно: лужи и снег на земле
+weather.set({ rain: 0.8 }); // или { snow: 0.8, temperature: -3 }
+
+// В цикле анимации:
+weather.update(dt, camera);
+tree.update(dt, time);
+weather.renderReflections(renderer, scene, camera); // необязательно: лужи отражают сцену
+renderer.render(scene, camera);
+```
+
+### Только моделирование
+
+```js
+import { growTree, defaultParams } from "canopyforge/core";
+
+const result = growTree({ ...defaultParams("oak"), age: 25, seed: 7 });
+console.log(result.height, result.nodeCount);
+```
+
+`canopyforge/core` не импортирует Three.js.
+
+## API
+
+### Рост
+
+| Вызов | Что делает |
+| --- | --- |
+| `growTree(params)` | Выращивает дерево. Возвращает скелет ветвей, облиственные побеги, высоту по годам и габариты в плоских типизированных массивах. |
+| `sampleGrowth(result, year)` | Положения узлов, радиусы и высота в любой момент роста. `year` может быть дробным. |
+| `defaultParams(species)` | Набор параметров для `"sycamore"` (платан), `"oak"` (дуб), `"pine"` (сосна), `"birch"` (берёза) или `"willow"` (ива). |
+
+Модель роста — расширенная модель Борхерта — Хонды по работе Palubicki и др. (2009). Форма кроны, скопления листвы и голые внутренние ветви возникают из соперничества за свет, а не из заданного контура.
+
+### Дерево
+
+| Вызов | Что делает |
+| --- | --- |
+| `createTree(options)` | Выращивает дерево и возвращает `Tree`. Принимает `species`, `quality`, `bark` и любые параметры роста, например `age` или `seed`. |
+| `Tree.fromResult(result, options)` | Создаёт `Tree` из результата, полученного в другом месте, например в воркере. |
+| `tree.object` | Объект `THREE.Group`, который нужно добавить в сцену. |
+| `tree.update(dt, time)` | Продвигает рост, ветер и движение листьев. Вызывайте один раз за кадр, время — в секундах. |
+| `tree.playGrowth(yearsPerSecond)`<br>`tree.setGrowthTime(year)` | Воспроизводит рост с начала или показывает дерево в заданном возрасте. |
+| `tree.setWind({ direction, strength, curve, time, enabled })` | Задаёт направление ветра и постоянную скорость в м/с или воспроизводит кривую порывов. `defaultWindClip()` возвращает пример такой кривой. |
+| `tree.setSeason(0..1)`<br>`tree.setLeafFall({ enabled, mode, rate, gustThreshold })` | Простая осень без календаря: окрашивает листья и управляет их опаданием. `mode` — `"occasional"` (изредка) или `"autumn"` (осенний листопад). |
+| `tree.regrowFoliage()`<br>`tree.defoliateToSeason()` | Возвращает все листья или сразу сбрасывает столько, сколько соответствует текущему сезону. |
+| `tree.setDisplay("leafy" \| "skeleton")` | Показывает дерево с листвой или только скелет. |
+| `tree.nodePositions()`<br>`tree.getStats()` | Положения ветвей с учётом текущего изгиба на ветру; возраст, высота, число треугольников и листьев. |
+| `tree.ready` | Promise, который выполняется после загрузки изображений коры. Дерево можно рисовать и до этого. |
+| `tree.releasePlayback()` | Освобождает память, нужную только для воспроизведения роста. Более ранний возраст показать уже нельзя. |
+| `tree.dispose()` | Освобождает геометрию, материалы и текстуры. |
+
+### Времена года
+
+| Вызов | Что делает |
+| --- | --- |
+| `tree.setYear(0..1)` | Показывает дерево в заданный момент года. `null` выключает режим и возвращает летнюю листву. |
+| `tree.playYear(seconds, { from, loop })`<br>`tree.pauseYear()` | Запускает год или ставит его на паузу. `seconds` — длительность одного года. |
+| `tree.getYear()`<br>`tree.isYearPlaying` | Текущий момент года и признак воспроизведения. |
+| `seasonWeather(time)`<br>`seasonTemperature(time)` | Типичные для этого времени года дождь, снег и ветер, а также температура в °C. |
+
+Пока задан момент года, `setSeason` и `setLeafFall` не действуют.
+
+### Погода
+
+| Вызов | Что делает |
+| --- | --- |
+| `createWeather({ quality, rain, snow, temperature, pace })` | Возвращает `Weather`. Добавьте `weather.object` в сцену. |
+| `weather.add(tree)`<br>`weather.remove(tree)` | Включает действие погоды на дерево или отключает его. |
+| `weather.addGround(material)` | Позволяет стандартному материалу Three.js намокать, собирать лужи и покрываться снегом. Земля должна быть ровной и лежать на высоте 0. |
+| `weather.set({ rain, snow, temperature, pace })` | Дождь и снег от 0 до 1. `temperature` в °C управляет таянием, `pace` ускоряет все изменения. |
+| `weather.update(dt, camera)` | Продвигает погоду. Вызывайте до `tree.update`. |
+| `weather.renderReflections(renderer, scene, camera)` | Рисует отражения в лужах. Вызывайте непосредственно перед отрисовкой сцены. Без этого в лужах видны небо и приблизительные силуэты деревьев. |
+| `weather.state`<br>`weather.light` | Текущие дождь, снег, влажность, лужи и снежный покров; цвета неба для отражений и хлопьев. |
+| `weather.reset(state)` | Сразу переходит к состоянию, например `{ snowCover: 0.8 }`. |
+| `weather.setQuality(quality)`<br>`weather.dispose()` | Меняет количество хлопьев и капель; освобождает все ресурсы. |
+
+Погода меняется постепенно и отключается сама, когда всё высохло и прояснилось. Она не меняет освещение и фон сцены; чтобы приглушить их, используйте `weather.state`.
+
+## Уровни качества
+
+Число треугольников и листьев указано для платана возрастом 40 лет, который создаётся по умолчанию. Остальные столбцы — верхние пределы.
+
+| Качество | Треугольники | Листья | Листья в воздухе | Хлопья снега | Капли дождя | Размер отражения | Назначение |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `mobile` | 0,76 млн | 259 тыс. | 1000 | 2600 | 2200 | 320 px | Телефоны |
+| `low` | 1,5 млн | 432 тыс. | 3500 | 6500 | 5500 | 448 px | Планшеты и слабые GPU |
+| `medium` | 2,8 млн | 778 тыс. | 6800 | 13 000 | 12 000 | 640 px | Компьютеры (по умолчанию) |
+| `high` | 8,5 млн | 1,56 млн | 12 000 | 24 000 | 22 000 | 1024 px | Статичные кадры, крупные планы, мощные GPU |
+
+`QUALITY_BUDGET[quality].shadowMap` подсказывает размер карты теней. Свет и тени библиотека за вас не настраивает.
+
+## Демо
+
+[Онлайн-демо](https://dodosann2024.github.io/canopyforge/) — небольшой редактор деревьев: готовые породы, воспроизведение роста, панель параметров с поиском, временная шкала ветра, времена года и погода. Интерфейс открывается на упрощённом китайском, его можно переключить на английский.
+
+- На панели **Weather** (погода) собраны четыре времени года, ползунок момента года, дождь и снег. Её можно открыть сразу: [`?panel=weather`](https://dodosann2024.github.io/canopyforge/?panel=weather).
+- На сенсорном экране один палец вращает вид, два — масштабируют и сдвигают его. Телефоны начинают с уровня `mobile`, планшеты — с `low`, остальные устройства — с `medium`. Чтобы выбрать другой уровень, добавьте к адресу, например, `?quality=high`.
+- Демо сохраняет настройки в файлы `.canopy` и экспортирует дерево в состоянии покоя в GLB. Обе функции относятся к демо и не входят в API библиотеки.
+
+## Разработка
+
+```bash
+git clone https://github.com/dodosann2024/canopyforge.git
+cd canopyforge
+npm install
+npm run dev        # запустить демо локально
+npm test           # запустить тесты
+npm run build      # собрать библиотеку и демо
+npm run pack:check # установить собранный пакет в пустой проект
+```
+
+Используйте Node.js 22 или новее. При каждом push в `main` демо разворачивается на GitHub Pages.
+
+`node scripts/previews.mjs` заново создаёт изображения в `docs/preview`. Нужны Chrome, ffmpeg и `playwright-core`. Порядок выпуска описан в [docs/publishing.md](docs/publishing.md) (на английском).
+
+## Лицензия
+
+[MIT](LICENSE). Текстура коры в составе пакета взята с Poly Haven (CC0). Текстуры листьев создаются кодом. См. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
