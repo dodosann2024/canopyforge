@@ -17,6 +17,7 @@ import type { GrowReply } from "../core/growWorker";
 import { NARROW, readDevice } from "./device";
 import { I18n } from "./i18n";
 import { svgIcon } from "./icons";
+import { WeatherPanel } from "./weatherPanel";
 import { dragGust, hitGust, touchScale, type WindHit, type WindPlot } from "./windTouch";
 
 type NumKey = Exclude<keyof TreeParams, "species" | "leafForm">;
@@ -90,6 +91,7 @@ export function startApp(root: HTMLElement): void {
   /** Phone and tablet layout. Desktop windows get it too once they are too small for the full one. */
   let compact = device.touch || narrow.matches;
   let sheetOpen = false;
+  let tab = "details";
   let drag: null | { kind: "gust" | "scrub"; id?: string; ox: number; oy: number } = null;
   const logs: string[] = [];
 
@@ -110,10 +112,12 @@ export function startApp(root: HTMLElement): void {
         <aside class="side">
           <div class="tabs">
             <button data-tab="details" class="active"></button>
+            <button data-tab="weather"></button>
             <button data-tab="log"></button>
             <button class="sheet-close" id="sheetClose">${svgIcon("close")}</button>
           </div>
           <div class="panel" id="details"></div>
+          <div class="panel wx hidden" id="weather"></div>
           <div class="panel log hidden" id="log"></div>
         </aside>
       </div>
@@ -137,6 +141,12 @@ export function startApp(root: HTMLElement): void {
 
   const viewportEl = root.querySelector("#viewport") as HTMLElement;
   const viewport = new Viewport(viewportEl, { lite: device.touch });
+  const weather = new WeatherPanel(root.querySelector("#weather") as HTMLElement, viewport, i18n, () => {
+    // The seasons bring their own autumn.
+    autumnOn = false;
+    viewport.setLeafFall(true, "occasional");
+    syncTools();
+  });
   let worker: Worker | null = null;
 
   const $ = <T extends HTMLElement>(sel: string) => root.querySelector(sel) as T;
@@ -287,7 +297,7 @@ export function startApp(root: HTMLElement): void {
         ["leafy", () => setLeafy(true)],
         ["skeleton", () => setLeafy(false)],
       ]],
-      ["window", [["details", () => showTab("details")], ["log", () => showTab("log")]]],
+      ["window", [["details", () => showTab("details")], ["weather", () => showTab("weather")], ["log", () => showTab("log")]]],
       ["help", [["help", showHelp]]],
     ];
     const help: [string, () => void] = ["help", showHelp];
@@ -295,7 +305,8 @@ export function startApp(root: HTMLElement): void {
     $("#menubar").innerHTML =
       menus.map(([name]) => `<div class="menu" data-menu="${name}"><button${name === "menu" ? ` aria-label="${i18n.t("menu")}">${svgIcon("menu")}` : `>${i18n.t(name)}`}</button><div class="menu-pop"></div></div>`).join("") +
       (compact
-        ? `<span class="title" id="title"></span><button class="sheet-btn" id="sheetBtn">${svgIcon("sliders")}<span>${i18n.t("details")}</span></button>`
+        ? `<span class="title" id="title"></span><button class="sheet-btn" id="weatherBtn" aria-label="${i18n.t("weather")}">${svgIcon("weather")}<span>${i18n.t("weather")}</span></button>` +
+          `<button class="sheet-btn" id="sheetBtn">${svgIcon("sliders")}<span>${i18n.t("details")}</span></button>`
         : `<button class="tool" id="langBtn" style="margin-left:auto">${i18n.t("lang")}</button>` +
           `<span class="doc-name">${doc.name}</span>`);
     for (const [name, items] of menus) {
@@ -308,8 +319,10 @@ export function startApp(root: HTMLElement): void {
         });
       });
     }
-    if (compact) $("#sheetBtn").addEventListener("click", () => openSheet(!sheetOpen));
-    else $("#langBtn").addEventListener("click", switchLang);
+    if (compact) {
+      $("#sheetBtn").addEventListener("click", () => toggleSheet("details"));
+      $("#weatherBtn").addEventListener("click", () => toggleSheet("weather"));
+    } else $("#langBtn").addEventListener("click", switchLang);
     $("#sheetClose").setAttribute("aria-label", i18n.t("close"));
     openSheet(sheetOpen);
     syncTitle();
@@ -349,11 +362,13 @@ export function startApp(root: HTMLElement): void {
         if (id === "wind") { windOn = !windOn; viewport.setWindEnabled(windOn); }
         if (id === "blur") { blurOn = !blurOn; viewport.setMotionBlur(blurOn); }
         if (id === "autumn") {
+          weather.leaveSeasons();
           autumnOn = !autumnOn;
           viewport.setLeafFall(true, autumnOn ? "autumn" : "occasional");
           viewport.setSeason(autumnOn ? 0.82 : 0);
         }
         if (id === "regrow") {
+          weather.leaveSeasons();
           autumnOn = false;
           viewport.regrowFoliage();
           viewport.setLeafFall(true, "occasional");
@@ -364,13 +379,14 @@ export function startApp(root: HTMLElement): void {
     });
 
     root.querySelectorAll(".tabs [data-tab]").forEach((btn) => {
-      const tab = (btn as HTMLElement).dataset.tab!;
-      btn.textContent = i18n.t(tab);
-      btn.addEventListener("click", () => showTab(tab));
+      const id = (btn as HTMLElement).dataset.tab!;
+      btn.textContent = i18n.t(id);
+      btn.addEventListener("click", () => showTab(id));
     });
     $("#statusRight").textContent = i18n.t("hint");
     $("#stormLbl").textContent = i18n.t("storm");
     $("#windyLbl").textContent = i18n.t("windy");
+    weather.render();
     syncPlay();
     syncTools();
   }
@@ -395,7 +411,14 @@ export function startApp(root: HTMLElement): void {
   function openSheet(open: boolean): void {
     sheetOpen = open;
     root.querySelector(".shell")!.classList.toggle("sheet-open", open);
-    root.querySelector("#sheetBtn")?.setAttribute("aria-expanded", String(open));
+    root.querySelector("#sheetBtn")?.setAttribute("aria-expanded", String(open && tab !== "weather"));
+    root.querySelector("#weatherBtn")?.setAttribute("aria-expanded", String(open && tab === "weather"));
+  }
+
+  function toggleSheet(to: "details" | "weather"): void {
+    const showing = sheetOpen && (tab === "weather") === (to === "weather");
+    showTab(to);
+    openSheet(!showing);
   }
 
   function applyLayout(): void {
@@ -448,10 +471,13 @@ export function startApp(root: HTMLElement): void {
     root.querySelectorAll(".menu").forEach((m) => m.classList.remove("open"));
   }
 
-  function showTab(tab: string): void {
+  function showTab(next: string): void {
+    tab = next;
     root.querySelectorAll(".tabs [data-tab]").forEach((b) => b.classList.toggle("active", (b as HTMLElement).dataset.tab === tab));
     $("#details").classList.toggle("hidden", tab !== "details");
+    $("#weather").classList.toggle("hidden", tab !== "weather");
     $("#log").classList.toggle("hidden", tab !== "log");
+    openSheet(sheetOpen);
   }
 
   function setEnv(env: "studio" | "outdoor"): void {
@@ -884,6 +910,11 @@ export function startApp(root: HTMLElement): void {
     viewport.setSeason(Number(boot.get("season") ?? 0.85));
     if (boot.has("settle")) viewport.settleSeason();
   }
+  weather.boot(boot);
+  if (boot.get("panel") === "weather") {
+    showTab("weather");
+    openSheet(compact);
+  }
   log(`${i18n.t("app")} ready`);
 
   const capture = boot.has("capture");
@@ -910,6 +941,7 @@ export function startApp(root: HTMLElement): void {
     const windParam = new URLSearchParams(location.search).get("wind");
     const forcedWind = windParam == null ? Number.NaN : Number(windParam);
     const speed = windOn ? (Number.isFinite(forcedWind) ? Math.max(0, forcedWind) : windSpeedAt(doc.wind, windTime)) : 0;
+    weather.update();
     viewport.update(dt, time, playingGrowth ? 0 : speed, windTime);
     drawTimeline();
     if (Number.isFinite(forcedWind)) $("#windReadout").textContent = `${speed.toFixed(1)} m/s  ${windTime.toFixed(1)} / ${doc.wind.duration.toFixed(1)} s`;
