@@ -2,7 +2,7 @@
 
 Versions follow [semantic versioning](https://semver.org). Before 1.0, a new minor version may change existing behaviour. Such changes are listed under "When you upgrade".
 
-## 0.2.0 (unreleased)
+## 0.2.0 — 2027-01-02
 
 ### When you upgrade
 
