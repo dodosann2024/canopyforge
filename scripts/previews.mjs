@@ -39,7 +39,7 @@ ffmpeg(
   "-q:v", "3", join(out, "hero.jpg"),
 );
 
-for (const shot of shots.filter(({ name }) => !name.startsWith("hero-"))) {
+for (const shot of shots.filter(({ name }) => !/^(hero|species)-/.test(name))) {
   // libwebp stores every frame whole. libwebp_anim is no smaller and leaves stale blocks in the sky.
   if (!shot.seconds) ffmpeg("-i", drawn(shot), "-vf", "scale=900:-1:flags=lanczos", "-q:v", "4", join(out, `${shot.name}.jpg`));
   else ffmpeg("-i", drawn(shot), "-vf", "scale=480:-1:flags=lanczos", "-c:v", "libwebp", "-q:v", "45", "-compression_level", "6", "-loop", "0", join(out, `${shot.name}.webp`));
@@ -52,6 +52,22 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROME ?? "/usr/local/bin/google-chrome",
   args: (process.env.GL_FLAGS ?? "--use-gl=angle --use-angle=gl-egl --ignore-gpu-blocklist").split(" "),
 });
+// All species on one sheet, each under the name that the API uses.
+const sheet = await browser.newPage({ viewport: { width: 1824, height: 1424 } });
+const tiles = shots.filter(({ name }) => name.startsWith("species-")).map(({ name }) => {
+  const image = readFileSync(join(work, `${name}.jpg`)).toString("base64");
+  return `<figure style="background-image:url(data:image/jpeg;base64,${image})"><figcaption>${name.slice(8)}</figcaption></figure>`;
+});
+await sheet.setContent(`<style>
+  body { margin: 0; background: #f6f7f4; }
+  div { display: grid; gap: 8px; margin-bottom: 8px; grid: 500px 500px / repeat(4, 1fr); }
+  div + div { grid: 408px / repeat(5, 1fr); }
+  figure { margin: 0; position: relative; background-size: cover; background-position: center; }
+  figcaption { position: absolute; left: 12px; bottom: 12px; padding: 4px 11px; border-radius: 8px; background: #18201c; color: #fff; font: 19px monospace; }
+</style><div>${tiles.slice(0, 8).join("")}</div><div>${tiles.slice(8).join("")}</div>`, { waitUntil: "load" });
+await sheet.screenshot({ path: join(out, "species.jpg"), type: "jpeg", quality: 86 });
+await sheet.close();
+
 /** Open the demo, switch it to English and wait until the tree stands. */
 async function openDemo(options, query) {
   const page = await browser.newPage({ screen: options.viewport, ...options });

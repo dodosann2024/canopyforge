@@ -13,7 +13,7 @@ import { defaultParams } from "../core/params";
 import { EFFECT_BUDGET, QUALITY_BUDGET } from "../core/quality";
 import { buildWindRig } from "../core/rig";
 import { Rng, hashSeed } from "../core/rng";
-import { AUTUMN_LEAN, isEvergreen, wrapYear } from "../core/season";
+import { autumnLean, isEvergreen, wrapYear } from "../core/season";
 import { SPECIES } from "../core/species";
 import { SwaySolver } from "../core/sway";
 import type { GrowResult, Quality, SpeciesId, TreeParams, WindClip } from "../core/types";
@@ -23,15 +23,18 @@ import { buildFoliage, leafHinge, sprayTemplates, type FoliagePart } from "./fol
 import { LeafYear } from "./leafYear";
 import {
   addVelocity,
+  isHardy,
+  lookDefines,
   makeDepthMaterial,
   RIG_TEXTURE_WIDTH,
+  seasonTints,
   setFeature,
   setupMaterial,
   type LookUniforms,
   type RigUniforms,
   type VelocityUniforms,
 } from "./shaders";
-import { loadBarkTextures, makeLeafTexture, type BarkTextures } from "./textures";
+import { makeBlossomTexture, makeLeafTexture, speciesBark, type BarkTextures } from "./textures";
 import { TreeCover } from "./treeCover";
 import { buildWood, woodLight } from "./wood";
 
@@ -73,8 +76,8 @@ export interface TreeStats {
 
 /** Playback foliage is split into meshes covering this many years, so only the few in leaf are drawn. */
 const PAST_BAND = 4;
-/** Years from a shoot's birth until its last leaf has shrunk away during playback. */
-const PAST_LEAF_LIFE = 2.6;
+/** Years a shoot's last leaf needs to shrink away during playback. */
+const PAST_FADE = 0.6;
 
 /**
  * A procedural tree that can be added to an existing Three.js scene.
@@ -101,6 +104,9 @@ export class Tree {
   /** Switch each mesh to its share for shadows, and back. */
   private readonly coarse: [() => void, () => void][] = [];
   private readonly trunk: number;
+  private readonly hardy: boolean;
+  /** Height of the lowest foliage as a share of the tree. */
+  private readonly crownBase: number;
   private readonly woodTriangles: number;
   private readonly leafTotal: number;
   /** Leaves in the order they will drop: foliage part, and leaf slot within it. */
@@ -144,6 +150,8 @@ export class Tree {
     this.result = result;
     this.quality = quality;
     this.trunk = result.skeleton.radius[0];
+    this.hardy = isHardy(result.params.species);
+    this.crownBase = species.habit?.crownBase ?? 0.28;
     this.growthYear = result.age;
     this.object.name = "CanopyForgeTree";
     this.leafLength = (species.look.leafSize * budget.leafScale) / 0.8;
@@ -164,9 +172,10 @@ export class Tree {
       cfTwigs: { value: twigTexture },
       cfClock: { value: new THREE.Vector4(0, 0, result.age + 1, result.age) },
       cfWind: { value: this.windLocal },
-      cfYear: { value: new THREE.Vector4(0.5, isEvergreen(result.params.species) ? 1 : 0, AUTUMN_LEAN[result.params.species], 0) },
+      cfYear: { value: new THREE.Vector4(0.5, isEvergreen(result.params.species) ? 1 : 0, autumnLean(result.params.species), 0) },
       cfCover: { value: null },
       cfRain: { value: new THREE.Vector4() },
+      cfBlossom: { value: species.blossom ? makeBlossomTexture() : null },
     };
     this.look = {
       cfSeason: { value: 0 },
@@ -176,7 +185,7 @@ export class Tree {
       cfSky: { value: new THREE.Color(0.5, 0.55, 0.6) },
     };
 
-    const bark = options.bark ?? loadBarkTextures();
+    const bark = options.bark ?? speciesBark(result.params.species);
     if (!options.bark) this.owned.push(bark.map, ...(bark.normalMap ? [bark.normalMap] : []));
     this.ready = bark.ready ?? Promise.resolve();
     const leafTexture = makeLeafTexture(result.params.species);
@@ -199,6 +208,9 @@ export class Tree {
     setupMaterial(leafMaterial, "leaf", this.rig, this.look, view);
     const woodDepth = makeDepthMaterial("wood", this.rig, null);
     const leafDepth = makeDepthMaterial("leaf", this.rig, leafTexture);
+    const defines = lookDefines(result.params.species);
+    for (const material of [woodMaterial, leafMaterial, leafDepth]) material.defines = { ...material.defines, ...defines };
+    if (this.rig.cfBlossom.value) this.owned.push(this.rig.cfBlossom.value);
     this.owned.push(...this.jointTextures, twigTexture, leafTexture, woodMaterial, leafMaterial, woodDepth, leafDepth);
 
     const light = woodLight(result);
@@ -224,11 +236,12 @@ export class Tree {
 
     const templates = sprayTemplates(species.look, budget);
     const position = result.skeleton.position;
-    this.foliage = buildFoliage(result.shoots, position, windRig, templates, leafMaterial, leafDepth, seed, 1);
+    this.foliage = buildFoliage(result.shoots, position, windRig, templates, leafMaterial, leafDepth, seed, 1, undefined, species.look.spray);
     const pastFoliage: FoliagePart[] = [];
+    const leafLife = (species.habit?.leafYears ?? 2) + PAST_FADE;
     for (let year = 0; year <= result.age; year += PAST_BAND) {
-      const band = buildFoliage(result.pastShoots, position, windRig, templates, leafMaterial, leafDepth, seed + 1, 1, [year, year + PAST_BAND]);
-      for (const { mesh } of band) this.pastLeaves.push({ mesh, from: year, to: year + PAST_BAND + PAST_LEAF_LIFE });
+      const band = buildFoliage(result.pastShoots, position, windRig, templates, leafMaterial, leafDepth, seed + 1, 1, [year, year + PAST_BAND], species.look.spray);
+      for (const { mesh } of band) this.pastLeaves.push({ mesh, from: year, to: year + PAST_BAND + leafLife });
       pastFoliage.push(...band);
     }
     this.leafParts = [...this.foliage, ...pastFoliage];
@@ -309,7 +322,7 @@ export class Tree {
       woodTriangles: this.woodTriangles,
       leafTriangles,
       attachedLeaves: this.leafTotal - (this.leafYear?.dropped ?? this.dropped),
-      fallingLeaves: this.leafYear?.flight.airborne ?? this.fall.leaves.length,
+      fallingLeaves: this.leafYear?.airborne ?? this.fall.leaves.length,
       growMs: this.result.growMs,
     };
   }
@@ -380,10 +393,10 @@ export class Tree {
     }
   }
 
-  /** 0 summer, 1 late autumn. Only tints; leaves come off through leaf fall. */
+  /** 0 summer, 1 late autumn. Only tints; leaves come off through leaf fall. Spruce, palm and boxwood stay as they are. */
   setSeason(season: number): void {
     this.season = Math.min(1, Math.max(0, season));
-    this.look.cfSeason.value = this.season;
+    this.look.cfSeason.value = this.hardy ? 0 : this.season;
   }
 
   getSeason(): number {
@@ -410,6 +423,7 @@ export class Tree {
 
   /** Remove leaves at once until the attached share matches the current season. */
   defoliateToSeason(): void {
+    if (this.hardy) return;
     const keep = this.fall.options.mode === "autumn" ? foliageRetention(this.season) : 1;
     this.dropLeaves(this.leafTotal - this.dropped - Math.round(keep * this.leafTotal), this.currentWindSpeed());
   }
@@ -577,7 +591,7 @@ export class Tree {
     const { bounds, height } = this.result;
     const grown = this.growthYear / this.result.age;
     const scale = this.object.getWorldScale(new THREE.Vector3()).y * grown;
-    const base = height * 0.28;
+    const base = height * this.crownBase;
     const centre = this.object.localToWorld(new THREE.Vector3((bounds.minX + bounds.maxX) / 2, (base + height) / 2, (bounds.minZ + bounds.maxZ) / 2).multiplyScalar(grown));
     const { x, z } = this.object.getWorldPosition(new THREE.Vector3());
     const foot = new THREE.Vector3(x, z, Math.max(0.02, this.trunk * scale));
@@ -652,7 +666,7 @@ export class Tree {
   }
 
   private updateLeafFall(dt: number, speed: number): void {
-    if (!this.growthPlaying && this.growthYear >= this.result.age && this.display === "leafy" && this.fall.options.enabled) {
+    if (!this.growthPlaying && this.growthYear >= this.result.age && this.display === "leafy" && this.fall.options.enabled && !this.hardy) {
       const attached = this.leafTotal - this.dropped;
       const expected = attached * detachChance(this.fall.options, speed, this.season, dt);
       let count = Math.floor(expected) + (this.fall.rng.next() < expected % 1 ? 1 : 0);
@@ -710,7 +724,8 @@ export class Tree {
     const p = new THREE.Vector3();
     const s = new THREE.Vector3();
     const color = new THREE.Color();
-    const autumn = [new THREE.Color(0.56, 0.34, 0.045), new THREE.Color(0.36, 0.105, 0.022), new THREE.Color(0.14, 0.06, 0.024)];
+    const [gold, rust] = seasonTints(this.result.params.species) ?? [[0.56, 0.34, 0.045], [0.36, 0.105, 0.022]];
+    const autumn = [new THREE.Color(...gold), new THREE.Color(...rust), new THREE.Color(0.14, 0.06, 0.024)];
     for (let i = 0; i < mesh.count; i++) {
       const leaf = leaves[i];
       const tone = (leaf.phase / (Math.PI * 2)) * 0.6;

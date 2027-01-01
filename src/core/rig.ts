@@ -1,3 +1,4 @@
+import { SPECIES } from "./species";
 import type { GrowResult } from "./types";
 
 /**
@@ -41,6 +42,13 @@ export interface WindRig {
 const SPRAY_AREA = 0.06;
 const SPRAY_LENGTH = 0.32;
 
+/** Species with sprays of their own range from tiny box leaves to palm leaflets, so their area follows from the leaves. */
+function sprayArea(result: GrowResult): number {
+  const { look } = SPECIES[result.params.species];
+  const area = look.spray ? ((look.needle ? 1.2 : 4.5) * look.leafSize ** 2) / look.leafAspect : SPRAY_AREA;
+  return area * (look.sail ?? 1);
+}
+
 export function buildWindRig(result: GrowResult, maxJoints: number): WindRig {
   const s = result.skeleton;
   const n = s.count;
@@ -83,6 +91,7 @@ export function buildWindRig(result: GrowResult, maxJoints: number): WindRig {
   const lever = new Float32Array(jointCount * 3);
   const chain = new Float32Array(jointCount).fill(1);
   const moment = new Float64Array(jointCount * 3);
+  const area = sprayArea(result);
   for (let j = 0; j < jointCount; j++) {
     const i = joints[j];
     parent[j] = j === 0 ? -1 : nodeJoint[s.parent[i]];
@@ -92,8 +101,8 @@ export function buildWindRig(result: GrowResult, maxJoints: number): WindRig {
   for (let k = 0; k < result.shoots.count; k++) {
     const i = result.shoots.node[k];
     const j = nodeJoint[i];
-    sail[j] += SPRAY_AREA;
-    for (let c = 0; c < 3; c++) moment[j * 3 + c] += SPRAY_AREA * s.position[i * 3 + c];
+    sail[j] += area;
+    for (let c = 0; c < 3; c++) moment[j * 3 + c] += area * s.position[i * 3 + c];
   }
   for (let j = jointCount - 1; j > 0; j--) {
     const p = parent[j];

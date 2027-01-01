@@ -1,6 +1,8 @@
 import * as THREE from "three";
-import { AUTUMN, LEAF_YEAR, type Rgb } from "../core/season";
+import { AUTUMN, BLOSSOM, LEAF_YEAR, isEvergreen, type Rgb } from "../core/season";
+import { SPECIES } from "../core/species";
 import { TWIG } from "../core/sway";
+import type { SpeciesId } from "../core/types";
 
 /** Texels per row in the joint and twig textures. */
 export const RIG_TEXTURE_WIDTH = 512;
@@ -13,6 +15,61 @@ export const rgb = (c: Rgb): string => `vec3(${c.map(float).join(", ")})`;
  * programs are the same as if the features did not exist.
  */
 export type ShaderFeature = "CF_YEAR" | "CF_WEATHER";
+
+/**
+ * Colours that a species brings along. The defaults are spelled out in the
+ * shaders, so a species without its own compiles to the same program as ever.
+ */
+export const SPECIES_PARS = /* glsl */ `
+#ifndef CF_TWIG
+#define CF_TWIG vec3(0.080, 0.063, 0.048)
+#endif
+#ifndef CF_TWIG_SIZE
+#define CF_TWIG_SIZE 0.05
+#endif
+#ifndef CF_STALK
+#define CF_STALK vec3(0.115, 0.095, 0.045)
+#endif
+#ifndef CF_YELLOW
+#define CF_YELLOW ${rgb(AUTUMN.yellow)}
+#define CF_ORANGE ${rgb(AUTUMN.orange)}
+#define CF_RED ${rgb(AUTUMN.red)}
+#define CF_GOLD vec3(0.56, 0.34, 0.045)
+#define CF_RUST vec3(0.36, 0.105, 0.022)
+#endif
+`;
+
+/** Both colours the simple autumn of `setSeason` passes through. */
+export function seasonTints(species: SpeciesId): [Rgb, Rgb] | null {
+  const autumn = SPECIES[species].autumn;
+  if (!autumn) return null;
+  const { orange, red, lean } = autumn;
+  const t = Math.min(1, Math.max(0, 0.4 + lean * 1.6));
+  return [lean > 0.2 ? orange : autumn.yellow, [0, 1, 2].map((c) => orange[c] + (red[c] - orange[c]) * t) as Rgb];
+}
+
+/** Defines for materials of a species. Empty for those that use the defaults. */
+export function lookDefines(species: SpeciesId): Record<string, string> {
+  const { look, autumn, blossom } = SPECIES[species];
+  const out: Record<string, string> = {};
+  if (look.twig) {
+    out.CF_TWIG = rgb(look.twig);
+    out.CF_STALK = rgb(look.twig);
+    out.CF_OWN_TWIGS = "";
+  }
+  if (look.twigSize) out.CF_TWIG_SIZE = float(look.twigSize);
+  if (autumn) {
+    const [gold, rust] = seasonTints(species)!;
+    Object.assign(out, { CF_YELLOW: rgb(autumn.yellow), CF_ORANGE: rgb(autumn.orange), CF_RED: rgb(autumn.red), CF_GOLD: rgb(gold), CF_RUST: rgb(rust) });
+  }
+  if (blossom) out.CF_BLOSSOM = float(look.leafAspect);
+  return out;
+}
+
+/** Evergreens that no kind of autumn touches. The original pine does turn brown with `setSeason`. */
+export function isHardy(species: SpeciesId): boolean {
+  return isEvergreen(species) && species !== "pine";
+}
 
 /** Shared by wood, leaves and their shadow passes. Mirrors SwaySolver.pointAt. */
 const RIG_PARS = /* glsl */ `
@@ -154,7 +211,12 @@ float cfLeafLife(float phase, float seed, float light, vec3 at) {
   float early = clamp(other * 0.36 + phase * 0.22 + patchy * 0.42 + (0.5 - light) * 0.16, 0.0, 1.0);
   float hue = clamp(fract(seed * 5.17 + phase * 3.1) * 0.62 + (1.0 - patchy) * 0.5 - 0.06, 0.0, 1.0);
   float t = cfYear.x;
+#ifdef CF_BLOSSOM
+  float opens = ${float(BLOSSOM.fall)} + ${float(BLOSSOM.fallSpread)} * (seed * 0.7 + early * 0.3);
+  float flowers = ${float(BLOSSOM.open)} + ${float(BLOSSOM.openSpread)} * early;
+#else
   float opens = ${float(LEAF_YEAR.bud)} + ${float(LEAF_YEAR.budSpread)} * seed;
+#endif
   float turns = ${float(LEAF_YEAR.turn)} + ${float(LEAF_YEAR.turnSpread)} * early;
   float dries = turns + ${float(LEAF_YEAR.dry)};
   cfLife = vec4(
@@ -162,6 +224,13 @@ float cfLeafLife(float phase, float seed, float light, vec3 at) {
     (1.0 - cfYear.y) * smoothstep(turns, turns + ${float(LEAF_YEAR.colour)}, t),
     (1.0 - cfYear.y) * smoothstep(dries, dries + ${float(LEAF_YEAR.dryTime)}, t),
     clamp(hue + cfYear.z, 0.0, 1.0));
+#ifdef CF_BLOSSOM
+  // Each leaf opens where a flower has been. A flower is kept as a negative amount of autumn colour.
+  cfLife.x = smoothstep(opens, opens + ${float(BLOSSOM.leaf)}, t);
+  float flower = t < opens ? smoothstep(flowers, flowers + ${float(BLOSSOM.grow)}, t) : 0.0;
+  if (flower > 0.0) cfLife.xy = vec2(flower, -flower);
+  return smoothstep(${float(LEAF_YEAR.swell)}, flowers, t);
+#endif
   return max(cfYear.y, smoothstep(${float(LEAF_YEAR.swell)}, opens, t));
 }
 #endif
@@ -190,6 +259,9 @@ void cfVertex(bool before, out vec3 p, out vec3 n, out vec3 o) {
     float wither = cfLife.z * (0.55 + 0.75 * seed);
     // A closed leaf is folded along its midrib; a dry one rolls up and twists.
     float narrow = mix(1.0, 0.34, furl) * (1.0 - 0.42 * wither);
+#ifdef CF_BLOSSOM
+    if (cfLife.y < 0.0) narrow *= CF_BLOSSOM;
+#endif
     float curl = length(across) * (furl * 0.4 + wither * 1.15);
     float corner = sign(uv.x - 0.5) * sign(uv.y - 0.5);
     d = cfBlade * along * (1.0 - 0.14 * wither) + across * narrow + normal * curl * (0.45 + 0.75 * corner);
@@ -279,6 +351,7 @@ export interface RigUniforms {
   cfYear: THREE.IUniform<THREE.Vector4>;
   cfCover: THREE.IUniform<THREE.Texture | null>;
   cfRain: THREE.IUniform<THREE.Vector4>;
+  cfBlossom: THREE.IUniform<THREE.Texture | null>;
 }
 
 export interface LookUniforms {
@@ -411,8 +484,9 @@ export function makeDepthMaterial(kind: "wood" | "leaf", rig: RigUniforms, map: 
     v = replace(v, "#include <begin_vertex>", "vec3 transformed = cfP;");
     shader.vertexShader = v;
     if (kind === "leaf") {
-      shader.fragmentShader = replace(shader.fragmentShader, "void main() {", "varying vec4 cfVar;\nvoid main() {");
-      shader.fragmentShader = replace(shader.fragmentShader, "#include <map_fragment>", "diffuseColor.a = cfVar.z > 0.5 ? texture2D(map, vMapUv).a : 1.0;");
+      const flower = "#if defined(CF_BLOSSOM) && defined(CF_YEAR)";
+      shader.fragmentShader = replace(shader.fragmentShader, "void main() {", `varying vec4 cfVar;\n${flower}\nvarying vec4 cfLife;\nuniform sampler2D cfBlossom;\n#endif\nvoid main() {`);
+      shader.fragmentShader = replace(shader.fragmentShader, "#include <map_fragment>", `diffuseColor.a = cfVar.z > 0.5 ? texture2D(map, vMapUv).a : 1.0;\n${flower}\nif (cfVar.z > 0.5 && cfLife.y < 0.0) diffuseColor.a = texture2D(cfBlossom, vMapUv).a;\n#endif`);
     }
   };
   material.customProgramCacheKey = () => `cf-depth-${kind}`;
@@ -470,6 +544,7 @@ export const WET_SHEEN = /* glsl */ `
 `;
 
 export const WOOD_FRAGMENT_PARS = /* glsl */ `
+${SPECIES_PARS}
 varying vec4 cfVar;
 uniform float cfPlain;
 float cfOcclusion = 1.0;
@@ -479,15 +554,16 @@ ${WEATHER_FRAGMENT_PARS}
 export const WOOD_COLOR = /* glsl */ `
 #include <color_fragment>
 {
-  float thin = 1.0 - smoothstep(0.004, 0.05, cfVar.y);
+  float thin = 1.0 - smoothstep(0.004, CF_TWIG_SIZE, cfVar.y);
   // Young wood is smooth and browner than the furrowed trunk.
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.080, 0.063, 0.048), thin * 0.82);
+  diffuseColor.rgb = mix(diffuseColor.rgb, CF_TWIG, thin * 0.82);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.042, 0.045, 0.052), cfPlain * 0.9);
   cfOcclusion = mix(0.5, 1.1, cfVar.x) * mix(0.45, 1.0, smoothstep(-0.05, 0.5, cfVar.z));
 }
 `;
 
 const LEAF_FRAGMENT_PARS = /* glsl */ `
+${SPECIES_PARS}
 varying vec4 cfVar;
 varying vec3 cfOut;
 uniform float cfSeason;
@@ -498,11 +574,14 @@ vec3 cfThrough = vec3(0.0);
 ${WEATHER_FRAGMENT_PARS}
 #ifdef CF_YEAR
 varying vec4 cfLife;
+#ifdef CF_BLOSSOM
+uniform sampler2D cfBlossom;
+#endif
 #endif
 
 vec3 cfAutumn(float t) {
-  vec3 gold = vec3(0.56, 0.34, 0.045);
-  vec3 rust = vec3(0.36, 0.105, 0.022);
+  vec3 gold = CF_GOLD;
+  vec3 rust = CF_RUST;
   vec3 brown = vec3(0.125, 0.052, 0.021);
   return t < 0.6 ? mix(gold, rust, t / 0.6) : mix(rust, brown, (t - 0.6) / 0.4);
 }
@@ -516,6 +595,12 @@ if (cfVar.z > 0.5) {
   float oval = 1.4 - 1.4 * length((vMapUv - 0.5) * vec2(2.4, 2.0));
   float worn = cfTexel.a - cfLife.z * 0.35 * smoothstep(0.25, 0.75, length((vMapUv - vec2(0.5, 0.6)) * vec2(1.0, 1.1)) * (0.75 + 0.5 * fract(cfTexel.g * 17.0 + cfVar.w)));
   diffuseColor.a *= mix(oval, worn, smoothstep(0.05, 0.16, cfLife.x));
+#ifdef CF_BLOSSOM
+  if (cfLife.y < 0.0) {
+    cfTexel = texture2D(cfBlossom, vMapUv);
+    diffuseColor.a = cfTexel.a;
+  }
+#endif
 }
 #else
 if (cfVar.z > 0.5) diffuseColor.a *= cfTexel.a;
@@ -540,13 +625,20 @@ if (cfVar.z > 0.5) {
     now = mix(vec3(0.125, 0.058, 0.030), now, smoothstep(0.0, 0.2, grown));
     // Colour creeps in from the rim, green holds out longest along the veins.
     float t = clamp(cfLife.y * 1.55 - 0.55 * (1.0 - min(rim, 1.0)), 0.0, 1.0);
-    vec3 full = cfLife.w < 0.5 ? mix(${rgb(AUTUMN.yellow)}, ${rgb(AUTUMN.orange)}, cfLife.w * 2.0) : mix(${rgb(AUTUMN.orange)}, ${rgb(AUTUMN.red)}, cfLife.w * 2.0 - 1.0);
-    vec3 turning = mix(${rgb(AUTUMN.yellow)}, full, smoothstep(0.4, 1.0, t)) * tone;
+    vec3 full = cfLife.w < 0.5 ? mix(CF_YELLOW, CF_ORANGE, cfLife.w * 2.0) : mix(CF_ORANGE, CF_RED, cfLife.w * 2.0 - 1.0);
+    vec3 turning = mix(CF_YELLOW, full, smoothstep(0.4, 1.0, t)) * tone;
     now = mix(now, turning, smoothstep(0.0, 0.55, t));
     through = mix(through, turning * 1.45, smoothstep(0.0, 0.55, t));
     float d = clamp(cfLife.z * 1.6 - 0.6 * (1.0 - min(rim, 1.0)) + (fract(cfTexel.g * 9.0) - 0.5) * 0.3 * cfLife.z, 0.0, 1.0);
     now = mix(now, ${rgb(AUTUMN.brown)} * tone, d * 0.9);
     through = mix(through, ${rgb(AUTUMN.brown)} * tone * 0.8, d * 0.9);
+#ifdef CF_BLOSSOM
+    if (cfLife.y < 0.0) {
+      // Closed buds are a deeper pink.
+      now = mix(vec3(0.70, 0.16, 0.32), vec3(0.95, 0.96, 1.05), smoothstep(0.3, 1.0, grown)) * (0.82 + 0.22 * cfVar.y);
+      through = now * vec3(0.20, 0.25, 0.46);
+    }
+#endif
     diffuseColor.rgb = now * cfTexel.rgb;
     cfThrough = through * cfTexel.rgb;
   }
@@ -558,9 +650,12 @@ if (cfVar.z > 0.5) {
   cfThrough = mix(cfLeafThrough * tone, autumn * 1.5, change) * cfTexel.rgb;
 #endif
   // Undersides are paler, which is what flashes when wind turns the crown.
+#if defined(CF_BLOSSOM) && defined(CF_YEAR)
+  if (cfLife.y >= 0.0)
+#endif
   if (!gl_FrontFacing) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))) * vec3(1.5, 1.8, 1.3), 0.45);
 } else {
-  diffuseColor.rgb = mix(vec3(0.115, 0.095, 0.045), vec3(0.042, 0.045, 0.052), cfPlain);
+  diffuseColor.rgb = mix(CF_STALK, vec3(0.042, 0.045, 0.052), cfPlain);
 }
 `;
 

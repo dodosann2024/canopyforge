@@ -9,6 +9,7 @@ import { RootFlare, tube, WoodBuffer, woodLight, type Ring } from "./wood";
 
 /** Leaves along one side of a card. Cards are as large as real twigs, so leaves keep their size. */
 const CARD_LEAVES = 6;
+const FROND_SPAN = 2;
 /** Share of a card that leaves cover. */
 export const CARD_COVER = 0.42;
 /** Cards may grow this much past their natural size where there are too few to carry all the leaves. */
@@ -16,8 +17,11 @@ const CARD_STRETCH = 1.7;
 /** Largest flex a vertex can store. */
 export const FLEX_RANGE = 8;
 
-/** Side of a card in metres. */
-export const cardSpan = (look: SpeciesLook): number => look.leafSize * CARD_LEAVES;
+/**
+ * Side of a card in metres. A card of a palm is a piece of a frond, a little
+ * wider than the two leaflets across it.
+ */
+export const cardSpan = (look: SpeciesLook): number => look.leafSize * (look.spray?.paired ? FROND_SPAN : CARD_LEAVES);
 
 /** Fine wood for trees close by, and coarse wood for everything else. */
 const RADIAL: Record<"fine" | "coarse", QualityBudget["radial"]> = { fine: [22, 12, 7, 4, 3], coarse: [9, 6, 4, 3, 3] };
@@ -26,6 +30,10 @@ export interface TreeParts {
   /** Leaf cards. Any part of the index buffer from its start is an even sample of the crown. */
   cards: THREE.BufferGeometry;
   cardCount: number;
+  /** Cards are parts of one larger leaf, so they are drawn all or not at all. */
+  whole: boolean;
+  /** Its limbs are thin, so all of them stay in view to hold the shape of a bare tree. */
+  slender: boolean;
   /** Wood, thickest branches first in the index buffer. */
   wood: { fine: THREE.BufferGeometry; coarse: THREE.BufferGeometry };
   height: number;
@@ -55,15 +63,15 @@ export function buildTreeParts(result: GrowResult, budget: Pick<ForestBudget, "c
   }
   const ball: [number, number] = [middle, reach + cards.size * 0.75];
   for (const g of [cards.geometry, fine, coarse]) g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, ball[0], 0), ball[1]);
-  return { cards: cards.geometry, cardCount: cards.count, wood: { fine, coarse }, height, ball, crown: crownOf(result), trunk: result.skeleton.radius[0] };
+  return { cards: cards.geometry, cardCount: cards.count, whole: SPECIES[result.params.species].look.spray?.paired === true, slender: SPECIES[result.params.species].look.twig !== undefined, wood: { fine, coarse }, height, ball, crown: crownOf(result), trunk: result.skeleton.radius[0] };
 }
 
 /** Triangles drawn for one tree at a mesh level. */
 export function levelTriangles(parts: TreeParts, level: number): { cards: number; wood: number } {
-  const cards = Math.ceil(parts.cardCount * MESH_LEVELS[level]);
+  const cards = Math.ceil(parts.cardCount * (parts.whole ? 1 : MESH_LEVELS[level]));
   const wood = level === 0 ? parts.wood.fine : parts.wood.coarse;
   const all = wood.index!.count / 3;
-  return { cards: cards * 2, wood: Math.ceil(level === 0 ? all : all * Math.min(1, woodShare(MESH_LEVELS[level]) * 1.08)) };
+  return { cards: cards * 2, wood: Math.ceil(level === 0 || parts.slender ? all : all * Math.min(1, woodShare(MESH_LEVELS[level]) * 1.08)) };
 }
 
 /** Middle of the foliage and the ellipsoid that holds nine tenths of it. */
@@ -130,7 +138,8 @@ function buildCards(result: GrowResult, sway: LimbSway, limit: number): { geomet
   area *= QUALITY_BUDGET.high.leavesPerShoot * (look.needle ? 0.7 : 1) * ((look.leafSize * look.leafSize) / look.leafAspect) * 0.5;
   const wanted = (area * 0.85) / (span * span * CARD_COVER);
   const count = Math.min(n, limit, Math.max(Math.min(n, 60), Math.round(wanted)));
-  const stretch = Math.min(CARD_STRETCH, Math.max(0.85, Math.sqrt(wanted / Math.max(1, count))));
+  const paired = look.spray?.paired === true;
+  const stretch = paired ? 1 : Math.min(CARD_STRETCH, Math.max(0.85, Math.sqrt(wanted / Math.max(1, count))));
 
   const { minX, minY, minZ, maxX, maxY, maxZ } = result.bounds;
   const grid = 1023 / Math.max(1e-3, maxX - minX, maxY - minY, maxZ - minZ);
@@ -143,8 +152,8 @@ function buildCards(result: GrowResult, sway: LimbSway, limit: number): { geomet
   // Twigs in the light are seen, twigs deep inside hardly ever.
   let sum = 0;
   const weight = Float64Array.from(sorted, (k) => (sum += 0.3 + shoots.light[k]));
-  const picked: number[] = [];
-  for (let i = 0, k = 0; i < count; i++) {
+  const picked: number[] = paired ? frondCards(result, span) : [];
+  for (let i = paired ? count : 0, k = 0; i < count; i++) {
     const goal = ((i + 0.5) / count) * sum;
     while (k < n - 1 && weight[k] < goal) k++;
     picked.push(sorted[k]);
@@ -163,15 +172,17 @@ function buildCards(result: GrowResult, sway: LimbSway, limit: number): { geomet
   spreadOrder(total).forEach((slot, i) => {
     const k = picked[slot];
     const node = shoots.node[k];
-    shootFrame(shoots, k, rng, q);
+    shootFrame(shoots, k, rng, q, look.spray);
     const phase = rng.next();
-    const size = stretch * shoots.size[k] * (0.85 + rng.next() * 0.3);
+    const size = stretch * shoots.size[k] * (paired ? 1 : 0.85 + rng.next() * 0.3);
+    // Both sides of a frond rise a little, so its cards lean left and right in turns.
+    if (paired) q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), slot % 2 ? 0.22 : -0.22));
     for (let c = 0; c < 4; c++) {
       const v = i * 4 + c;
       position.set(skeleton.position.subarray(node * 3, node * 3 + 3), v * 3);
       turn.set([q.x, q.y, q.z, q.w].map((e) => Math.round(e * 32767)), v * 4);
       out.set([...shoots.outward.subarray(k * 3, k * 3 + 3), shoots.light[k]].map((e) => Math.round(Math.min(1, Math.max(-1, e)) * 127)), v * 4);
-      leaf.set([c / 3, phase, Math.min(1, size / 4), i / total].map((e) => Math.round(e * 65535)), v * 4);
+      leaf.set([c / 3, phase, Math.min(1, size / 4), paired ? 0 : i / total].map((e) => Math.round(e * 65535)), v * 4);
       flex.set([sway.flex[node] / FLEX_RANGE, sway.phase[node]].map((e) => Math.round(e * 65535)), v * 2);
     }
     index.set([0, 1, 2, 2, 1, 3].map((c) => i * 4 + c), i * 6);
@@ -186,6 +197,21 @@ function buildCards(result: GrowResult, sway: LimbSway, limit: number): { geomet
   return { geometry, count: total, size: span * stretch * 1.5 };
 }
 
+/** Shoots along each frond that are far enough apart for cards to cover it with some overlap. */
+function frondCards({ shoots, skeleton: s }: GrowResult, span: number): number[] {
+  const out: number[] = [];
+  let since = Infinity;
+  for (let k = 0; k < shoots.count; k++) {
+    const node = shoots.node[k];
+    const from = s.parent[node];
+    since += Math.hypot(...[0, 1, 2].map((c) => s.position[node * 3 + c] - s.position[from * 3 + c]));
+    if (k > 0 && shoots.node[k - 1] === from && since < span * shoots.size[k] * 0.42) continue;
+    out.push(k);
+    since = 0;
+  }
+  return out;
+}
+
 /** Living branches as simple tubes, thickest first, until the triangles run out. */
 function buildForestWood(result: GrowResult, sway: LimbSway, light: Float32Array, triangles: number, kind: "fine" | "coarse"): THREE.BufferGeometry {
   const s = result.skeleton;
@@ -195,7 +221,7 @@ function buildForestWood(result: GrowResult, sway: LimbSway, light: Float32Array
   starts.sort((a, b) => s.radius[b] - s.radius[a] || a - b);
   const out = new WoodBuffer();
   const budget = { ...QUALITY_BUDGET.low, radial: RADIAL[kind] };
-  const flare = new RootFlare(new Rng(hashSeed(result.params.seed, 301)));
+  const flare = new RootFlare(new Rng(hashSeed(result.params.seed, 301)), SPECIES[result.params.species].habit?.roots ?? 1);
   const ends: number[] = [];
   const order: number[] = [];
   for (const first of [0, ...starts]) {

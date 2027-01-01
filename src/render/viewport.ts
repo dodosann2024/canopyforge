@@ -9,6 +9,7 @@ import { Weather } from "../three/weather";
 import { addVelocity, type VelocityUniforms } from "../three/shaders";
 import { makeGroundTexture, makeHumanTexture } from "../three/textures";
 import { QUALITY_BUDGET } from "../core/quality";
+import { SPECIES } from "../core/species";
 import { MotionBlurRenderer } from "./motionBlur";
 import { LOOKS, makeGround, makeSky, toneMapped, type EnvironmentId } from "./stage";
 
@@ -523,7 +524,11 @@ export class Viewport {
     this.moved = false;
     const result = this.tree?.result;
     const share = this.tree && result ? (result.heights[Math.max(1, Math.round(year))] ?? result.height) / result.height : 1;
-    const h = (result?.height ?? this.heightM) * share;
+    // Long leaves and low bushes reach past the wood that the fit looks at.
+    const { look, habit } = SPECIES[result?.params.species ?? "sycamore"];
+    const bush = habit?.form?.kind === "bush";
+    const room = look.spray?.paired ? look.leafSize * 2 : bush ? look.spray!.length : 0;
+    const h = (result?.height ?? this.heightM) * share + room;
     // Fit the crown as seen from this side, plus a little ground, in whichever direction is tighter.
     let low = 0;
     let high = 0;
@@ -540,7 +545,7 @@ export class Viewport {
     high *= share;
     // A narrow screen has no spare room beside the tree, so make some for the ruler.
     if (this.lite && this.showRuler) high = Math.max(high, (this.rulerX + 0.4) * Math.cos(turn));
-    const width = Math.max(2, high - low);
+    const width = Math.max(2, high - low + room * 2) * (bush ? 1.12 : 1);
     const middle = (high + low) / 2;
     const tan = Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5));
     const dist = Math.max(4, (h * 0.58) / tan, (width * 0.55) / (tan * this.camera.aspect)) + width * 0.18;

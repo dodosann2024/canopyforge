@@ -14,7 +14,7 @@ CanopyForge 是一个采用 MIT 许可证的 JavaScript 库。它先模拟树木
 
 ## 功能特性
 
-- **生长。** 芽争夺光照，被遮蔽的枝条逐渐枯落，木质部逐年增粗。种子和参数相同，长出的树就完全相同。内置悬铃木、橡树、松树、桦树和柳树五种预设。
+- **生长。** 芽争夺光照，被遮蔽的枝条逐渐枯落，木质部逐年增粗。种子和参数相同，长出的树就完全相同。内置 13 种树木预设，从橡树、枫树到樱花树、棕榈、云杉和灌木。
 - **风力。** 主干、大枝和分枝由弹簧关节带动摇摆，细枝沿弧线弯曲，每片叶子绕自己的叶柄抖动。可以设定稳定风速，也可以播放由多次阵风组成的时间轴。
 - **四季与叶片生命周期。** 每片叶子都有自己的时间表：萌芽、展开、长大，变黄、变橙或变红，再干枯、脱落。可以停在一年中的任意时刻，也可以连续播放一整年。松树四季常绿。
 - **落叶。** 叶片从原本生长的位置脱落，随风翻飞飘移，最后落到地面。强阵风会让叶子提前掉落。
@@ -132,6 +132,32 @@ weather.renderReflections(renderer, scene, camera); // 可选：让水洼倒映�
 renderer.render(scene, camera);
 ```
 
+### 树种
+
+![各树种预设](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/species.jpg)
+
+十三种预设在 `createTree` 和 `createForest` 中都能使用，并支持风、四季、积雪和所有细节层级：
+
+```js
+const cherry = createTree({ species: "cherry", quality: "medium" });
+scene.add(cherry.object);
+cherry.setYear(0.28); // 盛花期，约 4 月 12 日
+```
+
+| `species` | 树种 | 特点 |
+| --- | --- | --- |
+| `"cherry"` | 樱花树 | 四月先开粉色的花，花瓣飘落后再长叶。秋季变为橙色。 |
+| `"maple"` | 枫树 | 树冠宽大浓密。十月呈鲜明的橙红色，可用 `setYear(0.79)` 查看。 |
+| `"silverBirch"` | 白桦 | 树形修长，树皮洁白，细枝纤柔。秋季变黄。 |
+| `"weepingWillow"` | 垂柳 | 长长的枝条几乎垂到地面，随风摆动。 |
+| `"spruce"` | 云杉 | 针叶树，圆锥形树冠一直长到地面。四季常绿。 |
+| `"palm"` | 棕榈 | 一根光秃的树干，顶端长着羽状大叶。四季常绿。 |
+| `"shrub"` | 灌木 | 松散的灌丛，高约 2 米。冬季落叶。 |
+| `"boxwood"` | 黄杨 | 低矮浓密的灌丛，高约 1 米。四季常绿。 |
+| `"sycamore"`, `"oak"`, `"pine"`, `"birch"`, `"willow"` | 悬铃木、橡树、松树、桦树、柳树 | 最初的五种预设，保持不变。其中松树是伞形树冠，桦树和柳树的树冠较稀疏；想要经典树形，请用 `spruce`、`silverBirch` 和 `weepingWillow`。 |
+
+前八种在 0.1.1 版之后才加入。下个版本发布之前，请按上文的方法从 GitHub 安装。云杉、棕榈、白桦和两种灌木有自己的生长规则，会忽略部分参数。可以用 `paramApplies(species, key)` 查询某个参数是否有效。
+
 ### 森林
 
 ![500 棵树的森林](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/forest.jpg)
@@ -179,7 +205,8 @@ console.log(result.height, result.nodeCount);
 | --- | --- |
 | `growTree(params)` | 生成一棵树，以扁平的类型化数组返回枝干骨架、带叶枝梢、历年高度和包围范围。 |
 | `sampleGrowth(result, year)` | 返回生长过程中任意时刻的节点位置、半径和树高。`year` 可以是小数。 |
-| `defaultParams(species)` | 返回 `"sycamore"`（悬铃木）、`"oak"`（橡树）、`"pine"`（松树）、`"birch"`（桦树）或 `"willow"`（柳树）的预设参数。 |
+| `defaultParams(species)` | 返回某个树种的预设参数。`SPECIES_IDS` 列出全部树种。 |
+| `paramApplies(species, key)` | 返回某个生长参数对该树种是否有效。 |
 
 生长模型是扩展的 Borchert-Honda 模型，参考了 Palubicki 等人 2009 年的论文。树冠形状、叶簇和光秃的内膛枝都来自对光照的竞争，而不是套用预设轮廓。
 

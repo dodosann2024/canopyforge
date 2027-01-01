@@ -14,7 +14,7 @@ CanopyForge is an MIT-licensed JavaScript library. It simulates how a tree grows
 
 ## Features
 
-- **Growth.** Buds compete for light, shaded limbs die off, and the wood thickens every year. The same seed and parameters always give the same tree. Presets are included for sycamore, oak, pine, birch, and willow.
+- **Growth.** Buds compete for light, shaded limbs die off, and the wood thickens every year. The same seed and parameters always give the same tree. Presets are included for 13 species, from oak and maple to cherry, palm, spruce, and shrubs.
 - **Wind.** The trunk, limbs, and branches sway on springs, twigs bend along arcs, and every leaf flutters around its own stalk. Set a steady wind, or play a timeline of gusts.
 - **Seasons and leaf life cycle.** Each leaf has its own dates: it buds, unfolds, grows, turns yellow, orange, or red, dries, and drops. Hold any moment of the year or let the year play. Pines stay green.
 - **Falling leaves.** Leaves drop from where they hang, flutter and drift with the wind, and settle on the ground. Strong gusts bring them down early.
@@ -132,6 +132,32 @@ weather.renderReflections(renderer, scene, camera); // optional: puddles mirror 
 renderer.render(scene, camera);
 ```
 
+### Species
+
+![The species presets](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/species.jpg)
+
+Thirteen presets work in `createTree` and `createForest` alike, with wind, seasons, snow, and every level of detail:
+
+```js
+const cherry = createTree({ species: "cherry", quality: "medium" });
+scene.add(cherry.object);
+cherry.setYear(0.28); // in full bloom, about 12 April
+```
+
+| `species` | Tree | What to expect |
+| --- | --- | --- |
+| `"cherry"` | Cherry | Pink blossom in April before the leaves come, then falling petals. Orange in autumn. |
+| `"maple"` | Maple | Dense, broad crown. Strong orange and red in October, at `setYear(0.79)`. |
+| `"silverBirch"` | Silver birch | Slender, with white bark and fine twigs. Yellow in autumn. |
+| `"weepingWillow"` | Weeping willow | Long shoots that hang almost to the ground and swing in the wind. |
+| `"spruce"` | Spruce | Conifer with a conical crown down to the ground. Evergreen. |
+| `"palm"` | Palm | One bare trunk with a crown of fronds. Evergreen. |
+| `"shrub"` | Shrub | Loose bush, about 2 m tall. Loses its leaves in winter. |
+| `"boxwood"` | Boxwood | Low, dense bush, about 1 m tall. Evergreen. |
+| `"sycamore"`, `"oak"`, `"pine"`, `"birch"`, `"willow"` | Sycamore, oak, pine, birch, willow | The original five, unchanged. This pine has an umbrella crown, and this birch and willow have thin crowns, so for the classic shapes use `spruce`, `silverBirch`, and `weepingWillow`. |
+
+The first eight are newer than version 0.1.1. Until the next release, install from GitHub as shown above. Spruce, palm, silver birch, and the two bushes follow growth rules of their own and ignore some parameters. `paramApplies(species, key)` tells which ones have an effect.
+
 ### Forests
 
 ![A forest of 500 trees](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/forest.jpg)
@@ -179,7 +205,8 @@ console.log(result.height, result.nodeCount);
 | --- | --- |
 | `growTree(params)` | Grows a tree. Returns the branch skeleton, the leafy shoots, yearly heights, and bounds in flat typed arrays. |
 | `sampleGrowth(result, year)` | Node positions, radii, and height at any point during growth. `year` can be a fraction. |
-| `defaultParams(species)` | Preset for `"sycamore"`, `"oak"`, `"pine"`, `"birch"`, or `"willow"`. |
+| `defaultParams(species)` | Preset for a species. `SPECIES_IDS` lists all of them. |
+| `paramApplies(species, key)` | Whether a growth parameter has an effect on a species. |
 
 The growth model is an extended Borchert-Honda model based on Palubicki et al. (2009). Crown shape, clumps of foliage, and bare inner limbs come from the competition for light, not from a fitted outline.
 

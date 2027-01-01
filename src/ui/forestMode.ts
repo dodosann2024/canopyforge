@@ -10,6 +10,17 @@ const COUNTS = [50, 200, 500, 1000];
 const MAX_COUNT = 5000;
 /** Trees that keep the chosen one company. */
 const COMPANIONS: [SpeciesId, number][] = [["birch", 2], ["pine", 1], ["sycamore", 1]];
+/** The newer presets grow among others of their kind. */
+const OWN_COMPANIONS: Partial<Record<SpeciesId, [SpeciesId, number][]>> = {
+  maple: [["silverBirch", 2], ["spruce", 1]],
+  cherry: [["maple", 1], ["boxwood", 1.5]],
+  silverBirch: [["spruce", 1.5], ["shrub", 1.5]],
+  weepingWillow: [["silverBirch", 1], ["shrub", 2]],
+  spruce: [["silverBirch", 1.5], ["shrub", 1.5]],
+  palm: [["shrub", 2]],
+  shrub: [["boxwood", 2], ["silverBirch", 1]],
+  boxwood: [["shrub", 2], ["cherry", 1]],
+};
 
 export interface ForestModeHost {
   quality: () => Quality;
@@ -78,7 +89,7 @@ export class ForestMode {
 
   private plan(count: number): ForestPlan {
     const main = this.host.species();
-    const others = COMPANIONS.filter(([species]) => species !== main).slice(0, 2);
+    const others = (OWN_COMPANIONS[main] ?? COMPANIONS).filter(([species]) => species !== main).slice(0, 2);
     return { ...demoForest(count), species: [{ species: main, weight: 5 }, ...others.map(([species, weight]) => ({ species, weight }))] };
   }
 

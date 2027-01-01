@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { AUTUMN, LEAF_YEAR } from "../core/season";
+import { AUTUMN, BLOSSOM, LEAF_YEAR } from "../core/season";
 import { CARD_TILES } from "./forestCard";
 import { FLEX_RANGE } from "./forestParts";
 import {
@@ -8,6 +8,7 @@ import {
   LEAF_OCCLUSION,
   replace,
   rgb,
+  SPECIES_PARS,
   VELOCITY_FRAGMENT,
   VELOCITY_FRAGMENT_PARS,
   VELOCITY_VERTEX_PARS,
@@ -173,10 +174,14 @@ void cfVertex(bool before, out vec3 p, out vec3 n) {
   float full = keep * mix(1.0, 1.18, smoothstep(0.8, 1.0, keep));
   // Fewer cards are larger, so the crown stays as dense as it was.
   float open = clamp((full - aLeaf.w) / (0.15 * full), 0.0, 1.0);
+#ifdef CF_WHOLE
+  float grow = 1.0;
+#else
   float grow = min(2.3, inversesqrt(max(keep, 0.01)));
+#endif
   float size = cfSpan * aLeaf.z * 4.0 * open * grow;
   vec4 turn = normalize(aTurn);
-#ifdef CF_CAMERA
+#if defined(CF_CAMERA) && !defined(CF_WHOLE)
   // Seen from the side a card is only a line, so it draws in.
   vec3 middle = cfHead(position) * iPlace.w + iPlace.xyz;
   size *= smoothstep(0.02, 0.3, abs(dot(cfHead(cfTurn(turn, vec3(0.0, 0.0, 1.0))), normalize((inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz - middle))));
@@ -213,9 +218,19 @@ ${SWAY_PARS}
 attribute vec3 aBranch; // place in the order from thick to thin, radius, light
 varying float cfFade;
 void cfVertex(bool before, out vec3 p, out vec3 n) {
+#ifdef CF_OWN_TWIGS
+  float shown = 1.08;
+#else
   float shown = min(1.0, 0.35 + 1.5 * iForm.w) * 1.08;
+#endif
   float open = clamp((shown - aBranch.x) / 0.08, 0.0, 1.0);
-  p = cfHead(position - normal * aBranch.y * (1.0 - open)) * iPlace.w;
+  float more = -aBranch.y * (1.0 - open);
+#if defined(CF_CAMERA) && defined(CF_OWN_TWIGS)
+  // Limbs thinner than a pixel would vanish between the samples, and leave a slender tree a bare pole.
+  float away = distance((modelMatrix * vec4(cfHead(position) * iPlace.w + iPlace.xyz, 1.0)).xyz, cameraPosition);
+  more += open * clamp(away * 0.0016 / projectionMatrix[1][1] - aBranch.y, 0.0, aBranch.y * 2.0 + 0.008);
+#endif
+  p = cfHead(position + normal * more) * iPlace.w;
   n = cfHead(normal);
   p += cfSway(before, iPlace.w);
   cfLean(before, p, n);
@@ -240,7 +255,18 @@ void cfDimmedDirect(const in IncidentLight light, const in vec3 position, const 
 #define RE_Direct cfDimmedDirect
 `;
 
+/** Flowers on forest cards, with the calendar of core/season.ts. Expects \`own\`, \`early\` and \`t\`. */
+const FLOWER = /* glsl */ `
+#ifdef CF_BLOSSOM
+  float falls = ${float(BLOSSOM.fall)} + ${float(BLOSSOM.fallSpread)} * (own * 0.7 + early * 0.3);
+  float buds = ${float(BLOSSOM.open)} + ${float(BLOSSOM.openSpread)} * early;
+  float flower = t < falls ? smoothstep(buds, buds + ${float(BLOSSOM.grow)}, t) : 0.0;
+  grown = flower > 0.0 ? flower : smoothstep(falls, falls + ${float(BLOSSOM.leaf)}, t);
+#endif
+`;
+
 const LEAF_PARS = /* glsl */ `
+${SPECIES_PARS}
 varying vec4 cfTree;  // place in the tree at rest, random number of the tree
 varying vec3 cfVar;   // light, sun through the crown, share of real shadow
 uniform vec3 cfLeafColor;
@@ -276,6 +302,7 @@ bool cfLeaf(float own, float mid, float detail, float light, vec3 at, out vec3 c
   float turns = ${float(LEAF_YEAR.turn)} + ${float(LEAF_YEAR.turnSpread)} * early;
   float dries = turns + ${float(LEAF_YEAR.dry)};
   float grown = max(cfHabit.x, smoothstep(opens, opens + ${float(LEAF_YEAR.grow)}, t));
+  ${FLOWER}
   float turned = (1.0 - cfHabit.x) * smoothstep(turns, turns + ${float(LEAF_YEAR.colour)}, t);
   float dried = (1.0 - cfHabit.x) * smoothstep(dries, dries + ${float(LEAF_YEAR.dryTime)}, t);
   if (cfHabit.x < 0.5) {
@@ -286,13 +313,21 @@ bool cfLeaf(float own, float mid, float detail, float light, vec3 at, out vec3 c
   green = mix(fresh, green, smoothstep(0.45, 1.0, grown));
   through = mix(fresh * 1.5, through, smoothstep(0.45, 1.0, grown));
   float creep = clamp(turned * 1.55 - 0.55 * mid, 0.0, 1.0);
-  vec3 full = hue < 0.5 ? mix(${rgb(AUTUMN.yellow)}, ${rgb(AUTUMN.orange)}, hue * 2.0) : mix(${rgb(AUTUMN.orange)}, ${rgb(AUTUMN.red)}, hue * 2.0 - 1.0);
-  vec3 turning = mix(${rgb(AUTUMN.yellow)}, full, smoothstep(0.4, 1.0, creep)) * tone;
+  vec3 full = hue < 0.5 ? mix(CF_YELLOW, CF_ORANGE, hue * 2.0) : mix(CF_ORANGE, CF_RED, hue * 2.0 - 1.0);
+  vec3 turning = mix(CF_YELLOW, full, smoothstep(0.4, 1.0, creep)) * tone;
   green = mix(green, turning, smoothstep(0.0, 0.55, creep));
   through = mix(through, turning * 1.45, smoothstep(0.0, 0.55, creep));
   float dead = clamp(dried * 1.6 - 0.6 * mid, 0.0, 1.0);
   green = mix(green, ${rgb(AUTUMN.brown)} * tone, dead * 0.9);
   through = mix(through, ${rgb(AUTUMN.brown)} * tone * 0.8, dead * 0.9);
+#ifdef CF_BLOSSOM
+  if (flower > 0.0) {
+    // Flowers are paler toward the rim, and no two clusters have the same pink.
+    green = mix(vec3(0.66, 0.26, 0.42), vec3(0.95, 0.72, 0.83), smoothstep(0.75, 0.1, mid)) * (0.8 + 0.3 * own);
+    through = green * vec3(0.20, 0.25, 0.46);
+    detail = mix(detail, 1.0, 0.6);
+  }
+#endif
 #endif
   colour = green * detail;
   cfThrough = through * detail;
@@ -396,7 +431,7 @@ export function makeCardMaterial(forest: ForestUniforms, kind: KindUniforms, for
         cfThrough = vec3(0.0);
         cfSun = mix(cfVar.y, 1.0, cfVar.z);
         #endif
-        diffuseColor.rgb = vec3(0.080, 0.063, 0.048);
+        diffuseColor.rgb = CF_TWIG;
       }`,
     );
     f = replace(
@@ -426,6 +461,7 @@ export function makeCardMaterial(forest: ForestUniforms, kind: KindUniforms, for
 /** Trunks and branches of the forest. */
 export function makeBranchMaterial(options: THREE.MeshStandardMaterialParameters, forest: ForestUniforms, kind: KindUniforms, form: FormUniforms, view: VelocityUniforms | null): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({ ...options, roughness: 0.93 });
+  material.defines = { ...material.defines, CF_CAMERA: "" };
   install(material, "branch", [forest, kind, form], view, (shader) => {
     let v = replace(
       shader.vertexShader,
@@ -474,7 +510,12 @@ export function makeForestDepth(part: "card" | "branch", forest: ForestUniforms,
         float own = leaf ? fract(cfTexel.g + cfCard.z) : cfCard.z;
         float t = cfTime.x + (fract(cfGrow.x * 9.1) - 0.5) * 0.035;
         float opens = ${float(LEAF_YEAR.bud)} + ${float(LEAF_YEAR.budSpread)} * own;
-        if ((leaf ? (cfTexel.b - 0.353) / 0.647 : 0.9) < 1.0 - 1.1 * smoothstep(opens, opens + ${float(LEAF_YEAR.grow)}, t)) discard;
+        float grown = smoothstep(opens, opens + ${float(LEAF_YEAR.grow)}, t);
+        #ifdef CF_BLOSSOM
+        float early = fract(own * 7.31 + cfGrow.x) * 0.58 + 0.21;
+        #endif
+        ${FLOWER}
+        if ((leaf ? (cfTexel.b - 0.353) / 0.647 : 0.9) < 1.0 - 1.1 * grown) discard;
         if (cfTime.y < 0.5 && t > ${float(LEAF_YEAR.turn + LEAF_YEAR.fall)} + ${float(LEAF_YEAR.turnSpread)} * (fract(own * 7.31 + cfGrow.x) * 0.58 + 0.21) + ${float(LEAF_YEAR.fallSpread)} * own) discard;
       }
       #endif`,

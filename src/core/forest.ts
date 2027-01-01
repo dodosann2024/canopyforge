@@ -1,4 +1,5 @@
 import { defaultParams } from "./params";
+import { SPECIES } from "./species";
 import { Rng, hashSeed } from "./rng";
 import type { Quality, SpeciesId, TreeParams } from "./types";
 
@@ -134,13 +135,19 @@ export function forestTrees(plan: ForestPlan = {}, quality: Quality = "medium"):
   const seed = plan.seed ?? 1;
   return kinds.flatMap((kind, k) => {
     const n = Math.max(1, Math.round(kind.variants ?? shares[k]));
-    const [youngest, oldest] = typeof kind.age === "number" ? [kind.age, kind.age] : (kind.age ?? DEFAULT_AGE);
+    const [youngest, oldest] = typeof kind.age === "number" ? [kind.age, kind.age] : (kind.age ?? usualAge(kind.species));
     return Array.from({ length: n }, (_, i): ForestTree => {
       const age = Math.max(1, Math.round(n === 1 ? (youngest + oldest) / 2 : youngest + ((oldest - youngest) * i) / (n - 1)));
       const params = { ...defaultParams(kind.species), age, seed: hashSeed(seed, k * 101 + i + 1) % 100000, ...kind.params, species: kind.species };
       return { params, weight: weights[k] / sum / n, scale: kind.scale };
     });
   });
+}
+
+/** Trees of the newer presets stand at their best around the age of the preset: a shrub at 8, a maple at 35. */
+function usualAge(species: SpeciesId): [number, number] {
+  const { habit, params } = SPECIES[species];
+  return habit ? [Math.round(params.age * 0.72), Math.round(params.age * 1.15)] : DEFAULT_AGE;
 }
 
 /** Split `total` by weight with at least one each. */
@@ -177,10 +184,16 @@ export function scatterForest(plan: ForestPlan, trees: Pick<ForestTree, "weight"
   return out;
 }
 
+/** Bushes alone stand closer together than trees. */
+function onlyBushes({ species }: ForestPlan): boolean {
+  const kinds = (Array.isArray(species) ? species : species ? [species] : []).map((kind) => SPECIES[typeof kind === "string" ? kind : kind.species]);
+  return kinds.length > 0 && kinds.every((kind) => kind.habit?.form?.kind === "bush");
+}
+
 /** Random points that keep their distance. Every prefix of the list covers the whole area evenly. */
 function spread(plan: ForestPlan, rng: Rng): { x: number; z: number }[] {
   const count = Math.max(0, Math.round(plan.count ?? DEFAULT_COUNT));
-  const area = plan.area ?? Math.sqrt(count) * 9;
+  const area = plan.area ?? Math.sqrt(count) * (onlyBushes(plan) ? 3 : 9);
   const round = typeof area === "object" && !Array.isArray(area) ? area.radius : null;
   const [width, depth] = round !== null ? [round * 2, round * 2] : Array.isArray(area) ? area : [area as number, area as number];
   if (!(width > 0 && depth > 0) || count === 0) return [];

@@ -1,6 +1,6 @@
 export { growTree, sampleGrowth } from "./grow";
 export { QUALITY_BUDGET, EFFECT_BUDGET, type QualityBudget, type EffectBudget } from "./quality";
-export { foliageShare, isEvergreen, leafColour, leafDropTime, leafStage, leafTraits, seasonTemperature, seasonWeather, yearDate, type LeafStage, type LeafTraits } from "./season";
+export { autumnPalette, foliageShare, isEvergreen, leafColour, leafDropTime, leafStage, leafTraits, seasonTemperature, seasonWeather, yearDate, type LeafStage, type LeafTraits } from "./season";
 export { WeatherModel, CALM_WEATHER, type WeatherOptions, type WeatherState } from "./weather";
 export { LeafFlight, type FlightOptions, type LooseLeaf } from "./flight";
 export { BranchCover, type SnowSlide } from "./cover";
@@ -18,7 +18,7 @@ export {
   type LeafFallOptions,
 } from "./leaffall";
 export { defaultWindClip, cloneWind, windSpeedAt, sampleWindCurve, nextGustId } from "./windclip";
-export { defaultParams, cloneParams, applySpecies, clampParam, PARAM_LIMITS, GROWTH_KEYS } from "./params";
+export { defaultParams, cloneParams, applySpecies, clampParam, PARAM_LIMITS, GROWTH_KEYS, paramApplies } from "./params";
 export { SPECIES, SPECIES_IDS } from "./species";
 export type {
   TreeParams,

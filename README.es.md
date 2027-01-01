@@ -14,7 +14,7 @@ CanopyForge es una biblioteca de JavaScript con licencia MIT. Simula cómo crece
 
 ## Características
 
-- **Crecimiento.** Las yemas compiten por la luz, las ramas sombreadas mueren y la madera engrosa cada año. La misma semilla y los mismos parámetros dan siempre el mismo árbol. Incluye ajustes predefinidos para plátano de sombra, roble, pino, abedul y sauce.
+- **Crecimiento.** Las yemas compiten por la luz, las ramas sombreadas mueren y la madera engrosa cada año. La misma semilla y los mismos parámetros dan siempre el mismo árbol. Incluye ajustes predefinidos para 13 especies, desde el roble y el arce hasta el cerezo, la palmera, la pícea y los arbustos.
 - **Viento.** El tronco y las ramas se mecen sobre muelles, las ramitas se curvan en arco y cada hoja se agita alrededor de su peciolo. Puedes fijar un viento constante o reproducir una línea de tiempo con ráfagas.
 - **Estaciones y ciclo de vida de las hojas.** Cada hoja tiene sus propias fechas: brota, se despliega, crece, se vuelve amarilla, naranja o roja, se seca y cae. Detén cualquier momento del año o deja que el año avance. Los pinos se mantienen verdes.
 - **Caída de hojas.** Las hojas se desprenden del lugar donde crecían, revolotean, se dejan llevar por el viento y se posan en el suelo. Las ráfagas fuertes las hacen caer antes.
@@ -132,6 +132,32 @@ weather.renderReflections(renderer, scene, camera); // opcional: los charcos ref
 renderer.render(scene, camera);
 ```
 
+### Especies
+
+![Las especies predefinidas](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/species.jpg)
+
+Trece ajustes predefinidos funcionan tanto en `createTree` como en `createForest`, con viento, estaciones, nieve y todos los niveles de detalle:
+
+```js
+const cherry = createTree({ species: "cherry", quality: "medium" });
+scene.add(cherry.object);
+cherry.setYear(0.28); // en plena floración, hacia el 12 de abril
+```
+
+| `species` | Árbol | Qué esperar |
+| --- | --- | --- |
+| `"cherry"` | Cerezo | Flores rosas en abril, antes que las hojas, y luego una lluvia de pétalos. Naranja en otoño. |
+| `"maple"` | Arce | Copa ancha y densa. Naranjas y rojos intensos en octubre, con `setYear(0.79)`. |
+| `"silverBirch"` | Abedul plateado | Esbelto, de corteza blanca y ramillas finas. Amarillo en otoño. |
+| `"weepingWillow"` | Sauce llorón | Ramas largas que cuelgan casi hasta el suelo y se mecen con el viento. |
+| `"spruce"` | Pícea | Conífera de copa cónica hasta el suelo. Perenne. |
+| `"palm"` | Palmera | Un solo tronco desnudo con una corona de grandes hojas. Perenne. |
+| `"shrub"` | Arbusto | Mata suelta de unos 2 m de altura. Pierde la hoja en invierno. |
+| `"boxwood"` | Boj | Mata baja y densa de alrededor de 1 m de altura. Perenne. |
+| `"sycamore"`, `"oak"`, `"pine"`, `"birch"`, `"willow"` | Plátano de sombra, roble, pino, abedul, sauce | Los cinco originales, sin cambios. Este pino tiene copa de sombrilla, y este abedul y este sauce tienen la copa rala; para las formas clásicas usa `spruce`, `silverBirch` y `weepingWillow`. |
+
+Las ocho primeras son posteriores a la versión 0.1.1. Hasta la próxima versión, instala la biblioteca desde GitHub como se indica más arriba. La pícea, la palmera, el abedul plateado y los dos arbustos siguen sus propias reglas de crecimiento e ignoran algunos parámetros. `paramApplies(species, key)` indica cuáles tienen efecto.
+
 ### Bosques
 
 ![Un bosque de 500 árboles](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/forest.jpg)
@@ -179,7 +205,8 @@ console.log(result.height, result.nodeCount);
 | --- | --- |
 | `growTree(params)` | Hace crecer un árbol. Devuelve el esqueleto de ramas, los brotes con hojas, las alturas anuales y los límites en arrays tipados planos. |
 | `sampleGrowth(result, year)` | Posiciones de los nodos, radios y altura en cualquier momento del crecimiento. `year` puede ser una fracción. |
-| `defaultParams(species)` | Ajustes predefinidos para `"sycamore"` (plátano de sombra), `"oak"` (roble), `"pine"` (pino), `"birch"` (abedul) o `"willow"` (sauce). |
+| `defaultParams(species)` | Ajustes predefinidos de una especie. `SPECIES_IDS` las enumera todas. |
+| `paramApplies(species, key)` | Indica si un parámetro de crecimiento tiene efecto en una especie. |
 
 El modelo de crecimiento es un modelo de Borchert-Honda ampliado, basado en Palubicki et al. (2009). La forma de la copa, las masas de follaje y las ramas interiores desnudas surgen de la competencia por la luz, no de un contorno impuesto.
 

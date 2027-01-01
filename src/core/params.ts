@@ -1,5 +1,5 @@
 import type { LeafForm, SpeciesId, TreeParams } from "./types";
-import { SPECIES } from "./species";
+import { SPECIES, SPECIES_IDS } from "./species";
 
 export const PARAM_LIMITS: Record<string, { min: number; max: number; step: number }> = {
   age: { min: 1, max: 80, step: 1 },
@@ -51,9 +51,10 @@ export function cloneParams(p: TreeParams): TreeParams {
   return { ...p };
 }
 
+/** Change the species. The seed stays, and so does an age that was chosen by hand: otherwise the new species starts at its own usual age. */
 export function applySpecies(base: TreeParams, species: SpeciesId): TreeParams {
   const next = { ...SPECIES[species].params };
-  next.age = base.age;
+  if (base.age !== SPECIES[base.species].params.age) next.age = base.age;
   next.seed = base.seed;
   next.leafForm = SPECIES[species].params.leafForm;
   return next;
@@ -64,7 +65,19 @@ export function isLeafForm(v: string): v is LeafForm {
 }
 
 export function isSpeciesId(v: string): v is SpeciesId {
-  return v === "sycamore" || v === "oak" || v === "pine" || v === "birch" || v === "willow";
+  return (SPECIES_IDS as string[]).includes(v);
+}
+
+/** What a species that follows its own growth rules listens to. */
+const FORM_KEYS: (keyof TreeParams)[] = ["age", "seed", "growLength", "growNodes", "addAngle", "addSideBranches", "bendMass", "turnRandom", "thickenTips", "shadeArea", "shadeAreaDepth"];
+/** What all of them but palms listen to, as those have no branches that join or die. */
+const BRANCH_KEYS: (keyof TreeParams)[] = ["thickenJoin", "thickenTipsReduce"];
+
+/** Whether a growth parameter changes anything for a species. Palms, conifers, birches and shrubs follow their own rules. */
+export function paramApplies(species: SpeciesId, key: keyof TreeParams): boolean {
+  const kind = SPECIES[species].habit?.form?.kind;
+  if (!kind || !(key in PARAM_LIMITS) || key === "detail" || FORM_KEYS.includes(key)) return true;
+  return (kind !== "palm" && BRANCH_KEYS.includes(key)) || (kind === "stem" && key === "thickenDeadwood");
 }
 
 export const GROWTH_KEYS: (keyof TreeParams)[] = [

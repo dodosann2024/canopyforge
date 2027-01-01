@@ -1,3 +1,4 @@
+import { SPECIES } from "./species";
 import type { SpeciesId } from "./types";
 
 /**
@@ -26,6 +27,18 @@ export const LEAF_YEAR = {
   fallSpread: 0.08,
 } as const;
 
+/** Flowers of a cherry. They come before the leaves, and each leaf opens where a flower has let go. */
+export const BLOSSOM = {
+  open: 0.236,
+  openSpread: 0.024,
+  /** From a closed bud to an open flower. */
+  grow: 0.014,
+  fall: 0.292,
+  fallSpread: 0.034,
+  /** From the fall of a flower to a full-size leaf. */
+  leaf: 0.09,
+} as const;
+
 /** Time of year by which every leaf of a deciduous tree is down. */
 export const BARE_FROM = LEAF_YEAR.turn + LEAF_YEAR.turnSpread + LEAF_YEAR.fall + LEAF_YEAR.fallSpread;
 
@@ -49,6 +62,8 @@ export interface LeafStage {
   turn: number;
   /** 0 supple, 1 brown and curled. */
   dry: number;
+  /** 0 no flower, 1 open flower. Only for species that blossom before their leaves. */
+  blossom?: number;
 }
 
 export type Rgb = [number, number, number];
@@ -65,9 +80,9 @@ export function wrapYear(time: number): number {
   return fract(time);
 }
 
-/** Pines keep their needles. */
+/** Conifers, palms and boxwood keep their leaves. */
 export function isEvergreen(species: SpeciesId): boolean {
-  return species === "pine";
+  return species === "pine" || SPECIES[species].evergreen === true;
 }
 
 /**
@@ -89,17 +104,25 @@ export function leafTraits(phase: number, id: number, light: number, x: number, 
 }
 
 /** State of one attached leaf at a time of year. */
-export function leafStage(time: number, traits: LeafTraits, evergreen = false): LeafStage {
+export function leafStage(time: number, traits: LeafTraits, evergreen = false, blossoms = false): LeafStage {
   if (evergreen) return { bud: 0, grow: 1, turn: 0, dry: 0 };
   const Y = LEAF_YEAR;
-  const opens = Y.bud + Y.budSpread * traits.late;
+  const falls = blossomDropTime(traits);
+  const opens = blossoms ? falls : Y.bud + Y.budSpread * traits.late;
   const turns = Y.turn + Y.turnSpread * traits.early;
+  const flowers = BLOSSOM.open + BLOSSOM.openSpread * traits.early;
   return {
-    bud: smooth(Y.swell, opens, time),
-    grow: smooth(opens, opens + Y.grow, time),
+    bud: smooth(Y.swell, blossoms ? flowers : opens, time),
+    grow: smooth(opens, opens + (blossoms ? BLOSSOM.leaf : Y.grow), time),
     turn: smooth(turns, turns + Y.colour, time),
     dry: smooth(turns + Y.dry, turns + Y.dry + Y.dryTime, time),
+    ...(blossoms ? { blossom: time < falls ? smooth(flowers, flowers + BLOSSOM.grow, time) : 0 } : {}),
   };
+}
+
+/** Time of year at which a flower lets go in still air. */
+export function blossomDropTime(traits: LeafTraits): number {
+  return BLOSSOM.fall + BLOSSOM.fallSpread * (traits.late * 0.7 + traits.early * 0.3);
 }
 
 /** Time of year at which a leaf lets go in still air. Above 1 for evergreens. */
@@ -109,7 +132,14 @@ export function leafDropTime(traits: LeafTraits, evergreen = false): number {
   return Y.turn + Y.turnSpread * traits.early + Y.fall + Y.fallSpread * traits.late;
 }
 
-export const AUTUMN: { yellow: Rgb; orange: Rgb; red: Rgb; brown: Rgb } = {
+export interface AutumnPalette {
+  yellow: Rgb;
+  orange: Rgb;
+  red: Rgb;
+  brown: Rgb;
+}
+
+export const AUTUMN: AutumnPalette = {
   yellow: [0.6, 0.375, 0.035],
   orange: [0.52, 0.17, 0.022],
   red: [0.36, 0.05, 0.018],
@@ -117,13 +147,21 @@ export const AUTUMN: { yellow: Rgb; orange: Rgb; red: Rgb; brown: Rgb } = {
 };
 
 /** How far a species leans toward red, added to each leaf's hue. */
-export const AUTUMN_LEAN: Record<SpeciesId, number> = { sycamore: 0, oak: 0.2, pine: 0, birch: -0.35, willow: -0.3 };
+export const AUTUMN_LEAN: Partial<Record<SpeciesId, number>> = { sycamore: 0, oak: 0.2, pine: 0, birch: -0.35, willow: -0.3 };
+
+export function autumnLean(species: SpeciesId): number {
+  return SPECIES[species].autumn?.lean ?? AUTUMN_LEAN[species] ?? 0;
+}
+
+export function autumnPalette(species: SpeciesId): AutumnPalette {
+  return { ...AUTUMN, ...SPECIES[species].autumn };
+}
 
 const mix = (a: Rgb, b: Rgb, t: number): Rgb => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
 /** Mean linear colour of a leaf. Falling leaves use it to match the ones still on the tree. */
-export function leafColour(stage: LeafStage, traits: LeafTraits, green: Rgb, lean = 0): Rgb {
-  const { yellow, orange, red, brown } = AUTUMN;
+export function leafColour(stage: LeafStage, traits: LeafTraits, green: Rgb, lean = 0, palette: AutumnPalette = AUTUMN): Rgb {
+  const { yellow, orange, red, brown } = palette;
   const hue = clamp01(traits.hue + lean);
   const full = hue < 0.5 ? mix(yellow, orange, hue * 2) : mix(orange, red, hue * 2 - 1);
   // Chlorophyll fades first, so every leaf passes through yellow.
@@ -133,11 +171,14 @@ export function leafColour(stage: LeafStage, traits: LeafTraits, green: Rgb, lea
 }
 
 /** Share of a deciduous crown's full leaf area at a time of year, 0..1. */
-export function foliageShare(time: number, evergreen = false): number {
+export function foliageShare(time: number, evergreen = false, blossoms = false): number {
   if (evergreen) return 1;
   const Y = LEAF_YEAR;
   const t = wrapYear(time);
-  const spring = smooth(Y.bud, Y.bud + Y.budSpread + Y.grow, t);
+  const B = BLOSSOM;
+  const spring = blossoms
+    ? Math.max(0.6 * smooth(B.open, B.open + B.openSpread + B.grow, t), smooth(B.fall, B.fall + B.fallSpread + B.leaf, t))
+    : smooth(Y.bud, Y.bud + Y.budSpread + Y.grow, t);
   return spring * (1 - smooth(Y.turn + Y.fall, BARE_FROM, t));
 }
 

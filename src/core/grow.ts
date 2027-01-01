@@ -1,5 +1,8 @@
+import { hangWhips, plant } from "./habit";
 import { LightField } from "./light";
+import { NodeStore } from "./nodes";
 import { Rng, hashSeed } from "./rng";
+import { SPECIES } from "./species";
 import type { Bounds, GrowResult, Shoots, Skeleton, TreeParams } from "./types";
 
 /** Leaf shade cast by one shoot, relative to its shadeArea. */
@@ -36,64 +39,6 @@ const MAX_NODES = 420000;
 /** Years a shoot keeps its leaves before it turns into bare wood. */
 const LEAF_YEARS = 2;
 
-/** Growable typed-array store used while the tree grows. */
-class NodeStore {
-  count = 0;
-  cap = 1 << 14;
-  parent = new Int32Array(this.cap);
-  next = new Int32Array(this.cap).fill(-1);
-  /** Lateral child, -1 none. A node carries at most one. */
-  side = new Int32Array(this.cap).fill(-1);
-  order = new Uint8Array(this.cap);
-  pos = new Float32Array(this.cap * 3);
-  dir = new Float32Array(this.cap * 3);
-  birth = new Float32Array(this.cap);
-  death = new Float32Array(this.cap);
-  azimuth = new Float32Array(this.cap);
-  /** Lateral bud: 1 dormant, 0 used or dead. */
-  bud = new Uint8Array(this.cap);
-
-  add(parent: number, order: number, x: number, y: number, z: number, dx: number, dy: number, dz: number, birth: number, azimuth: number): number {
-    if (this.count === this.cap) this.enlarge();
-    const i = this.count++;
-    this.parent[i] = parent;
-    this.next[i] = -1;
-    this.side[i] = -1;
-    this.order[i] = Math.min(255, order);
-    this.pos[i * 3] = x;
-    this.pos[i * 3 + 1] = y;
-    this.pos[i * 3 + 2] = z;
-    this.dir[i * 3] = dx;
-    this.dir[i * 3 + 1] = dy;
-    this.dir[i * 3 + 2] = dz;
-    this.birth[i] = birth;
-    this.death[i] = Infinity;
-    this.azimuth[i] = azimuth;
-    this.bud[i] = 1;
-    return i;
-  }
-
-  private enlarge(): void {
-    const old = this.cap;
-    this.cap *= 2;
-    const wide = <T extends Int32Array | Float32Array | Uint8Array>(a: T): T => {
-      const b = new (a.constructor as new (n: number) => T)(a.length * 2);
-      b.set(a as never);
-      return b;
-    };
-    this.parent = wide(this.parent);
-    this.next = wide(this.next).fill(-1, old);
-    this.side = wide(this.side).fill(-1, old);
-    this.order = wide(this.order);
-    this.pos = wide(this.pos);
-    this.dir = wide(this.dir);
-    this.birth = wide(this.birth);
-    this.death = wide(this.death);
-    this.azimuth = wide(this.azimuth);
-    this.bud = wide(this.bud);
-  }
-}
-
 /**
  * Grow a tree year by year.
  *
@@ -111,6 +56,8 @@ export function growTree(params: TreeParams, onYear?: (year: number, age: number
   const age = Math.max(1, Math.round(p.age));
   const rng = new Rng(hashSeed(p.seed, 17));
   const nodes = new NodeStore();
+  const { habit = {}, params: preset } = SPECIES[p.species];
+  const leafYears = habit.leafYears ?? LEAF_YEARS;
 
   const internode = p.growLength / Math.max(1, p.growNodes);
   const reach = Math.min(22, 3 + age * p.growLength * 0.62);
@@ -121,14 +68,9 @@ export function growTree(params: TreeParams, onYear?: (year: number, age: number
   const keep = Math.exp(-cell * SHADE_DECAY / Math.max(0.05, p.shadeAreaDepth));
 
   let browseLine = -0.8;
-  const lean = rng.range(0, TAU);
-  nodes.add(-1, 0, 0, 0, 0, Math.cos(lean) * 0.03, 1, Math.sin(lean) * 0.03, 0, 0);
-  // A seedling: one short leader.
-  extend(nodes, 0, 0, [Math.cos(lean) * 0.03, 1, Math.sin(lean) * 0.03], 2, 0, 1);
-
-  let gather = new Float32Array(nodes.cap);
-  let tips = new Float32Array(nodes.cap);
-  let vigour = new Float32Array(nodes.cap);
+  let gather = new Float32Array(0);
+  let tips = gather;
+  let vigour = gather;
   const heights = new Float32Array(age + 1);
   const nodeCounts = new Uint32Array(age + 1);
   heights[0] = 0;
@@ -176,104 +118,123 @@ export function growTree(params: TreeParams, onYear?: (year: number, age: number
     return at;
   }
 
-  for (let year = 1; year < age; year++) {
-    const n0 = nodes.count;
-    if (gather.length < nodes.cap) {
-      gather = new Float32Array(nodes.cap);
-      tips = new Float32Array(nodes.cap);
-      vigour = new Float32Array(nodes.cap);
+  let radius: Float32Array | null = null;
+  if (habit.form) {
+    radius = plant(nodes, p, habit.form, preset, age);
+    for (let year = 1; year < age; year++) {
+      measure(year, (i) => nodes.birth[i] <= year && nodes.death[i] > year);
+      onYear?.(year, age);
     }
+  } else simulate();
 
-    browseLine = Math.min(BROWSE_LINE, year * 0.075) - 0.8;
-    field.clear();
-    for (let i = 1; i < n0; i++) {
-      if (nodes.death[i] !== Infinity || year - nodes.birth[i] >= LEAF_YEARS) continue;
-      field.add(nodes.pos[i * 3], nodes.pos[i * 3 + 1], nodes.pos[i * 3 + 2], leafShade);
-    }
-    field.sweep(keep, SHADE_SPREAD);
-
-    // Tip to root: collect light.
-    gather.fill(0, 0, n0);
-    tips.fill(0, 0, n0);
-    const maturity = Math.min(1, year / 28);
-    for (let i = n0 - 1; i > 0; i--) {
-      if (nodes.death[i] !== Infinity) continue;
-      const tip = nodes.next[i] === -1;
-      const dormant = nodes.bud[i] === 1 && nodes.side[i] === -1;
-      if (dormant && year - nodes.birth[i] > p.addBudLife + 1) {
-        // Old buds sleep. A few wake again where an opening lets light in.
-        if (rng.next() > p.addRegenerate * 0.004) nodes.bud[i] = 0;
+  function simulate(): void {
+    const lean = rng.range(0, TAU);
+    nodes.add(-1, 0, 0, 0, 0, Math.cos(lean) * 0.03, 1, Math.sin(lean) * 0.03, 0, 0);
+    // A seedling: one short leader.
+    extend(nodes, 0, 0, [Math.cos(lean) * 0.03, 1, Math.sin(lean) * 0.03], 2, 0, 1);
+    for (let year = 1; year < age; year++) {
+      const n0 = nodes.count;
+      if (gather.length < nodes.cap) {
+        gather = new Float32Array(nodes.cap);
+        tips = new Float32Array(nodes.cap);
+        vigour = new Float32Array(nodes.cap);
       }
-      if (tip || nodes.bud[i] === 1) {
-        const light = lightAt(i);
-        if (tip) {
-          gather[i] += light;
-          tips[i] += 1;
+
+      browseLine = Math.min(habit.browseLine ?? BROWSE_LINE, year * 0.075) - 0.8;
+      field.clear();
+      for (let i = 1; i < n0; i++) {
+        if (nodes.death[i] !== Infinity || year - nodes.birth[i] >= LEAF_YEARS) continue;
+        field.add(nodes.pos[i * 3], nodes.pos[i * 3 + 1], nodes.pos[i * 3 + 2], leafShade);
+      }
+      field.sweep(keep, SHADE_SPREAD);
+
+      // Tip to root: collect light.
+      gather.fill(0, 0, n0);
+      tips.fill(0, 0, n0);
+      const maturity = Math.min(1, year / 28);
+      for (let i = n0 - 1; i > 0; i--) {
+        if (nodes.death[i] !== Infinity) continue;
+        const tip = nodes.next[i] === -1;
+        const dormant = nodes.bud[i] === 1 && nodes.side[i] === -1;
+        if (dormant && year - nodes.birth[i] > p.addBudLife + 1) {
+          // Old buds sleep. A few wake again where an opening lets light in.
+          if (rng.next() > p.addRegenerate * 0.004) nodes.bud[i] = 0;
         }
-        if (nodes.bud[i] === 1 && nodes.side[i] === -1) gather[i] += light * BUD_PULL;
+        if (tip || nodes.bud[i] === 1) {
+          const light = lightAt(i);
+          if (tip) {
+            gather[i] += light;
+            tips[i] += 1;
+          }
+          if (nodes.bud[i] === 1 && nodes.side[i] === -1) gather[i] += light * BUD_PULL;
+        }
+        const parent = nodes.parent[i];
+        gather[parent] += gather[i];
+        tips[parent] += tips[i];
       }
-      const parent = nodes.parent[i];
-      gather[parent] += gather[i];
-      tips[parent] += tips[i];
-    }
 
-    // Shed branches whose shoots no longer earn their keep.
-    const shedBelow = SHED * (1 - p.shadeAreaReduce * 0.7);
-    for (let i = 1; i < n0; i++) {
-      if (nodes.death[i] !== Infinity) continue;
-      const parent = nodes.parent[i];
-      if (nodes.death[parent] !== Infinity) {
-        nodes.death[i] = nodes.death[parent];
-        continue;
+      // Shed branches whose shoots no longer earn their keep.
+      const shedBelow = SHED * (1 - p.shadeAreaReduce * 0.7);
+      for (let i = 1; i < n0; i++) {
+        if (nodes.death[i] !== Infinity) continue;
+        const parent = nodes.parent[i];
+        if (nodes.death[parent] !== Infinity) {
+          nodes.death[i] = nodes.death[parent];
+          continue;
+        }
+        if (nodes.side[parent] !== i || year - nodes.birth[i] < 2) continue;
+        const mean = gather[i] / Math.max(1, tips[i]);
+        const low = nodes.order[i] === 1 && nodes.pos[i * 3 + 1] < clearStem(year) && year > 6;
+        if (mean < shedBelow || low) {
+          nodes.death[i] = year;
+          gather[parent] -= gather[i];
+        }
       }
-      if (nodes.side[parent] !== i || year - nodes.birth[i] < 2) continue;
-      const mean = gather[i] / Math.max(1, tips[i]);
-      const low = nodes.order[i] === 1 && nodes.pos[i * 3 + 1] < clearStem(year) && year > 6;
-      if (mean < shedBelow || low) {
-        nodes.death[i] = year;
-        gather[parent] -= gather[i];
+
+      // Root to tip: hand vigour back out.
+      vigour.fill(0, 0, n0);
+      vigour[0] = gather[0] * VIGOUR;
+      const dominance = 0.5 + p.favorEnd * 0.28 - p.favorEndReduce * maturity * 0.12;
+      for (let i = 0; i < n0; i++) {
+        if (nodes.death[i] !== Infinity) continue;
+        const v = vigour[i];
+        const next = nodes.next[i];
+        const side = nodes.side[i] !== -1 && nodes.death[nodes.side[i]] === Infinity ? nodes.side[i] : -1;
+        const tip = next === -1;
+        const hasBud = nodes.bud[i] === 1 && nodes.side[i] === -1 && i > 0;
+        const here = tip || hasBud ? lightAt(i) : 0;
+        const qMain = tip ? here : gather[next];
+        const qSide = side !== -1 ? gather[side] : hasBud ? here * BUD_PULL : 0;
+        const lead = nodes.order[i] === 0 ? dominance + LEAD * (1 - maturity * LEAD_FALL) : dominance;
+        const power = 0.7 + p.favorBright * 0.55;
+        const a = lead * Math.pow(Math.max(0, qMain), power);
+        const b = (1 - lead) * Math.pow(Math.max(0, qSide), power);
+        const share = a + b > 0 ? a / (a + b) : 1;
+        if (tip) growTip(i, v * share, here, year);
+        else vigour[next] = v * share;
+        if (side !== -1) vigour[side] = v * (1 - share);
+        else if (hasBud) growBud(i, v * (1 - share), here, year);
       }
-    }
 
-    // Root to tip: hand vigour back out.
-    vigour.fill(0, 0, n0);
-    vigour[0] = gather[0] * VIGOUR;
-    const dominance = 0.5 + p.favorEnd * 0.28 - p.favorEndReduce * maturity * 0.12;
-    for (let i = 0; i < n0; i++) {
-      if (nodes.death[i] !== Infinity) continue;
-      const v = vigour[i];
-      const next = nodes.next[i];
-      const side = nodes.side[i] !== -1 && nodes.death[nodes.side[i]] === Infinity ? nodes.side[i] : -1;
-      const tip = next === -1;
-      const hasBud = nodes.bud[i] === 1 && nodes.side[i] === -1 && i > 0;
-      const here = tip || hasBud ? lightAt(i) : 0;
-      const qMain = tip ? here : gather[next];
-      const qSide = side !== -1 ? gather[side] : hasBud ? here * BUD_PULL : 0;
-      const lead = nodes.order[i] === 0 ? dominance + LEAD * (1 - maturity * LEAD_FALL) : dominance;
-      const power = 0.7 + p.favorBright * 0.55;
-      const a = lead * Math.pow(Math.max(0, qMain), power);
-      const b = (1 - lead) * Math.pow(Math.max(0, qSide), power);
-      const share = a + b > 0 ? a / (a + b) : 1;
-      if (tip) growTip(i, v * share, here, year);
-      else vigour[next] = v * share;
-      if (side !== -1) vigour[side] = v * (1 - share);
-      else if (hasBud) growBud(i, v * (1 - share), here, year);
+      measure(year, (i) => nodes.death[i] === Infinity);
+      onYear?.(year, age);
     }
+  }
 
+  function measure(year: number, alive: (i: number) => boolean): void {
     let top = 0;
-    let alive = 0;
+    let count = 0;
     for (let i = 0; i < nodes.count; i++) {
-      if (nodes.death[i] !== Infinity) continue;
-      alive++;
+      if (!alive(i)) continue;
+      count++;
       top = Math.max(top, nodes.pos[i * 3 + 1]);
     }
     heights[year] = top;
-    nodeCounts[year] = alive;
-    onYear?.(year, age);
+    nodeCounts[year] = count;
   }
 
   function clearStem(year: number): number {
-    return Math.min(CLEAR_STEM, 0.2 + year * 0.09);
+    return Math.min(habit.clearStem ?? CLEAR_STEM, 0.2 + year * 0.09);
   }
 
   function lightAt(i: number): number {
@@ -321,12 +282,20 @@ export function growTree(params: TreeParams, onYear?: (year: number, age: number
   heights[age] = heights[age - 1] || nodes.pos[nodes.count * 3 - 2];
   nodeCounts[age] = nodeCounts[age - 1] || nodes.count;
 
-  const radius = thicken(nodes, p);
-  sag(nodes, radius, p.bendMass);
+  if (!radius) {
+    radius = thicken(nodes, p);
+    if (!habit.form) sag(nodes, radius, p.bendMass);
+    if (habit.whips) {
+      hangWhips(nodes, p, habit.whips, age);
+      radius = thicken(nodes, p);
+    }
+    // A bush has no trunk that is as thick as all of its stems together.
+    if (habit.form?.kind === "bush") radius[0] = radius[1] = Math.min(radius[0], radius.subarray(2).reduce((a, b) => Math.max(a, b), 0) * 1.05);
+  }
 
   field.clear();
   for (let i = 1; i < nodes.count; i++) {
-    if (nodes.death[i] !== Infinity || age - nodes.birth[i] >= LEAF_YEARS + 1) continue;
+    if (nodes.death[i] !== Infinity || nodes.leaf[i] <= 0 || age - nodes.birth[i] >= leafYears + 1) continue;
     field.add(nodes.pos[i * 3], nodes.pos[i * 3 + 1], nodes.pos[i * 3 + 2], leafShade);
   }
   field.sweep(keep, SHADE_SPREAD);
@@ -341,7 +310,7 @@ export function growTree(params: TreeParams, onYear?: (year: number, age: number
     birth: nodes.birth.slice(0, nodes.count),
     death: nodes.death.slice(0, nodes.count),
   };
-  const { shoots, pastShoots } = collectShoots(nodes, field, age, cell, p);
+  const { shoots, pastShoots } = collectShoots(nodes, field, age, cell, p, leafYears, habit.form !== undefined, habit.form?.kind === "palm");
 
   let nodeCount = 0;
   const bounds: Bounds = { minX: 0, minY: 0, minZ: 0, maxX: 0, maxY: 0, maxZ: 0 };
@@ -509,14 +478,15 @@ function rotate(qx: number, qy: number, qz: number, qw: number, x: number, y: nu
   return [x + qw * tx + qy * tz - qz * ty, y + qw * ty + qz * tx - qx * tz, z + qw * tz + qx * ty - qy * tx];
 }
 
-function collectShoots(nodes: NodeStore, field: LightField, age: number, cell: number, p: TreeParams): { shoots: Shoots; pastShoots: Shoots } {
+function collectShoots(nodes: NodeStore, field: LightField, age: number, cell: number, p: TreeParams, leafYears: number, formed: boolean, even: boolean): { shoots: Shoots; pastShoots: Shoots } {
   const rng = new Rng(hashSeed(p.seed, 41));
   const now: number[] = [];
   const past: number[] = [];
   for (let i = 2; i < nodes.count; i++) {
     const old = age - nodes.birth[i];
     const tip = nodes.next[i] === -1;
-    if (nodes.death[i] === Infinity && (old < CROWN_YEARS || tip)) now.push(i);
+    if (nodes.leaf[i] === 0) continue;
+    if (nodes.death[i] === Infinity && (formed ? nodes.leaf[i] > 0 : old < CROWN_YEARS || tip)) now.push(i);
     else past.push(i);
   }
   // Playback only needs enough foliage to dress the smaller crown of each year.
@@ -549,9 +519,11 @@ function collectShoots(nodes: NodeStore, field: LightField, age: number, cell: n
       else [gx, gy, gz] = [gx / g, gy / g, gz / g];
       out.outward.set([gx, gy, gz], k * 3);
       out.light[k] = Math.exp(-field.shadeAt(x, y + cell * 0.4, z));
-      out.size[k] = 0.82 + rng.next() * 0.36;
+      // A frond tapers evenly. All other shoots differ from each other.
+      const size = 0.82 + rng.next() * 0.36;
+      out.size[k] = (even ? 1 : size) * Math.abs(nodes.leaf[i]);
       out.birth[k] = nodes.birth[i];
-      if (!finished) out.death[k] = Math.min(nodes.death[i], nodes.birth[i] + LEAF_YEARS);
+      if (!finished) out.death[k] = Math.min(nodes.death[i], nodes.birth[i] + leafYears);
     });
     return out;
   };
