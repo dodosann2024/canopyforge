@@ -1,17 +1,18 @@
 import * as THREE from "three";
 import { FOREST_BUDGET, fitDetail, forestTrees, MESH_LEVELS, scatterForest, treeDetail, WindTrail, type ForestBudget, type ForestLayout, type ForestPlan, type ForestTree, type ScatterOptions, type TreeDetail } from "../core/forest";
 import { growTree } from "../core/grow";
-import { AUTUMN_LEAN, foliageShare, isEvergreen, wrapYear } from "../core/season";
+import { autumnLean, foliageShare, isEvergreen, wrapYear } from "../core/season";
 import { SPECIES } from "../core/species";
 import type { GrowResult, Quality, SpeciesId, WindClip } from "../core/types";
 import type { WeatherState } from "../core/weather";
 import { windSpeedAt } from "../core/windclip";
 import { makeCardTexture } from "./forestCard";
-import { FallingLeaves, ForestFloor } from "./forestGround";
+import { FallingLeaves, ForestFloor, litterOf } from "./forestGround";
 import { Impostor, ImpostorBaker, makeImpostorMaterial, share } from "./forestImpostor";
 import { buildTreeParts, cardSpan, levelTriangles, type TreeParts } from "./forestParts";
 import { makeBranchMaterial, makeCardMaterial, makeForestDepth, type ForestUniforms, type KindUniforms } from "./forestShaders";
-import { setFeature, type VelocityUniforms } from "./shaders";
+import { isHardy, lookDefines, setFeature, type VelocityUniforms } from "./shaders";
+import { barkMean, paintBark } from "./bark";
 import { loadBarkTextures, type BarkTextures } from "./textures";
 import type { TreeRenderOptions, WindControl } from "./Tree";
 
@@ -137,6 +138,9 @@ export class Forest {
   private distance = new Float32Array(0);
   private readonly uniforms: ForestUniforms;
   private readonly kinds = new Map<SpeciesId, KindUniforms>();
+  private readonly barks = new Map<SpeciesId, BarkTextures>();
+  /** Species with a bark of their own wear it unless the caller brings one. */
+  private readonly ownBark: boolean;
   private readonly owned: { dispose(): void }[] = [];
   private readonly view: VelocityUniforms | null;
   private readonly square = new THREE.BufferGeometry();
@@ -198,6 +202,7 @@ export class Forest {
     this.square.setIndex([0, 1, 2, 2, 1, 3]);
     this.owned.push(this.square);
 
+    this.ownBark = !bark;
     const barkMaps = bark ?? loadBarkTextures();
     if (!bark) this.owned.push(barkMaps.map, ...(barkMaps.normalMap ? [barkMaps.normalMap] : []));
     this.ready = barkMaps.ready ?? Promise.resolve();
@@ -205,7 +210,10 @@ export class Forest {
 
     this.floor = floor ? new ForestFloor(this.uniforms, this.view) : null;
     if (this.floor) this.object.add(this.floor.mesh);
-    this.loose = new FallingLeaves(this.uniforms, [...this.kinds.values()][0], budget.leaves, SPECIES[trees[0].params.species].look.leafSize * 1.25, this.view);
+    // Loose leaves look like those of the first species that sheds any.
+    const ids = trees.map((tree) => tree.params.species);
+    const shedding = ids.find((id) => !isHardy(id)) ?? ids[0];
+    this.loose = new FallingLeaves(this.uniforms, this.kinds.get(shedding)!, budget.leaves, SPECIES[shedding].look.leafSize * 1.25, this.view, lookDefines(shedding));
     this.object.add(this.loose.mesh);
     this.owned.push(this.loose);
     if (this.floor) this.owned.push(this.floor);
@@ -224,21 +232,25 @@ export class Forest {
       kind = {
         cfLeafColor: { value: new THREE.Color(...look.leaf) },
         cfLeafThrough: { value: new THREE.Color(...look.leafThrough) },
-        cfHabit: { value: new THREE.Vector2(isEvergreen(species) ? 1 : 0, AUTUMN_LEAN[species]) },
+        cfHabit: { value: new THREE.Vector2(isEvergreen(species) ? 1 : 0, autumnLean(species)) },
         cfCards: { value: cards },
         cfSpan: { value: cardSpan(look) },
         cfPlain: { value: 0 },
       };
       this.kinds.set(species, kind);
+      const own = this.ownBark ? paintBark(species) : null;
+      if (own) this.owned.push(own.map, own.normalMap);
+      this.barks.set(species, own ?? bark);
     }
     const parts = buildTreeParts(result, budget);
     const barkColor = new THREE.Color(...look.bark);
     const cards = kind.cfCards.value;
-    const impostor = new Impostor(parts, cards, kind.cfSpan.value, barkColor, budget);
+    const impostor = new Impostor(parts, cards, kind.cfSpan.value, barkColor, budget, this.ownBark ? barkMean(species) : null, look.twig ? (look.twigSize ?? 0.05) : 0);
+    const wood = this.barks.get(species)!;
     const materials = {
       card: makeCardMaterial(uniforms, kind, impostor.uniforms, view),
       branch: makeBranchMaterial(
-        { map: bark.map, normalMap: this.quality === "mobile" ? null : (bark.normalMap ?? null), normalScale: new THREE.Vector2(1.5, 1.5), color: barkColor },
+        { map: wood.map, normalMap: this.quality === "mobile" ? null : (wood.normalMap ?? null), normalScale: new THREE.Vector2(1.5, 1.5), color: barkColor },
         uniforms,
         kind,
         impostor.uniforms,
@@ -247,6 +259,8 @@ export class Forest {
       far: makeImpostorMaterial(uniforms, kind, impostor.uniforms, cards.userData.detail as number, this.quality === "mobile", view),
     };
     const depth = { card: makeForestDepth("card", uniforms, kind), branch: makeForestDepth("branch", uniforms, kind) };
+    const defines = { ...lookDefines(species), ...(parts.whole ? { CF_WHOLE: "" } : {}) };
+    for (const material of [...Object.values(materials), ...Object.values(depth)]) material.defines = { ...material.defines, ...defines };
     this.owned.push(parts.cards, parts.wood.fine, parts.wood.coarse, impostor, ...Object.values(materials), ...Object.values(depth));
     const triangles = MESH_LEVELS.map((_, level) => {
       const t = levelTriangles(parts, level);
@@ -345,7 +359,7 @@ export class Forest {
     this.windBefore = this.windNow.slice();
     this.distance = new Float32Array(layout.count);
     this.setDelays();
-    this.floor?.place(layout, this.forms.map((form) => form.parts), this.plan.height);
+    this.floor?.place(layout, this.forms.map((form) => form.parts), this.plan.height, this.forms.map((form) => litterOf(form.result.params.species)));
     this.stats.trees = layout.count;
     this.stats.variants = this.forms.length;
     this.stats.memory = this.measure();
@@ -531,7 +545,7 @@ export class Forest {
     this.look(camera);
     this.findSun();
     this.choose(camera, step);
-    this.loose.step(this.layout, this.forms.map((form) => form.parts), this.forms.map((form) => isEvergreen(form.result.params.species)), this.object.worldToLocal(this.focus.clone()), this.year, this.currentWindSpeed(), this.clock);
+    this.loose.step(this.layout, this.forms.map((form) => form.parts), this.forms.map((form) => form.result.params.species), this.object.worldToLocal(this.focus.clone()), this.year, this.currentWindSpeed(), this.clock);
   }
 
   private stepWind(dt: number, before: number): void {
@@ -584,7 +598,7 @@ export class Forest {
     const [bare, full] = CROWN_DENSITY;
     for (const form of this.forms) {
       const evergreen = isEvergreen(form.result.params.species);
-      form.impostor.uniforms.uDense.value = bare + (full - bare) * (evergreen || this.year === null ? 1 : foliageShare(this.year));
+      form.impostor.uniforms.uDense.value = bare + (full - bare) * (evergreen || this.year === null ? 1 : foliageShare(this.year, false, SPECIES[form.result.params.species].blossom));
       if (evergreen) continue;
       const { materials, depth } = form;
       for (const material of [materials.card, materials.far, depth.card]) setFeature(material, "CF_YEAR", on);

@@ -1,15 +1,30 @@
 import * as THREE from "three";
 import type { ForestLayout } from "../core/forest";
 import { Rng } from "../core/rng";
-import { AUTUMN, foliageShare, LEAF_YEAR } from "../core/season";
+import { AUTUMN, autumnPalette, BLOSSOM, foliageShare, isEvergreen, LEAF_YEAR } from "../core/season";
+import { SPECIES } from "../core/species";
+import type { SpeciesId } from "../core/types";
 import type { TreeParts } from "./forestParts";
 import { DITHER, type ForestUniforms, type KindUniforms } from "./forestShaders";
-import { addVelocity, float, replace, rgb, type Shader, type VelocityUniforms } from "./shaders";
+import { addVelocity, float, isHardy, replace, rgb, SPECIES_PARS, type Shader, type VelocityUniforms } from "./shaders";
 
 /** Trees around the camera that loose leaves come from. */
 const SOURCES = 24;
 /** Side of the square below a tree, in crown radii. */
 const SPREAD = 2.5;
+
+const PETAL: [number, number, number] = [0.78, 0.5, 0.62];
+
+/** What lies below a species: colour of its leaves, and 0 nothing, 1 leaves of the usual colours, 2 of its own, 3 petals in spring as well. */
+export function litterOf(species: SpeciesId): [number, number, number, number] {
+  if (isHardy(species)) return [0, 0, 0, 0];
+  const { autumn, blossom } = SPECIES[species];
+  if (!autumn) return [0, 0, 0, 1];
+  const { yellow, orange, red } = autumnPalette(species);
+  const t = Math.min(1, Math.max(0, 0.42 + autumn.lean));
+  const [a, b, k] = t < 0.5 ? [yellow, orange, t * 2] : [orange, red, t * 2 - 1];
+  return [...([0, 1, 2].map((c) => a[c] + (b[c] - a[c]) * k) as [number, number, number]), blossom ? 3 : 2];
+}
 
 /**
  * What a tree leaves on the ground: the soft shadow of its crown where no shadow
@@ -20,6 +35,7 @@ export class ForestFloor {
   private readonly uniforms = {
     /** Leaves on the ground, snow on the ground, strength of the sun. */
     uFloor: { value: new THREE.Vector3(0, 0, 1) },
+    uPetals: { value: 0 },
   };
 
   constructor(forest: ForestUniforms, view: VelocityUniforms | null) {
@@ -37,6 +53,8 @@ export class ForestFloor {
         attribute vec4 iFoot;  // foot, half the side of the square
         attribute vec4 iRise;  // ground at the corners, relative to the foot
         attribute vec4 iCrown; // middle, radius and half height of the crown, random number
+        attribute vec4 iLitter; // see litterOf
+        varying vec4 cfLitter;
         uniform vec3 cfSunward;
         varying vec2 cfSpot;
         varying vec2 cfWorld;
@@ -58,13 +76,16 @@ export class ForestFloor {
         vec2 slant = cfSunward.xz / low;
         float len = length(slant);
         cfSun_ = vec4(-slant * iCrown.x * 0.75, iCrown.y, sqrt(iCrown.y * iCrown.y + len * len * iCrown.z * iCrown.z));
-        cfOwn = iCrown.w;`,
+        cfOwn = iCrown.w;
+        cfLitter = iLitter;`,
       );
       shader.fragmentShader = replace(
         shader.fragmentShader,
         "void main() {",
         /* glsl */ `
         uniform vec3 uFloor;
+        uniform float uPetals;
+        varying vec4 cfLitter;
         uniform vec3 cfShade;
         uniform vec3 cfSunward;
         varying vec2 cfSpot;
@@ -90,7 +111,8 @@ export class ForestFloor {
         shadow = max(shadow, (1.0 - smoothstep(0.1, 1.0, reach)) * 0.3) * (1.0 - uFloor.y * 0.6);
         vec3 tint = vec3(0.012, 0.016, 0.012);
         float cover = 0.0;
-        if (uFloor.x > 0.0) {
+        float fallen_ = cfLitter.w > 2.5 ? max(uFloor.x, uPetals) : cfLitter.w > 0.5 ? uFloor.x : 0.0;
+        if (fallen_ > 0.0) {
           // Leaves far away melt into a carpet.
           float blur = clamp(length(fwidth(cfWorld)) * 9.0, 0.0, 1.0);
           vec2 cell = floor(cfWorld * 7.0);
@@ -99,10 +121,12 @@ export class ForestFloor {
           float turn = one * 6.2832;
           at = vec2(at.x * cos(turn) + at.y * sin(turn), at.y * cos(turn) - at.x * sin(turn));
           float leaf = 1.0 - smoothstep(0.30, 0.36, length(at * vec2(1.0, 1.5)));
-          float dense = uFloor.x * (1.0 - smoothstep(0.25, 1.15, reach)) * (1.0 - uFloor.y);
+          float dense = fallen_ * (1.0 - smoothstep(0.25, 1.15, reach)) * (1.0 - uFloor.y);
           cover = mix(leaf * step(cfHash(cell + 3.0), dense), dense * 0.42, blur);
           float hue = mix(cfHash(cell + 21.0), 0.45, blur) * 0.6 + fract(cfOwn * 3.3) * 0.4;
           vec3 fallen = hue < 0.5 ? mix(${rgb(AUTUMN.yellow)}, ${rgb(AUTUMN.orange)}, hue * 2.0) : mix(${rgb(AUTUMN.orange)}, ${rgb(AUTUMN.brown)}, hue * 2.0 - 1.0);
+          if (cfLitter.w > 1.5) fallen = mix(fallen, cfLitter.rgb * (0.65 + 0.7 * hue), 0.75);
+          if (uPetals > uFloor.x) fallen = ${rgb(PETAL)};
           tint = mix(tint, fallen * 0.8 * (1.0 - shadow * 0.7), cover);
         }
         diffuseColor = vec4(tint, mix(shadow, 1.0, cover) * (1.0 - smoothstep(0.92, 1.0, edge / (cfSun_.z * ${float(SPREAD)}))));
@@ -127,11 +151,12 @@ export class ForestFloor {
     this.mesh.name = "ForestFloor";
   }
 
-  place(layout: ForestLayout, parts: TreeParts[], height?: (x: number, z: number) => number): void {
+  place(layout: ForestLayout, parts: TreeParts[], height: ((x: number, z: number) => number) | undefined, litter: [number, number, number, number][]): void {
     const n = layout.count;
     const foot = new Float32Array(n * 4);
     const rise = new Float32Array(n * 4);
     const crown = new Float32Array(n * 4);
+    const fallen = new Float32Array(n * 4);
     for (let i = 0; i < n; i++) {
       const [x, y, z] = layout.position.subarray(i * 3, i * 3 + 3);
       const [middle, radius, half] = parts[layout.tree[i]].crown.map((v) => v * layout.scale[i]);
@@ -139,6 +164,7 @@ export class ForestFloor {
       foot.set([x, y, z, side], i * 4);
       if (height) rise.set([height(x - side, z - side), height(x + side, z - side), height(x - side, z + side), height(x + side, z + side)].map((h) => h - y), i * 4);
       crown.set([middle, radius, half, layout.seed[i]], i * 4);
+      fallen.set(litter[layout.tree[i]], i * 4);
     }
     const { geometry } = this.mesh;
     // Freeing the old buffers happens with the geometry.
@@ -146,6 +172,7 @@ export class ForestFloor {
     geometry.setAttribute("iFoot", new THREE.InstancedBufferAttribute(foot, 4));
     geometry.setAttribute("iRise", new THREE.InstancedBufferAttribute(rise, 4));
     geometry.setAttribute("iCrown", new THREE.InstancedBufferAttribute(crown, 4));
+    geometry.setAttribute("iLitter", new THREE.InstancedBufferAttribute(fallen, 4));
     geometry.instanceCount = n;
     this.mesh.visible = n > 0;
   }
@@ -154,6 +181,9 @@ export class ForestFloor {
     // What came down in autumn stays until it rots or the snow covers it.
     const down = year === null ? 0 : year > 0.5 ? 1 - foliageShare(year) : Math.max(0, 1 - year / 0.22) * 0.6;
     this.uniforms.uFloor.value.x = down * 0.85;
+    const ramp = (a: number, b: number): number => Math.min(1, Math.max(0, ((year ?? 0) - a) / (b - a)));
+    const last = BLOSSOM.fall + BLOSSOM.fallSpread;
+    this.uniforms.uPetals.value = 0.9 * ramp(BLOSSOM.fall, last) * (1 - ramp(last + 0.03, last + 0.11));
   }
 
   setSnow(cover: number, overcast: number): void {
@@ -176,10 +206,11 @@ export class FallingLeaves {
     uCrowns: { value: Array.from({ length: SOURCES }, () => new THREE.Vector3(1, 1, 1)) },
     /** Time, wind speed, share of the leaves in the air, size. */
     uAir: { value: new THREE.Vector4() },
+    uPetal: { value: 0 },
   };
   private readonly size: number;
 
-  constructor(forest: ForestUniforms, kind: KindUniforms, count: number, size: number, view: VelocityUniforms | null) {
+  constructor(forest: ForestUniforms, kind: KindUniforms, count: number, size: number, view: VelocityUniforms | null, defines: Record<string, string>) {
     this.size = size;
     const geometry = new THREE.InstancedBufferGeometry();
     geometry.setAttribute("position", new THREE.Float32BufferAttribute([-0.5, 0, 0, 0, -0.5, 0, 0, 0.5, 0, 0.5, 0, 0], 3));
@@ -189,6 +220,7 @@ export class FallingLeaves {
     geometry.setAttribute("iOwn", new THREE.InstancedBufferAttribute(Float32Array.from({ length: count * 4 }, () => rng.next()), 4));
     geometry.instanceCount = count;
     const material = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.75 });
+    material.defines = { ...material.defines, ...defines };
     material.onBeforeCompile = (shader: Shader) => {
       Object.assign(shader.uniforms, this.uniforms, { cfWind: forest.cfWind, cfHabit: kind.cfHabit });
       let v = replace(
@@ -226,11 +258,11 @@ export class FallingLeaves {
       );
       v = replace(v, "#include <beginnormal_vertex>", "vec3 objectNormal = turn * normal;");
       shader.vertexShader = replace(v, "#include <begin_vertex>", "vec3 transformed = at + turn * (position * vec3(0.8, 1.0, 1.0)) * uAir.w * shown;");
-      shader.fragmentShader = replace(shader.fragmentShader, "void main() {", "varying vec2 cfHue;\nvoid main() {");
+      shader.fragmentShader = replace(shader.fragmentShader, "void main() {", `${SPECIES_PARS}\nuniform float uPetal;\nvarying vec2 cfHue;\nvoid main() {`);
       shader.fragmentShader = replace(
         shader.fragmentShader,
         "#include <map_fragment>",
-        `diffuseColor.rgb = (cfHue.x < 0.5 ? mix(${rgb(AUTUMN.yellow)}, ${rgb(AUTUMN.orange)}, cfHue.x * 2.0) : mix(${rgb(AUTUMN.orange)}, ${rgb(AUTUMN.red)}, cfHue.x * 2.0 - 1.0)) * cfHue.y;`,
+        `diffuseColor.rgb = (cfHue.x < 0.5 ? mix(CF_YELLOW, CF_ORANGE, cfHue.x * 2.0) : mix(CF_ORANGE, CF_RED, cfHue.x * 2.0 - 1.0)) * cfHue.y;\nif (uPetal > 0.5) diffuseColor.rgb = ${rgb(PETAL)} * cfHue.y;`,
       );
       if (view) {
         Object.assign(shader.uniforms, view);
@@ -249,16 +281,18 @@ export class FallingLeaves {
   }
 
   /** @param focus middle of the interesting area in the space of the forest */
-  step(layout: ForestLayout, parts: TreeParts[], evergreen: boolean[], focus: THREE.Vector3, year: number | null, wind: number, time: number): void {
+  step(layout: ForestLayout, parts: TreeParts[], species: SpeciesId[], focus: THREE.Vector3, year: number | null, wind: number, time: number): void {
     const [first, last] = [LEAF_YEAR.turn + LEAF_YEAR.fall, LEAF_YEAR.turn + LEAF_YEAR.turnSpread + LEAF_YEAR.fall + LEAF_YEAR.fallSpread];
-    const t = year === null ? -1 : (year - first) / (last - first);
+    // In spring it is petals that fall, from the trees that had flowers.
+    const petals = year !== null && year < 0.5 && species.some((id) => SPECIES[id].blossom);
+    const t = year === null ? -1 : petals ? (year - BLOSSOM.fall + 0.01) / (BLOSSOM.fallSpread + 0.02) : (year - first) / (last - first);
     const share = t <= 0 || t >= 1 ? 0 : Math.min(1, Math.sin(t * Math.PI) * 1.2) * Math.min(1, 0.55 + wind * 0.05);
     this.mesh.visible = share > 0.01 && layout.count > 0;
     if (!this.mesh.visible) return;
     const { position, scale, tree } = layout;
     const near: { i: number; d: number }[] = [];
     for (let i = 0; i < layout.count; i++) {
-      if (evergreen[tree[i]]) continue;
+      if (petals ? !SPECIES[species[tree[i]]].blossom : isEvergreen(species[tree[i]])) continue;
       const d = Math.hypot(position[i * 3] - focus.x, position[i * 3 + 2] - focus.z);
       if (near.length === SOURCES && d >= near[SOURCES - 1].d) continue;
       let k = near.length;
@@ -282,7 +316,8 @@ export class FallingLeaves {
       const [middle, radius, half] = parts[tree[i]].crown;
       uCrowns.value[k].set(middle, radius, half).multiplyScalar(scale[i]);
     }
-    uAir.value.set(time, wind, share, this.size);
+    uAir.value.set(time, wind, share, petals ? 0.032 : this.size);
+    this.uniforms.uPetal.value = petals ? 1 : 0;
   }
 
   /** Trees behind the entries of `uFrom`. */

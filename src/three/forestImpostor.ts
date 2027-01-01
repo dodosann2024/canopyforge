@@ -42,8 +42,11 @@ export class Impostor {
   private readonly cards: THREE.Texture;
   private readonly span: number;
   private readonly size: number;
+  private readonly twig: number;
 
-  constructor(parts: TreeParts, cards: THREE.Texture, span: number, bark: THREE.Color, budget: Pick<ForestBudget, "views" | "tile">) {
+  /** @param twig radius up to which wood has the colour of twigs, 0 to paint all of it like bark */
+  constructor(parts: TreeParts, cards: THREE.Texture, span: number, bark: THREE.Color, budget: Pick<ForestBudget, "views" | "tile">, mean: readonly [number, number, number] | null = null, twig = 0) {
+    this.twig = twig;
     this.parts = parts;
     this.cards = cards;
     this.span = span;
@@ -56,7 +59,7 @@ export class Impostor {
       uLeaves: { value: this.leaves.texture },
       uShape: { value: this.shape.texture },
       uBare: { value: null },
-      uBark: { value: new THREE.Color(...BARK_MEAN).multiply(bark) },
+      uBark: { value: new THREE.Color(...(mean ?? BARK_MEAN)).multiply(bark) },
       uFull: { value: 0 },
       uDense: { value: 1 },
     };
@@ -73,7 +76,7 @@ export class Impostor {
       what === "leafy"
         ? [["leaves", this.leaves], ["shape", this.shape]]
         : [["bare", (this.bare ??= atlas(this.size))]];
-    for (const [picture, target] of targets) baker.take(target, picture, this.parts, this.cards, this.span, this.uniforms);
+    for (const [picture, target] of targets) baker.take(target, picture, this.parts, this.cards, this.span, this.uniforms, this.twig);
     if (this.bare) this.uniforms.uBare.value = this.bare.texture;
   }
 
@@ -111,7 +114,7 @@ uniform float cfSpan;
 uniform float uKeep;
 out vec2 vUv_;
 vec3 cfTurn(vec4 q, vec3 v) { vec3 t = 2.0 * cross(q.xyz, v); return v + q.w * t + cross(q.xyz, t); }`
-    : "in vec3 aBranch;\nuniform float uWiden;"
+    : "in vec3 aBranch;\nuniform float uWiden;\nuniform float uTwig;"
 }
 void main() {
   float cell = float(gl_InstanceID);
@@ -140,7 +143,7 @@ void main() {
   p.y = max(p.y, -0.4);
   vNormal_ = normal;
   vOut = normal;
-  vData = vec4(0.5, aBranch.z, 0.0, 0.0);`
+  vData = vec4(uTwig > 0.0 ? smoothstep(0.004, uTwig, aBranch.y) : 0.5, aBranch.z, 0.0, 0.0);`
   }
   vec3 q = (p - vec3(0.0, uBall.x, 0.0)) / uBall.y;
   float room = 1.0 - ${(MARGIN * 2).toFixed(1)} / uGrid.y;
@@ -173,7 +176,7 @@ void main() {
   n = normalize(mix(n, normalize(vOut), 0.42));
   // Blue holds the place on the leaf, and stays below 0.17 on wood.
   vec4 leaves = vec4(own, leaf > 0.5 ? t.b : 0.0, vData.y, 1.0);`
-      : "vec4 leaves = vec4(0.5, 0.0, vData.y, 1.0);"
+      : "vec4 leaves = vec4(vData.x, 0.0, vData.y, 1.0);"
   }
   oPicture = ${picture === "leaves" ? "leaves" : `vec4(n * 0.5 + 0.5, ${picture === "bare" ? "1.0" : "vData.z * 0.5 + 0.5"})`};
 }
@@ -199,7 +202,7 @@ export class ImpostorBaker {
     this.renderer = renderer;
   }
 
-  take(target: THREE.WebGLRenderTarget, picture: Picture, parts: TreeParts, cards: THREE.Texture, span: number, look: ImpostorUniforms): void {
+  take(target: THREE.WebGLRenderTarget, picture: Picture, parts: TreeParts, cards: THREE.Texture, span: number, look: ImpostorUniforms, twig: number): void {
     const { renderer, camera } = this;
     const views = look.uGrid.value.x ** 2;
     const size = target.width * 2;
@@ -208,7 +211,7 @@ export class ImpostorBaker {
       this.large = new THREE.WebGLRenderTarget(size, size, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     }
     const keep = Math.min(1, BAKE_CARDS / parts.cardCount);
-    const uniforms = { uBall: look.uBall, uGrid: look.uGrid, cfSpan: { value: span }, cfCards: { value: cards }, uKeep: { value: keep }, uWiden: { value: picture === "bare" ? 0.32 : 0.45 } };
+    const uniforms = { uBall: look.uBall, uGrid: look.uGrid, cfSpan: { value: span }, cfCards: { value: cards }, uKeep: { value: keep }, uTwig: { value: twig }, uWiden: { value: picture === "bare" ? 0.32 : 0.45 } };
     const owned: { dispose(): void }[] = [];
     const part = (source: THREE.BufferGeometry, kind: "card" | "branch", indices: number): THREE.Mesh => {
       const geometry = share(source);
@@ -375,6 +378,9 @@ cfIsLeaf = smoothstep(0.12, 0.3, cfKept.g);
 vec3 cfVar = vec3(cfKept.b, 1.0, cfMap);
 cfVar.y = cfThroughCrown(cfAt, cfPlace.zw, max(cfLod, 1.0));
 vec3 cfBole = uBark * mix(0.8, 1.1, cfVar.x);
+#ifdef CF_OWN_TWIGS
+cfBole = mix(CF_TWIG, cfBole, clamp(cfKept.r, 0.0, 1.0));
+#endif
 if (cfSolid && cfIsLeaf > 0.1) {
   vec3 colour;
   if (cfLeaf(cfOwn, clamp((cfKept.g / max(cfIsLeaf, 0.3) - 0.353) / 0.647, 0.0, 1.0), CF_DETAIL, cfVar.x, cfAt, colour)) diffuseColor.rgb = mix(cfBole, colour, cfIsLeaf);
@@ -389,7 +395,12 @@ if (!cfSolid && cfTwigs.a > (cfSmooth > 0.5 ? 0.06 : 0.26 + 0.45 * fract(cfGrain
   cfIsLeaf = 0.0;
   cfThrough = vec3(0.0);
   cfN = normalize(cfTwigs.rgb / cfTwigs.a * 2.0 - 1.0 + vec3(0.0, 1e-3, 0.0));
-  diffuseColor.rgb = mix(vec3(0.080, 0.063, 0.048), uBark, 0.15);
+#ifdef CF_OWN_TWIGS
+  // What fills a pixel is the trunk or a limb.
+  diffuseColor.rgb = mix(CF_TWIG, uBark, 0.03 + 0.77 * smoothstep(0.8, 1.0, cfTwigs.a));
+#else
+  diffuseColor.rgb = mix(CF_TWIG, uBark, 0.15);
+#endif
   cfVar.x = 0.6;
   cfSun = 0.7;
 }

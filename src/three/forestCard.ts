@@ -29,7 +29,7 @@ export function makeCardTexture(species: SpeciesId, size: number): THREE.DataTex
   const picture: Picture = { data: new Uint8Array(size * size * 4), size };
   const tile = size / CARD_TILES;
   for (let k = 0; k < CARD_TILES * CARD_TILES; k++) {
-    drawTwig(picture, [(k % CARD_TILES) * tile, Math.floor(k / CARD_TILES) * tile], tile, look, new Rng(hashSeed(k + 1, 4231)), leaf);
+    (look.spray?.paired ? drawFrond : drawTwig)(picture, [(k % CARD_TILES) * tile, Math.floor(k / CARD_TILES) * tile], tile, look, new Rng(hashSeed(k + 1, 4231)), leaf);
   }
   source.dispose();
   const texture = new THREE.DataTexture(picture.data, size, size, THREE.RGBAFormat);
@@ -44,6 +44,33 @@ export function makeCardTexture(species: SpeciesId, size: number): THREE.DataTex
   return texture;
 }
 
+/** A piece of a palm frond. It runs from edge to edge, so that pieces join up. */
+function drawFrond(to: Picture, [left, bottom]: [number, number], tile: number, look: SpeciesLook, rng: Rng, leaf: { data: Uint8Array; width: number }): void {
+  const scale = tile / cardSpan(look);
+  const step = 0.042 * scale;
+  for (let y = -look.leafSize * 0.7 * scale; y < tile; y += step) {
+    for (const side of [-1, 1]) {
+      const angle = side * rng.range(0.85, 1.05);
+      const long = look.leafSize * scale * rng.range(0.94, 1.02);
+      const half = (look.leafSize / look.leafAspect) * scale * 0.62;
+      const [c, s] = [Math.cos(angle), Math.sin(angle)];
+      const corner = (u: number, v: number): [number, number] => {
+        const [a, b] = [(u - 0.5) * 2 * half, v * long];
+        return [tile / 2 + a * c + b * s, y - a * s + b * c];
+      };
+      const own = 8 + rng.int(240);
+      const shade = 0.86 + rng.signed() * 0.14;
+      const [p0, p1, p2, p3] = [corner(0, 0), corner(1, 0), corner(0, 1), corner(1, 1)];
+      // Leaflets that leave the tile carry on in the next card, so they are cut off at the edge.
+      const edges: [number, number] = [bottom, bottom + tile];
+      const place = (...p: [number, number][]): [number, number][] => p.map(([x, h]) => [left + x, bottom + h]);
+      triangle(to, place(p0, p1, p2), [[0, 0], [1, 0], [0, 1]], leaf, own, shade, edges);
+      triangle(to, place(p2, p1, p3), [[0, 1], [1, 0], [1, 1]], leaf, own, shade, edges);
+    }
+  }
+  stroke(to, [left, bottom], tile, [tile / 2, 0, tile / 2, tile], 0.011 * scale, 0.011 * scale, true);
+}
+
 /** One twig that rises from the bottom of a tile and branches, with single leaves all over it. */
 function drawTwig(to: Picture, [left, bottom]: [number, number], tile: number, look: SpeciesLook, rng: Rng, leaf: { data: Uint8Array; width: number }): void {
   const span = cardSpan(look);
@@ -55,11 +82,13 @@ function drawTwig(to: Picture, [left, bottom]: [number, number], tile: number, l
   /** Points along the side twigs, and the way each twig runs there. */
   const seats: { x: number; y: number; angle: number }[] = [];
   const twigs = 10;
+  // Hanging shoots and conifer sprays stay close to their stem.
+  const slim = look.spray ? Math.min(1, 0.45 + look.spray.swing * 1.1) : 1;
   for (let i = 0; i < twigs; i++) {
     const t = 0.1 + (i / twigs) * 0.86;
     const [x, y] = stem(t);
-    const angle = (i % 2 ? 1 : -1) * rng.range(0.55, 1.2);
-    const length = span * rng.range(0.26, 0.42) * (1.15 - t * 0.55);
+    const angle = (i % 2 ? 1 : -1) * rng.range(0.55, 1.2) * slim;
+    const length = span * slim * rng.range(0.26, 0.42) * (1.15 - t * 0.55);
     line(x, y, x + Math.sin(angle) * length, y + Math.cos(angle) * length, 0.0032, 0.0015);
     for (let k = 1; k <= 6; k++) seats.push({ x: x + (Math.sin(angle) * length * k) / 6, y: y + (Math.cos(angle) * length * k) / 6, angle });
   }
@@ -75,7 +104,7 @@ function drawTwig(to: Picture, [left, bottom]: [number, number], tile: number, l
   for (let tries = 0; tries < 900; tries++) {
     if (tries % 8 === 0 && covered() > CARD_COVER) return;
     const seat = seats[rng.int(seats.length)];
-    const angle = seat.angle + rng.signed() * (look.needle ? 0.7 : 1.35);
+    const angle = seat.angle + rng.signed() * (look.needle ? 0.7 : 1.35 * slim);
     const length = look.leafSize * rng.range(0.78, 1.15);
     // Seen at an angle, a leaf looks shorter or narrower.
     const half = ((length / look.leafAspect) * rng.range(0.55, 1)) / 2;
@@ -101,7 +130,7 @@ function drawTwig(to: Picture, [left, bottom]: [number, number], tile: number, l
   }
 }
 
-function stroke(to: Picture, [left, bottom]: [number, number], tile: number, [x0, y0, x1, y1]: number[], r0: number, r1: number): void {
+function stroke(to: Picture, [left, bottom]: [number, number], tile: number, [x0, y0, x1, y1]: number[], r0: number, r1: number, through = false): void {
   const steps = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 1.5) + 1;
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
@@ -109,21 +138,21 @@ function stroke(to: Picture, [left, bottom]: [number, number], tile: number, [x0
     const [cx, cy] = [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t];
     for (let y = Math.floor(cy - r); y <= cy + r; y++) {
       for (let x = Math.floor(cx - r); x <= cx + r; x++) {
-        if (x < 1 || y < 0 || x >= tile - 1 || y >= tile - 1 || Math.hypot(x + 0.5 - cx, y + 0.5 - cy) > r + 0.4) continue;
+        if (x < 1 || y < 0 || x >= tile - 1 || y >= tile - (through ? 0 : 1) || Math.hypot(x + 0.5 - cx, y + 0.5 - cy) > r + 0.4) continue;
         to.data.set([150, 128, 0, 255], ((bottom + y) * to.size + left + x) * 4);
       }
     }
   }
 }
 
-function triangle(to: Picture, p: [number, number][], uv: [number, number][], leaf: { data: Uint8Array; width: number }, own: number, shade: number): void {
+function triangle(to: Picture, p: [number, number][], uv: [number, number][], leaf: { data: Uint8Array; width: number }, own: number, shade: number, [low, high]: [number, number] = [-Infinity, Infinity]): void {
   const [a, b, c] = p;
   const area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
   if (Math.abs(area) < 0.5) return;
   const w = leaf.width;
   const [x0, x1] = [Math.min(a[0], b[0], c[0]), Math.max(a[0], b[0], c[0])];
   const [y0, y1] = [Math.min(a[1], b[1], c[1]), Math.max(a[1], b[1], c[1])];
-  for (let y = Math.floor(y0); y <= y1; y++) {
+  for (let y = Math.max(low, Math.floor(y0)); y <= y1 && y < high; y++) {
     for (let x = Math.floor(x0); x <= x1; x++) {
       const [px, py] = [x + 0.5, y + 0.5];
       const k1 = ((px - a[0]) * (c[1] - a[1]) - (py - a[1]) * (c[0] - a[0])) / area;
