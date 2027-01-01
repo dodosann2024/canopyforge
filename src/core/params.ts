@@ -1,5 +1,5 @@
 import type { LeafForm, SpeciesId, TreeParams } from "./types";
-import { SPECIES } from "./species";
+import { SPECIES, SPECIES_IDS } from "./species";
 
 export const PARAM_LIMITS: Record<string, { min: number; max: number; step: number }> = {
   age: { min: 1, max: 80, step: 1 },
@@ -64,7 +64,17 @@ export function isLeafForm(v: string): v is LeafForm {
 }
 
 export function isSpeciesId(v: string): v is SpeciesId {
-  return v === "sycamore" || v === "oak" || v === "pine" || v === "birch" || v === "willow";
+  return (SPECIES_IDS as string[]).includes(v);
+}
+
+/** What a species that follows its own growth rules listens to. */
+const FORM_KEYS: (keyof TreeParams)[] = ["age", "seed", "growLength", "growNodes", "addAngle", "addSideBranches", "bendMass", "turnRandom", "thickenTips"];
+
+/** Whether a growth parameter changes anything for a species. Palms, conifers, birches and shrubs follow their own rules. */
+export function paramApplies(species: SpeciesId, key: keyof TreeParams): boolean {
+  const form = SPECIES[species].habit?.form;
+  if (!form || !(key in PARAM_LIMITS) || key === "detail" || FORM_KEYS.includes(key)) return !(form?.kind === "bush" && key === "growNodes");
+  return form.kind !== "palm" && (key === "thickenJoin" || key === "thickenTipsReduce" || key === "shadeArea");
 }
 
 export const GROWTH_KEYS: (keyof TreeParams)[] = [

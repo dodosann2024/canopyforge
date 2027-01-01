@@ -1,4 +1,17 @@
-export type SpeciesId = "sycamore" | "oak" | "pine" | "birch" | "willow";
+export type SpeciesId =
+  | "sycamore"
+  | "oak"
+  | "pine"
+  | "birch"
+  | "willow"
+  | "spruce"
+  | "cherry"
+  | "palm"
+  | "maple"
+  | "silverBirch"
+  | "weepingWillow"
+  | "shrub"
+  | "boxwood";
 export type LeafForm = "cards" | "needles" | "clusters";
 export type Quality = "mobile" | "low" | "medium" | "high";
 
@@ -117,6 +130,29 @@ export interface SpeciesLook {
   leafSize: number;
   leafAspect: number;
   needle: boolean;
+  /** Outline of the leaf. Species without one use their own or the lobed default. */
+  shape?: "maple" | "ovate" | "round" | "lance" | "leaflet" | "sprig" | "triangle";
+  /** Colour of young wood and twigs, linear. */
+  twig?: [number, number, number];
+  /** Wood thinner than this, in metres of radius, starts to take the colour of twigs. */
+  twigSize?: number;
+  /** Bark drawn in code instead of the bundled one. */
+  barkPattern?: "birch" | "cherry" | "palm";
+  /** How leaves sit on a shoot and shoots on a branch. Without it they fan out all round. */
+  spray?: SprayLook;
+}
+
+export interface SprayLook {
+  /** How far shoots stray from the direction of their branch. 0 follows it exactly. */
+  swing: number;
+  /** Angle between a leaf and its shoot in radians, smallest and largest. */
+  spread: [number, number];
+  /** How far leaves stand out of the plane of the shoot, lowest and highest. */
+  lift: [number, number];
+  /** Length of a shoot in metres. */
+  length: number;
+  /** Leaves in opposite pairs, as on a feather. Holds the number of pairs per quality level's leaf count. */
+  paired?: boolean;
 }
 
 export interface WindKeyframe {
