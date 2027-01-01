@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Seasons and weather · CanopyForge</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <form class="panel">
+      <label>Time of year <input type="range" name="year" min="0" max="1" step="0.002" value="0.79" /> <output name="date"></output></label>
+      <label>Rain <input type="range" name="rain" min="0" max="1" step="0.05" value="0.7" /></label>
+      <label>Snow <input type="range" name="snow" min="0" max="1" step="0.05" value="0" /></label>
+      <button type="button" name="play" aria-pressed="false">Play the year</button>
+    </form>
+    <p class="busy">Growing…</p>
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>

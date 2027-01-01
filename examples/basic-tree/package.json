@@ -1,0 +1,20 @@
+{
+  "name": "canopyforge-basic-tree",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "canopyforge": "https://dodosann2024.github.io/canopyforge/canopyforge.tgz",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "vite": "^7.0.0"
+  },
+  "stackblitz": {
+    "startCommand": "npm run dev"
+  }
+}
