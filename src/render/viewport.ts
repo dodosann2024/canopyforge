@@ -295,10 +295,18 @@ export class Viewport {
     }
     if (!tree) return;
     const { centre, radius, half } = tree.crown();
-    const size = THREE.MathUtils.clamp(tree.result.height * 0.045, 0.32, 0.9);
+    const size = THREE.MathUtils.clamp(tree.result.height * 0.045, 0.22, 0.9);
     const right = new THREE.Vector3(-ahead.z, 0, ahead.x);
-    // Beside the lower crown, a little toward the camera.
-    const at = centre.clone().addScaledVector(right, radius * 0.95 + size * 2).addScaledVector(ahead, -radius * 0.35);
+    // Beside the lower crown, a little toward the camera. On a narrow screen there is more room in front.
+    const from = centre.clone().sub(camera.position).dot(ahead);
+    const wide = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
+    let side = radius * 0.95 + size * 2;
+    let toward = radius * 0.35;
+    for (let i = 0; i < 4 && side > wide * (from - toward) * 0.8 - size; i++) {
+      side = Math.max(0, wide * (from - toward) * 0.8 - size);
+      toward = Math.max(toward, Math.min(from * 0.5, Math.sqrt(Math.max(0, (radius + size * 2) ** 2 - side ** 2))));
+    }
+    const at = centre.clone().addScaledVector(right, side).addScaledVector(ahead, -toward);
     ball.place(at.x, centre.y - half * 0.35, at.z, size);
   }
 

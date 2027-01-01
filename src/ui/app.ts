@@ -345,6 +345,7 @@ export function startApp(root: HTMLElement): void {
         ["open", () => $("#fileOpen").click()],
         ["save", saveDoc],
         ["exportGlb", () => void doExport()],
+        ["exportAnimated", () => void doExportAnimated()],
       ]],
       ["edit", [["undo", () => { doc.params = defaultParams(doc.params.species); rebuildDetails(); requestGrow(true); }]]],
       ["view", [
@@ -697,6 +698,26 @@ export function startApp(root: HTMLElement): void {
     const buf = await exportGlb(result);
     downloadBuffer(`${doc.params.species}.glb`, buf, "model/gltf-binary");
     log(i18n.t("exported"));
+  }
+
+  async function doExportAnimated(): Promise<void> {
+    if (!result) return;
+    const tree = result;
+    // The export holds up the page for a moment, so the message has to be on screen first.
+    showLoading(0.5);
+    $("#loadingText").textContent = i18n.t("exporting");
+    await new Promise((done) => window.setTimeout(done, 60));
+    try {
+      const { exportTreeGlb, SEASONS } = await import("../glb");
+      const buf = await exportTreeGlb(tree, { quality: compact ? "low" : "medium", growth: true, year: viewport.yearTime, variants: SEASONS });
+      downloadBuffer(`${tree.params.species}-animated.glb`, buf, "model/gltf-binary");
+      log(i18n.t("exportedAnimated"));
+    } catch (error) {
+      console.error(error);
+      log(i18n.t("exportFailed"));
+    } finally {
+      showLoading(null);
+    }
   }
 
   $("#fileOpen").addEventListener("change", async (ev) => {

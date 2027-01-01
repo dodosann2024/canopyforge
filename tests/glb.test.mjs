@@ -153,6 +153,8 @@ test("seasons come as variants, and bare trees have no leaves", async () => {
   assert.equal(winter.meshes.length, 1);
   const spruce = open(await glb.exportTreeGlb(grow("spruce"), { ...small, sway: false, year: 0.95 })).json;
   assert.deepEqual(names(spruce), ["Bark", "Leaves"]);
+  const evergreen = open(await glb.exportTreeGlb(grow("spruce"), { ...small, sway: false, variants: glb.SEASONS })).json;
+  assert.equal(evergreen.images.length, spruce.images.length, "one picture serves all seasons");
 
   const { json } = open(await glb.exportTreeGlb(grow("maple"), { ...small, sway: false, variants: { autumn: 0.79, bare: 0.95 } }));
   assert.deepEqual(json.extensions.KHR_materials_variants.variants.map((v) => v.name), ["autumn", "bare"]);

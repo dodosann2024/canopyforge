@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { wrapYear } from "../core/season";
+import { isEvergreen, wrapYear } from "../core/season";
 import { SPECIES } from "../core/species";
 import type { GrowResult, Quality } from "../core/types";
 import { buildTreeParts, cardSpan, type TreeParts } from "../three/forestParts";
@@ -105,14 +105,15 @@ export async function exportTreeGlb(result: GrowResult, options: TreeGlbOptions 
   let leafy = false;
   let bumps: number | null = null;
   for (const [name, time] of moments) {
-    const year = time === null ? null : wrapYear(time);
+    // Evergreens look the same all year, so one picture does for all.
+    const year = time === null || isEvergreen(species) ? null : wrapYear(time);
     if (!seen.has(year)) {
       const pixels = paintLeaves(species, year, twigs, detail.picture);
       if (pixels) leafy = true;
       // A bare tree that can change its season keeps the mesh and draws nothing on it.
       const image = pixels ? await encodePng(pixels, detail.picture, detail.picture, true) : await encodePng(new Uint8Array(64), 4, 4, true);
       seen.set(year, materials.length);
-      const label = name === "Leaves" && variants.find(([, t]) => t !== null && wrapYear(t) === year)?.[0];
+      const label = name === "Leaves" && year !== null && variants.find(([, t]) => t !== null && wrapYear(t) === year)?.[0];
       const title = name === "Leaves" ? (label ? `Leaves ${label}` : "Leaves") : `Leaves ${name}`;
       if (pixels) bumps ??= writer.texture(await encodePng(paintLeafNormals(twigs, detail.picture / 2), detail.picture / 2, detail.picture / 2, false), "Leaves normal", false);
       if (pixels || variants.length > 0) materials.push({
