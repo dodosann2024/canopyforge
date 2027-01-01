@@ -1,11 +1,12 @@
 import * as THREE from "three";
 import { MESH_LEVELS, type ForestBudget } from "../core/forest";
 import { QUALITY_BUDGET, type QualityBudget } from "../core/quality";
+import { HOLD } from "../core/monument";
 import { Rng, hashSeed } from "../core/rng";
 import { SPECIES } from "../core/species";
 import type { GrowResult, SpeciesLook } from "../core/types";
 import { shootFrame } from "./foliage";
-import { RootFlare, tube, WoodBuffer, woodLight, type Ring } from "./wood";
+import { footOf, tube, WoodBuffer, woodLight, type Ring } from "./wood";
 
 /** Leaves along one side of a card. Cards are as large as real twigs, so leaves keep their size. */
 const CARD_LEAVES = 6;
@@ -101,6 +102,8 @@ function limbSway(result: GrowResult): LimbSway {
   const give = new Float32Array(s.count);
   for (let i = 1; i < s.count; i++) {
     const p = s.parent[i];
+    // A liana on the bark stays where the trunk is.
+    if (s.hold?.[i] === HOLD.cling) continue;
     const length = Math.hypot(s.position[i * 3] - s.position[p * 3], s.position[i * 3 + 1] - s.position[p * 3 + 1], s.position[i * 3 + 2] - s.position[p * 3 + 2]);
     give[i] = Math.min(1, give[p] + length * 3 * Math.min(1, (0.012 / s.radius[i]) ** 2));
     if (s.order[i] === 0) continue;
@@ -232,13 +235,15 @@ function buildForestWood(result: GrowResult, sway: LimbSway, light: Float32Array
   starts.sort((a, b) => s.radius[b] - s.radius[a] || a - b);
   const out = new WoodBuffer();
   const budget = { ...QUALITY_BUDGET.low, radial: RADIAL[kind] };
-  const flare = new RootFlare(new Rng(hashSeed(result.params.seed, 301)), SPECIES[result.params.species].habit?.roots ?? 1);
+  const flare = footOf(result, new Rng(hashSeed(result.params.seed, 301)));
   const ends: number[] = [];
   const order: number[] = [];
   for (const first of [0, ...starts]) {
     if (first !== 0 && out.index.length / 3 >= triangles) break;
     const rings = axis(first);
     if (rings.length < 2) continue;
+    // The grooves of a giant may take a third of the triangles.
+    if (first === 0 && flare.giant) budget.radial = [Math.max(3, Math.min(budget.radial[0], (triangles * 0.35) / ((2 * rings.length * flare.giant.relief.spec.strands) / 7))), ...RADIAL[kind].slice(1)] as QualityBudget["radial"];
     // `from` carries the place in the order, and is known only afterwards.
     order.push(out.size);
     tube(out, rings, budget, first === 0 ? flare : null);
@@ -283,7 +288,8 @@ function buildForestWood(result: GrowResult, sway: LimbSway, light: Float32Array
       rings.unshift({ ...foot, y: foot.y - 1.2 });
       if (rings[2] && rings[2].y > 1.2) {
         const [a, b] = [rings[1], rings[2]];
-        const cuts = (kind === "fine" ? [0.25, 0.7, 1.6] : [0.5]).filter((y) => y < b.y);
+        const foot = flare.giant ? flare.giant.relief.spec.rise * flare.giant.size : 0;
+        const cuts = (foot ? (kind === "fine" ? [0.12, 0.35, 0.8, 1.5, 2.5] : [0.3, 1.1]).map((y) => y * foot) : kind === "fine" ? [0.25, 0.7, 1.6] : [0.5]).filter((y) => y < b.y);
         rings.splice(2, 0, ...cuts.map((y) => ({ ...a, y, x: a.x + ((b.x - a.x) * y) / b.y, z: a.z + ((b.z - a.z) * y) / b.y, radius: a.radius + ((b.radius - a.radius) * y) / b.y })));
       }
     } else if (rings.length > 1) {

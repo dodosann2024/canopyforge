@@ -345,6 +345,10 @@ bool cfLeaf(float own, float mid, float detail, float light, vec3 at, out vec3 c
   if (flower > 0.0) {
     // Flowers are paler toward the rim, and no two clusters have the same pink.
     green = mix(vec3(0.66, 0.26, 0.42), vec3(0.95, 0.72, 0.83), smoothstep(0.75, 0.1, mid)) * (0.8 + 0.3 * own);
+#ifdef CF_FLOWER
+    // The cards have no painted petals to deepen the colour.
+    green *= CF_FLOWER * vec3(0.94, 0.72, 0.76);
+#endif
     through = green * vec3(0.20, 0.25, 0.46);
     detail = mix(detail, 1.0, 0.6);
   }
