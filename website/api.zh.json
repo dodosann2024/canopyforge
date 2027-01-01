@@ -397,7 +397,7 @@
   "Outline of the leaf. Species without one use their own or the lobed default.": "叶子的轮廓。未指定的树种使用自己的轮廓或默认的裂叶。",
   "Colour of young wood and twigs, linear.": "嫩枝和细枝的颜色，线性值。",
   "Wood thinner than this, in metres of radius, starts to take the colour of twigs.": "半径小于该值（米）的木质开始呈现细枝的颜色。",
-  "How much wind a shoot catches next to its leaves alone, default 1. Stiff crowns use less.": "枝梢的受风程度，相对于仅有叶子时，默认为 1。硬挺的树冠数值更小。",
+  "How much wind a shoot catches next to its leaves alone, default 1. Stiff or dense crowns use less.": "枝梢的受风程度，相对于仅有叶子时，默认为 1。硬挺或茂密的树冠数值更小。",
   "Bark drawn in code instead of the bundled one.": "用代码绘制的树皮，代替内置的树皮。",
   "How leaves sit on a shoot and shoots on a branch. Without it they fan out all round.": "叶子在枝梢上、枝梢在枝条上的排列方式。不设置则向四周展开。",
   "Arrangement of leaves and shoots for species that do not fan out all round.": "用于叶子不向四周展开的树种的叶子和枝梢排列方式。",
