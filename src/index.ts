@@ -22,6 +22,9 @@ export {
   sampleWindCurve,
   nextGustId,
   EFFECT_BUDGET,
+  FOREST_BUDGET,
+  forestTrees,
+  scatterForest,
   WeatherModel,
   LeafFlight,
   BranchCover,
@@ -58,11 +61,21 @@ export type {
   SnowSlide,
   WeatherOptions,
   WeatherState,
+  ForestArea,
+  ForestBudget,
+  ForestLayout,
+  ForestPlacement,
+  ForestPlan,
+  ForestSpecies,
+  ForestTree,
+  ScatterOptions,
 } from "./core/index";
 
 export { Tree, createTree } from "./three/Tree";
 export { Weather, createWeather } from "./three/weather";
-export type { WeatherLight, WeatherSceneOptions } from "./three/weather";
+export type { WeatherLight, WeatherSceneOptions, WeatherSubject } from "./three/weather";
+export { Forest, createForest } from "./three/Forest";
+export type { ForestOptions, ForestStats } from "./three/Forest";
 export type { TreeOptions, TreeRenderOptions, TreeStats, WindControl } from "./three/Tree";
 export type { VelocityUniforms } from "./three/shaders";
 export type { BarkTextures } from "./three/textures";

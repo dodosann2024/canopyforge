@@ -5,7 +5,6 @@ import { WeatherModel, type WeatherOptions, type WeatherState } from "../core/we
 import { Curtain } from "./curtain";
 import { GroundMirror } from "./mirror";
 import { Precipitation, precipitationUniforms, setShelters, Splashes, type Shelter } from "./precipitation";
-import type { Tree } from "./Tree";
 import { makeRelief } from "./relief";
 import type { VelocityUniforms } from "./shaders";
 import { dressGround, makeSnowBlanket, type GroundUniforms } from "./weatherGround";
@@ -26,15 +25,29 @@ export interface WeatherLight {
   ambient: THREE.Color;
 }
 
+/** What the weather needs from whatever it acts on. `Tree` and `Forest` both provide it. */
+export interface WeatherSubject {
+  readonly windDirection: Readonly<THREE.Vector3>;
+  currentWindSpeed(): number;
+  setWeather(state: WeatherState | null, options?: { pace?: number; sky?: THREE.Color; light?: THREE.Color }): void;
+  readonly snowLoad: number;
+  setSnowLoad(load: number): void;
+  setCoarse(on: boolean): void;
+  /** Extent of the crown. The ground below it stays drier and holds less snow. */
+  crown?(): Shelter;
+  /** Point on the ground that rain and snow gather around when there is no single crown. */
+  readonly lookingAt?: Readonly<THREE.Vector3>;
+}
+
 /**
  * Rain and snow for a scene with trees. Add `object` to the scene, `add` the
- * trees, and call `update` once per frame before updating the trees.
+ * trees or forests, and call `update` once per frame before updating the trees.
  */
 export class Weather {
   readonly object = new THREE.Group();
   readonly light: WeatherLight = { low: new THREE.Color(0.55, 0.6, 0.66), high: new THREE.Color(0.38, 0.43, 0.5), ambient: new THREE.Color(0.8, 0.84, 0.9) };
   private readonly model = new WeatherModel();
-  private readonly trees = new Set<Tree>();
+  private readonly trees = new Set<WeatherSubject>();
   private readonly shared = precipitationUniforms();
   private readonly ground: GroundUniforms;
   private readonly velocity: boolean;
@@ -116,13 +129,13 @@ export class Weather {
     return this.asleep;
   }
 
-  /** Let the weather act on a tree. */
-  add(tree: Tree): void {
+  /** Let the weather act on a tree or a forest. */
+  add(tree: WeatherSubject): void {
     this.trees.add(tree);
     if (!this.asleep) this.dress(tree);
   }
 
-  remove(tree: Tree): void {
+  remove(tree: WeatherSubject): void {
     if (this.trees.delete(tree)) tree.setWeather(null);
   }
 
@@ -185,13 +198,19 @@ export class Weather {
 
     const focus = new THREE.Vector3();
     const shelters: Shelter[] = [];
-    for (const tree of this.trees) shelters.push(tree.crown());
+    let wide: Readonly<THREE.Vector3> | undefined;
+    for (const tree of this.trees) {
+      if (tree.crown) shelters.push(tree.crown());
+      wide ??= tree.lookingAt;
+    }
     let reach = 12;
     if (shelters.length > 0) {
       for (const s of shelters) focus.add(s.centre);
       focus.divideScalar(shelters.length);
       for (const s of shelters) reach = Math.max(reach, s.centre.distanceTo(focus) + s.radius * 1.7);
     }
+    // A forest has no middle that matters. Whole metres keep the snow from sliding along with the camera.
+    if (wide) focus.set(Math.round(wide.x), 0, Math.round(wide.z));
     setShelters(this.shared, shelters);
     this.snow.step(h, state.snow, this.windMean, focus, camera, this.light.ambient);
     // Drops gather the light of the whole sky, so they are hardly brighter than it.
@@ -260,7 +279,7 @@ export class Weather {
     for (const tree of this.trees) tree.setWeather(null);
   }
 
-  private dress(tree: Tree): void {
+  private dress(tree: WeatherSubject): void {
     tree.setWeather(this.model.state, { pace: this.model.options.pace, sky: this.light.low, light: this.light.ambient });
   }
 }

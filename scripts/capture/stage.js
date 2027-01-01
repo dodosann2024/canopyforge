@@ -2,12 +2,15 @@ import { growTree } from "/src/core/grow.ts";
 import { defaultParams } from "/src/core/params.ts";
 import { defaultWindClip, windSpeedAt } from "/src/core/windclip.ts";
 import { seasonTemperature, seasonWeather } from "/src/core/season.ts";
-import { Viewport } from "/src/render/viewport.ts";
+import { forestTrees } from "/src/core/forest.ts";
+import { demoForest, Viewport } from "/src/render/viewport.ts";
 
 // Driven frame by frame from scripts/capture.mjs. There is no animation loop here,
 // so the time a frame takes to draw never changes what is on it.
 let view = null;
 let result = null;
+/** Trees of the last forest shot, by what they were grown for. */
+let grove = { key: "", results: [] };
 let clip = defaultWindClip();
 let time = 0;
 
@@ -19,6 +22,19 @@ function track(keys, t) {
   const [t0, a] = keys[i];
   const [t1, b] = keys[i + 1] ?? keys[i];
   return a + (b - a) * Math.min(1, Math.max(0, (t - t0) / Math.max(1e-3, t1 - t0)));
+}
+
+/** `path`: [[seconds, [camera], [target]], ...], flown smoothly from stop to stop. */
+function fly(path, t) {
+  let i = 0;
+  while (i < path.length - 2 && t > path[i + 1][0]) i++;
+  const [t0, from, look] = path[i];
+  const [t1, to, next] = path[i + 1] ?? path[i];
+  let k = Math.min(1, Math.max(0, (t - t0) / Math.max(1e-3, t1 - t0)));
+  k *= k * (3 - 2 * k);
+  const mix = (a, b) => a.map((v, n) => v + (b[n] - v) * k);
+  view.camera.position.set(...mix(from, to));
+  view.controls.target.set(...mix(look, next));
 }
 
 /** Season and weather of a shot: `year`, `rain`, `snow` and `temperature` are numbers or tracks. */
@@ -60,6 +76,7 @@ const api = {
     view.camera.fov = shot.fov ?? 32;
     view.resize(shot.width, shot.height);
     const params = { ...defaultParams(shot.species ?? "sycamore"), ...shot.params };
+    view.leaveForest();
     if (!result || JSON.stringify(result.params) !== JSON.stringify(params)) result = growTree(params);
     view.clearTree();
     view.setResult(result, shot.view !== "skeleton");
@@ -77,6 +94,13 @@ const api = {
     view.setYear(null);
     conditions(shot, 0);
     if (shot.weather) view.resetWeather(shot.weather);
+    if (shot.forest) {
+      const plan = { ...demoForest(shot.forest), species: shot.mix ?? [{ species: params.species, weight: 5 }, { species: "birch", weight: 2 }, { species: "pine", weight: 1 }] };
+      const trees = forestTrees(plan, shot.quality ?? "high");
+      const key = JSON.stringify(trees);
+      if (grove.key !== key) grove = { key, results: trees.map((tree) => growTree(tree.params)) };
+      view.showForest(plan, grove.results);
+    }
     view.frameTree();
     if (shot.camera) {
       view.camera.position.set(...shot.camera);
@@ -114,6 +138,7 @@ const api = {
       const c = view.camera.position.clone().sub(view.controls.target).applyAxisAngle(view.camera.up, shot.orbit * dt);
       view.camera.position.copy(view.controls.target).add(c);
     }
+    if (shot.path) fly(shot.path, time);
     if (!draw) {
       view.simulate(dt, time, speedAt(shot.wind ?? 0, time));
       view.frame.skip(view.camera);
