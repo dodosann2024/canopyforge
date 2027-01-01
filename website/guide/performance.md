@@ -4,10 +4,10 @@
 
 | Quality | Triangles | Leaves | Meant for |
 | --- | --- | --- | --- |
-| `mobile` | 0.46 M | 159 k | Phones |
-| `low` | 0.90 M | 265 k | Tablets and weaker GPUs |
-| `medium` | 1.7 M | 476 k | Desktop (default) |
-| `high` | 5.2 M | 953 k | Stills, close-ups, strong GPUs |
+| `mobile` | 0.76 M | 259 k | Phones |
+| `low` | 1.5 M | 432 k | Tablets and weaker GPUs |
+| `medium` | 2.8 M | 778 k | Desktop (default) |
+| `high` | 8.5 M | 1.56 M | Stills, close-ups, strong GPUs |
 
 The numbers are for one 40-year-old sycamore. Younger trees and most other species need less. For more than two or three trees, use [`createForest`](./forests): it keeps to a budget for the whole scene.
 

@@ -159,7 +159,7 @@ cherry.setYear(0.28); // en plena floración, hacia el 13 de abril
 | `"palm"` | Palmera | Un solo tronco desnudo con una corona de grandes hojas. De hoja perenne. |
 | `"shrub"` | Arbusto | Mata poco densa de unos 2 m de altura. Pierde la hoja en invierno. |
 | `"boxwood"` | Boj | Mata baja y densa de alrededor de 1 m de altura. De hoja perenne. |
-| `"sycamore"`, `"oak"`, `"pine"`, `"birch"`, `"willow"` | Plátano de sombra, roble, pino, abedul, sauce | Los cinco primeros ajustes. Este abedul y este sauce tienen la copa rala; para las formas clásicas usa `silverBirch` y `weepingWillow`. |
+| `"sycamore"`, `"oak"`, `"pine"`, `"birch"`, `"willow"` | Plátano de sombra, roble, pino, abedul, sauce | Los cinco primeros ajustes. Este abedul y este sauce tienen la copa ancha; para las formas clásicas, esbelta y llorona, usa `silverBirch` y `weepingWillow`. |
 
 Algunas especies, como la pícea y la palmera, siguen sus propias reglas de crecimiento e ignoran algunos parámetros. `paramApplies(species, key)` indica cuáles tienen efecto.
 
@@ -368,10 +368,10 @@ Los triángulos y las hojas corresponden al plátano de sombra de 40 años prede
 
 | Calidad | Triángulos | Hojas | Hojas en el aire | Copos | Gotas | Tamaño del reflejo | Uso previsto |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `mobile` | 0,46 M | 159 mil | 1000 | 2600 | 2200 | 320 px | Teléfonos |
-| `low` | 0,90 M | 265 mil | 3500 | 6500 | 5500 | 448 px | Tabletas y GPU modestas |
-| `medium` | 1,7 M | 476 mil | 6800 | 13 000 | 12 000 | 640 px | Ordenadores (predeterminado) |
-| `high` | 5,2 M | 953 mil | 12 000 | 24 000 | 22 000 | 1024 px | Imágenes fijas, primeros planos, GPU potentes |
+| `mobile` | 0,76 M | 259 mil | 1000 | 2600 | 2200 | 320 px | Teléfonos |
+| `low` | 1,5 M | 432 mil | 3500 | 6500 | 5500 | 448 px | Tabletas y GPU modestas |
+| `medium` | 2,8 M | 778 mil | 6800 | 13 000 | 12 000 | 640 px | Ordenadores (predeterminado) |
+| `high` | 8,5 M | 1,56 M | 12 000 | 24 000 | 22 000 | 1024 px | Imágenes fijas, primeros planos, GPU potentes |
 
 `QUALITY_BUDGET[quality].shadowMap` indica un tamaño recomendado para el mapa de sombras. La biblioteca no configura las luces ni las sombras por ti.
 

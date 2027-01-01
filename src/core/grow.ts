@@ -40,6 +40,8 @@ const WAKE = 1.3;
 const UPRIGHT = 0.12;
 /** Years in which an even crown makes more limbs than its parameters ask for. */
 const YOUNG = 20;
+/** Shoots this many times as far out as the average one stand out of the crown. */
+const FAR = 1.5;
 const GOLDEN_ANGLE = 2.39996;
 const TAU = Math.PI * 2;
 const DEG = Math.PI / 180;
@@ -81,6 +83,8 @@ export function growTree(params: TreeParams, onYear?: (year: number, age: number
   const need = new Float64Array(SIDES * BANDS).fill(1);
   let bandFrom = 0;
   let bandHeight = 1;
+  /** Mean distance of the foliage from the trunk, in metres. */
+  let meanReach = 0;
 
   let browseLine = -0.8;
   let gather = new Float32Array(0);
@@ -279,18 +283,23 @@ export function growTree(params: TreeParams, onYear?: (year: number, age: number
     const all = new Float64Array(SIDES);
     bandFrom = clearStem(year);
     bandHeight = Math.max(0.5, (heights[year - 1] - bandFrom) / BANDS);
+    let far = 0;
+    let shootCount = 0;
     for (let i = 1; i < n0; i++) {
       if (nodes.death[i] !== Infinity || nodes.order[i] === 0 || year - nodes.birth[i] >= LEAF_YEARS) continue;
       const x = nodes.pos[i * 3];
       const z = nodes.pos[i * 3 + 2];
       // Foliage far out counts for more, as it makes the outline.
       const weight = 0.3 + Math.hypot(x, z);
+      far += weight - 0.3;
+      shootCount++;
       const band = bandOf(i);
       between(Math.atan2(z, x), (side, share) => {
         load[band * SIDES + side] += share * weight;
         all[side] += share * weight;
       });
     }
+    meanReach = far / Math.max(1, shootCount);
     const wish = (row: Float64Array, side: number): number => Math.pow((row.reduce((sum, l) => sum + l, 0) / SIDES + 0.5) / (row[side] + 0.5), evenness);
     for (let b = 0; b < BANDS; b++) {
       const row = load.subarray(b * SIDES, (b + 1) * SIDES);
@@ -322,7 +331,8 @@ export function growTree(params: TreeParams, onYear?: (year: number, age: number
   }
 
   function growTip(i: number, v: number, light: number, year: number): void {
-    if (nodes.order[i] > 0) v *= needAt(i);
+    // A limb that already stands out fills its side with side shoots, not by growing longer still.
+    if (nodes.order[i] > 0) v *= year > YOUNG && Math.hypot(nodes.pos[i * 3], nodes.pos[i * 3 + 2]) > FAR * meanReach ? Math.min(1, needAt(i)) : needAt(i);
     const steps = Math.min(p.growNodes + (nodes.order[i] === 0 ? 1 : 0), Math.floor(v + rng.next() * 0.6));
     if (steps < 1) return;
     const dir = [nodes.dir[i * 3], nodes.dir[i * 3 + 1], nodes.dir[i * 3 + 2]];

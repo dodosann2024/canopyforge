@@ -159,7 +159,7 @@ cherry.setYear(0.28); // en pleine floraison, vers le 13 avril
 | `"palm"` | Palmier | Un seul tronc nu coiffé de grandes palmes. Feuillage persistant. |
 | `"shrub"` | Arbuste | Buisson peu dense d’environ 2 m de haut. Perd ses feuilles en hiver. |
 | `"boxwood"` | Buis | Buisson bas et dense d’environ 1 m de haut. Feuillage persistant. |
-| `"sycamore"`, `"oak"`, `"pine"`, `"birch"`, `"willow"` | Platane, chêne, pin, bouleau, saule | Les cinq premiers préréglages. Ce bouleau et ce saule ont une couronne clairsemée ; pour les silhouettes classiques, utilisez `silverBirch` et `weepingWillow`. |
+| `"sycamore"`, `"oak"`, `"pine"`, `"birch"`, `"willow"` | Platane, chêne, pin, bouleau, saule | Les cinq premiers préréglages. Ce bouleau et ce saule ont une couronne large ; pour les silhouettes classiques, élancée et pleureuse, utilisez `silverBirch` et `weepingWillow`. |
 
 Certains préréglages, comme l’épicéa et le palmier, suivent leurs propres règles de croissance et ignorent une partie des paramètres. `paramApplies(species, key)` indique lesquels ont un effet.
 
@@ -368,10 +368,10 @@ Les nombres de triangles et de feuilles correspondent au platane de 40 ans par d
 
 | Qualité | Triangles | Feuilles | Feuilles en l’air | Flocons | Gouttes | Taille des reflets | Usage prévu |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `mobile` | 0,46 M | 159 k | 1 000 | 2 600 | 2 200 | 320 px | Téléphones |
-| `low` | 0,90 M | 265 k | 3 500 | 6 500 | 5 500 | 448 px | Tablettes et GPU modestes |
-| `medium` | 1,7 M | 476 k | 6 800 | 13 000 | 12 000 | 640 px | Ordinateurs (par défaut) |
-| `high` | 5,2 M | 953 k | 12 000 | 24 000 | 22 000 | 1024 px | Images fixes, gros plans, GPU puissants |
+| `mobile` | 0,76 M | 259 k | 1 000 | 2 600 | 2 200 | 320 px | Téléphones |
+| `low` | 1,5 M | 432 k | 3 500 | 6 500 | 5 500 | 448 px | Tablettes et GPU modestes |
+| `medium` | 2,8 M | 778 k | 6 800 | 13 000 | 12 000 | 640 px | Ordinateurs (par défaut) |
+| `high` | 8,5 M | 1,56 M | 12 000 | 24 000 | 22 000 | 1024 px | Images fixes, gros plans, GPU puissants |
 
 `QUALITY_BUDGET[quality].shadowMap` indique une taille conseillée pour la carte d’ombres. La bibliothèque ne configure ni les lumières ni les ombres à votre place.
 
