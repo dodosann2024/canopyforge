@@ -266,7 +266,7 @@ export function makeLeafTexture(species: SpeciesId): THREE.DataTexture {
     }
   }
   // Thin and small leaves fade into the sky before large ones do, so they gain some area in the distance.
-  return shape_ ? cutout(base, size, needle ? 0.9 : 0.55) : cutout(base, size, 0, true);
+  return shape_ ? cutout(base, size, needle ? 0.9 : 0.55) : cutout(base, size, 0, 1.2, look.tinyArea);
 }
 
 /** Cluster of cherry flowers, in full colour. The stalks come from the bottom middle, like a leaf's. */
@@ -351,9 +351,9 @@ function fromCanvas(ctx: CanvasRenderingContext2D, size: number, around: number[
   return cutout(base, size);
 }
 
-function cutout(base: Uint8Array<ArrayBuffer>, size: number, gain = 0, tiny = false): THREE.DataTexture {
+function cutout(base: Uint8Array<ArrayBuffer>, size: number, gain = 0, tiny = 0, drawn = 0): THREE.DataTexture {
   const texture = new THREE.DataTexture(base, size, size, THREE.RGBAFormat);
-  texture.mipmaps = coverageMips(base, size, 0.5, gain, tiny);
+  texture.mipmaps = coverageMips(base, size, 0.5, gain, tiny, drawn);
   texture.generateMipmaps = false;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.magFilter = THREE.LinearFilter;
@@ -367,11 +367,12 @@ function cutout(base: Uint8Array<ArrayBuffer>, size: number, gain = 0, tiny = fa
  * Mip chain that keeps the share of texels passing the alpha test.
  * Plain averaging shrinks cut-out leaves with distance until the crown goes thin.
  * @param gain extra area in the smallest levels, as a share
- * @param tiny end at 2 × 2 texels that hold the area of the leaf, for leaves of less than about 4 pixels.
+ * @param tiny end at 2 × 2 texels that hold this many times the area of the leaf, for leaves of less than about 4 pixels.
  * Their strongest texels would otherwise be rounded to just below the threshold, and the leaves would vanish.
  * A single texel can only show all of the leaf's square or nothing, so that level is left out.
+ * @param drawn the same as the area that passes the alpha test between the texels, for thin crowns
  */
-function coverageMips(base: Uint8Array, size: number, threshold: number, gain = 0, tiny = false): { data: Uint8Array; width: number; height: number }[] {
+function coverageMips(base: Uint8Array, size: number, threshold: number, gain = 0, tiny = 0, drawn = 0): { data: Uint8Array; width: number; height: number }[] {
   const cut = threshold * 255;
   const covered = (d: Uint8Array | Float32Array, scale: number): number => {
     let n = 0;
@@ -404,16 +405,14 @@ function coverageMips(base: Uint8Array, size: number, threshold: number, gain = 
     for (let i = 0; i < next.length; i++) data[i] = Math.min(255, i % 4 === 3 ? next[i] * hi : next[i]);
     chain.push({ data, width: s, height: s });
     if (tiny && s === 2) {
-      holdArea(data, next, target * TINY_AREA);
+      if (drawn > 0) drawArea(data, next, target * drawn);
+      else holdArea(data, next, target * tiny);
       break;
     }
     from = next;
   }
   return chain;
 }
-
-/** Area of a tiny leaf against its real one. The smoothed edge of multisampled leaves loses about as much. */
-const TINY_AREA = 1.2;
 
 /** Scale alpha until its mean is `area`, with edges steep enough that rounding in the filter does not matter. */
 function holdArea(to: Uint8Array, from: Float32Array, area: number): void {
@@ -428,6 +427,38 @@ function holdArea(to: Uint8Array, from: Float32Array, area: number): void {
     else hi = mid;
   }
   for (let i = 3; i < to.length; i += 4) to[i] = alpha(i, hi);
+}
+
+/**
+ * Scale the alpha of 2 × 2 texels until `area` of the square between them passes the alpha test.
+ * A leaf is as strong on the left as on the right, so a narrow one would show over the full width or not at all.
+ * With one side weaker, it can be any size.
+ */
+function drawArea(to: Uint8Array, from: Float32Array, area: number): void {
+  const N = 32;
+  const fill = (scale: number): void => {
+    for (let k = 0; k < 4; k++) to[k * 4 + 3] = Math.min(255, Math.max(0, 128 + (from[k * 4 + 3] * scale * (k % 2 ? 0.8 : 1) - 128) * 2));
+  };
+  const drawn = (): number => {
+    let n = 0;
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        const u = Math.min(1, Math.max(0, ((x + 0.5) / N) * 2 - 0.5));
+        const v = Math.min(1, Math.max(0, ((y + 0.5) / N) * 2 - 0.5));
+        if ((to[3] * (1 - u) + to[7] * u) * (1 - v) + (to[11] * (1 - u) + to[15] * u) * v > 127.5) n++;
+      }
+    }
+    return n / (N * N);
+  };
+  let lo = 0.5;
+  let hi = 9;
+  for (let k = 0; k < 16; k++) {
+    const mid = (lo + hi) / 2;
+    fill(mid);
+    if (drawn() < area) lo = mid;
+    else hi = mid;
+  }
+  fill(hi);
 }
 
 /** Near-white soil mottling, meant to be tinted by the material colour. */
