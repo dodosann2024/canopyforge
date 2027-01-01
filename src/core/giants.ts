@@ -33,11 +33,11 @@ export const GRAND_SAKURA: MonumentForm = {
     },
   ],
   boughs: [
-    { headings: 7, path: [[0, 2], [1.5, 3.5], [3.6, 4.7], [6.4, 4.7], [9.4, 3.6], [12.5, 3.2], [15.4, 3.5], [17, 4.3]] },
-    { headings: 5, path: [[0, 2.8], [1.2, 4.4], [3.2, 6.5], [6, 7.9], [9.2, 8.3], [12.4, 8], [14.4, 8.2]], vary: 0.12 },
+    { headings: 7, path: [[0, 2], [1.5, 3.5], [3.6, 4.7], [6.4, 4.7], [9.4, 3.6], [12.5, 3.2], [15.4, 3.5], [17, 4.3]], girth: 2.1 },
+    { headings: 5, path: [[0, 2.8], [1.2, 4.4], [3.2, 6.5], [6, 7.9], [9.2, 8.3], [12.4, 8], [14.4, 8.2]], vary: 0.12, girth: 1.8 },
     { headings: 4, path: [[0, 3.5], [0.9, 5.6], [2.4, 8.6], [4.6, 11.2], [7, 12.9], [9, 13.4]], vary: 0.12 },
   ],
-  clouds: { radius: [1.25, 2.1], flat: 0.72, gap: 0.82, shell: 2, inner: 1.9, rough: 0.35, twig: 0.6 },
+  clouds: { radius: [1.25, 2.1], flat: 0.72, gap: 0.82, shell: 2, inner: 1.9, rough: 0.35, twig: 0.66 },
   step: [0.42, 0.27],
   leafy: 7,
   light: { cell: 0.75, shade: 4 },
@@ -72,17 +72,17 @@ export const ANCIENT_SAKURA: MonumentForm = {
   ],
   boughs: [
     // The wing: low boughs that sag and rise again at their ends.
-    { headings: [3], path: [[0, 2], [1.2, 3], [3.6, 3.3], [5.4, 3.1], [7.4, 2.3], [9.4, 2.3], [11.8, 1.9], [13.6, 2.2], [15.6, 3]], vary: 0.02 },
-    { headings: [-19, 24], path: [[0, 2.3], [1.2, 3.5], [3.4, 4.4], [6, 4.4], [9, 3.7], [12, 3.8], [14.6, 4.1]], vary: 0.05 },
+    { headings: [3], path: [[0, 2], [1.2, 3], [3.6, 3.3], [5.4, 3.1], [7.4, 2.3], [9.4, 2.3], [11.8, 1.9], [13.6, 2.2], [15.6, 3]], vary: 0.02, girth: 1.8 },
+    { headings: [-19, 24], path: [[0, 2.3], [1.2, 3.5], [3.4, 4.4], [6, 4.4], [9, 3.7], [12, 3.8], [14.6, 4.1]], vary: 0.05, girth: 1.3 },
     { headings: [-4], path: [[0, 2.9], [1, 4.4], [2.8, 6.2], [5.4, 7.2], [8.4, 6.9], [11.4, 6.2]], vary: 0.04 },
     // The dome: a heavy bough that forks, and steep ones above it.
-    { headings: [177], path: [[0, 1.9], [1.3, 3.3], [3.4, 4], [5, 4.6], [6.4, 6], [8.8, 7.7], [12.2, 8.3]], vary: 0.02 },
-    { headings: [163, 198], path: [[0, 2.2], [1.2, 3.4], [3.2, 4.2], [5.4, 4.5], [7.8, 3.8], [10.4, 3.6], [12.6, 4.6]], vary: 0.05 },
+    { headings: [177], path: [[0, 1.9], [1.3, 3.3], [3.4, 4], [5, 4.6], [6.4, 6], [8.8, 7.7], [12.2, 8.3]], vary: 0.02, girth: 1.8 },
+    { headings: [163, 198], path: [[0, 2.2], [1.2, 3.4], [3.2, 4.2], [5.4, 4.5], [7.8, 3.8], [10.4, 3.6], [12.6, 4.6]], vary: 0.05, girth: 1.3 },
     { headings: [150, 212], path: [[0, 2.8], [1, 4.4], [2.6, 6.8], [4.4, 8.8], [6.8, 10.2]], vary: 0.06 },
     { headings: [58, 100, 128, 236, 270, 304], path: [[0, 2.5], [1, 3.8], [2.8, 5], [5, 5.2], [7.6, 4.5], [10.2, 4.3]], vary: 0.1 },
     { headings: [45, 110, 285], path: [[0, 3.2], [0.8, 5], [2.2, 7.8], [4, 9.8], [5.8, 10.8]], vary: 0.08 },
   ],
-  clouds: { radius: [1.1, 1.85], flat: 0.74, gap: 0.82, shell: 2, inner: 1.9, rough: 0.35, twig: 0.55 },
+  clouds: { radius: [1.1, 1.85], flat: 0.74, gap: 0.82, shell: 2, inner: 1.9, rough: 0.35, twig: 0.6 },
   step: [0.38, 0.26],
   leafy: 7,
   light: { cell: 0.7, shade: 4 },
@@ -96,7 +96,7 @@ export const WORLD_TREE: MonumentForm = {
     radius: 8.4,
     top: 30,
     clear: 11,
-    relief: { buttresses: 13, spread: 1.35, cut: 0.5, rise: 3.9, strands: 34, groove: 0.23, twist: 0.012, roots: [17, 3], bark: 2.6 },
+    relief: { buttresses: 13, spread: 1.8, cut: 0.5, rise: 4.2, strands: 34, groove: 0.23, twist: 0.012, roots: [17, 3], bark: 2.6 },
   },
   outline: [
     {
@@ -114,5 +114,5 @@ export const WORLD_TREE: MonumentForm = {
   step: [0.95, 0.55],
   leafy: 9,
   light: { cell: 1.5, shade: 22 },
-  vines: { spacing: 4.8, step: 0.4, length: [3, 15], end: [1.2, 4], roots: 0.26, leaf: 0.72, climbers: 26 },
+  vines: { spacing: 4.8, step: 0.4, length: [3, 17], end: [0.8, 3.5], roots: 0.26, leaf: 0.72, climbers: 26, rim: 4.2 },
 };

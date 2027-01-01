@@ -67,6 +67,8 @@ export interface Bough {
   vary?: number;
   /** Heavy side boughs on each. */
   forks?: number;
+  /** Girth near the trunk relative to what its twigs ask for. It fades toward the end. */
+  girth?: number;
 }
 
 export interface VineForm {
@@ -83,6 +85,8 @@ export interface VineForm {
   leaf: number;
   /** Lianas that climb the trunk. */
   climbers: number;
+  /** Distance between the long lianas that fall like a curtain from the rim of the crown. */
+  rim: number;
 }
 
 /** How a node is held, see `Skeleton.hold`. */
@@ -209,13 +213,13 @@ export function plantMonument(nodes: NodeStore, p: TreeParams, f: MonumentForm, 
   const steeper = Math.tan((base.addAngle - p.addAngle) * DEG * 0.5);
   const droop = p.bendMass - base.bendMass;
   for (const bough of f.boughs) {
-    const { path, vary = 0.08, forks = 2 } = bough;
+    const { path, vary = 0.08, forks = 2, girth = 1 } = bough;
     const start = rng.range(0, TAU);
     const headings = typeof bough.headings === "number" ? Array.from({ length: bough.headings }, (_, i) => start + ((i + rng.signed() * 0.16) / (bough.headings as number)) * TAU) : bough.headings.map((h) => (h + rng.signed() * 4) * DEG);
-    for (const heading of headings) grow(path, heading, 1 + rng.signed() * vary, 1 + rng.signed() * vary, forks);
+    for (const heading of headings) grow(path, heading, 1 + rng.signed() * vary, 1 + rng.signed() * vary, forks, girth);
   }
 
-  function grow(path: [number, number][], heading: number, long: number, high: number, forks: number): void {
+  function grow(path: [number, number][], heading: number, long: number, high: number, forks: number, girth: number): void {
     const end = path[path.length - 1][0];
     // The outline at this heading, so that no bough sticks out of the crown.
     const fit = Math.min(1, (outline.at(Math.cos(heading), Math.sin(heading)).reach * 0.93) / (end * long * size)) * long;
@@ -239,7 +243,7 @@ export function plantMonument(nodes: NodeStore, p: TreeParams, f: MonumentForm, 
       const [c, n] = [Math.cos(heading), Math.sin(heading)];
       const id = add(last, 1, [c * r - n * aside, Math.max(0.5 * Math.min(1, size), h + lift), n * r + c * aside]);
       // Muscles where it leaves the trunk.
-      swell[id] = 1 + 0.45 * Math.exp(-s / (2.2 * f.trunk.radius * size));
+      swell[id] = mix(girth, 1, smooth(k / steps)) * (1 + 0.45 * Math.exp(-s / (2.2 * f.trunk.radius * size)));
       if (k > 2) hosts.push(id);
       own.push(id);
       last = id;
@@ -490,16 +494,25 @@ export function plantMonument(nodes: NodeStore, p: TreeParams, f: MonumentForm, 
       const bundle = rng.chance(0.3) ? 2 + rng.int(3) : 1;
       for (let k = 0; k < bundle; k++) vine(v, list[rng.int(list.length)], step, rng.chance(v.roots));
     }
+    // The rim lies outside the boughs, so its lianas hang from the foliage, out in the sun.
+    const places = Math.round((TAU * reach) / (v.rim * Math.sqrt(Math.min(1, size))));
+    const rim: number[][] = Array.from({ length: places }, () => []);
+    for (let i = 1; i < wood; i++) {
+      if (flow[i] < 5 || flow[i] > 60) continue;
+      const [x, y, z] = at(i);
+      const { share, low, high } = outline.at(x, z);
+      if (share > 0.74 && share < 0.96 && y < mix(low, high, 0.6)) rim[Math.floor((Math.atan2(z, x) / TAU + 0.5) * places) % places].push(i);
+    }
+    for (const list of rim) if (list.length > 0) vine(v, list[rng.int(list.length)], step, rng.chance(v.roots * 0.4), rng.range(0.45, 1));
     const relief = new TrunkRelief(f.trunk.relief, p.seed);
     for (let k = 0; k < v.climbers; k++) climber(v, relief, (k + rng.next() * 0.8) / v.climbers * TAU, step * 0.9);
   }
 
-  function vine(v: VineForm, host: number, step: number, bare: boolean): void {
+  function vine(v: VineForm, host: number, step: number, bare: boolean, long = rng.chance(Math.hypot(at(host)[0], at(host)[2]) < f.trunk.radius * size * 2 ? 0.6 : 0.34) ? rng.range(0.7, 1) : rng.next() ** 1.5): void {
     let [x, y, z] = at(host);
-    const close = Math.hypot(x, z) < f.trunk.radius * size * 2;
     const most = y - rng.range(...v.end) * Math.min(1, size);
     // Most are middling, some reach almost to the ground.
-    const wish = mix(v.length[0], v.length[1], rng.chance(close ? 0.6 : 0.34) ? rng.range(0.7, 1) : rng.next() ** 1.5) * size;
+    const wish = mix(v.length[0], v.length[1], long) * size;
     const steps = Math.floor(Math.min(most, wish) / step);
     if (steps < 4) return;
     const start = Math.min(age - 1, nodes.birth[host] + (age - nodes.birth[host]) * rng.range(0.15, 0.4));
