@@ -4,6 +4,7 @@ import {
   createForest,
   createTree,
   createWeather,
+  createWind,
   defaultParams,
   forestTrees,
   growTree,
@@ -27,8 +28,13 @@ import {
   type WeatherState,
   type WindClip,
   type WindControl,
+  type Collider,
+  windShader,
+  type Wind,
+  type WindSample,
 } from "canopyforge";
 import { CALM_WEATHER, growTree as growInWorker, sampleGrowth, WeatherModel, type GrowthSample } from "canopyforge/core";
+import { exportTreeGlb, SEASONS, type TreeGlbOptions } from "canopyforge/glb";
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 function check<T extends true>(ok?: T): void {
@@ -102,6 +108,24 @@ const model = new WeatherModel();
 model.set(CALM_WEATHER);
 const crown: Shelter = tree.crown();
 
+const air: Wind = createWind({ direction: new THREE.Vector3(0, 0, 1), strength: 5, height: (x, z) => x + z });
+air.gust({ peak: 18 });
+air.update(1 / 60);
+tree.setWind(air);
+forest.setWind(air);
+const plain: WindSample = tree.sampleWind([0, 1, 0]);
+const felt: THREE.Vector3 = air.sample(new THREE.Vector3(1, 2, 3), air.time + 1, new THREE.Vector3());
+const blades = new THREE.ShaderMaterial({ uniforms: { ...windShader(air).uniforms } });
+const hero: Collider = { start: new THREE.Vector3(), end: [0, 1.5, 0], radius: 0.3 };
+tree.addColliders([hero]);
+forest.addColliders([hero, { center: new THREE.Mesh().position, radius: 0.5 }]);
+forest.removeColliders();
+tree.push([0, 1, 0], new THREE.Vector3(40, 0, 0));
+const saving: TreeGlbOptions = { quality: "low", growth: { seconds: 6 }, variants: { ...SEASONS }, sway: { strength: 8 } };
+const saved: Promise<ArrayBuffer> = exportTreeGlb(grown, saving);
+
+// @ts-expect-error a ball needs a radius
+tree.addColliders([{ center: [0, 0, 0] }]);
 // @ts-expect-error unknown species
 createTree({ species: "baobab" });
 // @ts-expect-error unknown quality level
@@ -115,4 +139,4 @@ weather.set({ rain: "heavy" });
 // @ts-expect-error read-only
 tree.quality = "low";
 
-export { counted, crown, definition, ids, sample, state };
+export { blades, counted, crown, felt, plain, saved, definition, ids, sample, state };

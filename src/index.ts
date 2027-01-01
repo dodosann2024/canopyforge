@@ -17,6 +17,8 @@ export {
   stepLeafFall,
   foliageColor,
   foliageRetention,
+  Wind,
+  createWind,
   defaultWindClip,
   cloneWind,
   windSpeedAt,
@@ -48,6 +50,13 @@ export type {
   SpeciesId,
   LeafForm,
   Quality,
+  CapsuleCollider,
+  Collider,
+  Place,
+  SphereCollider,
+  GustOptions,
+  WindOptions,
+  WindSample,
   WindClip,
   WindKeyframe,
   FallingLeaf,
@@ -81,6 +90,7 @@ export { Tree, createTree } from "./three/Tree";
 export { Weather, createWeather } from "./three/weather";
 export type { WeatherLight, WeatherSceneOptions, WeatherSubject } from "./three/weather";
 export { Forest, createForest } from "./three/Forest";
+export { windShader, type WindShader } from "./three/windShader";
 export type { ForestOptions, ForestStats } from "./three/Forest";
 export type { TreeOptions, TreeRenderOptions, TreeStats, WindControl } from "./three/Tree";
 export type { VelocityUniforms } from "./three/shaders";

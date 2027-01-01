@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Animated GLB · CanopyForge</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <form class="panel">
+      <label>
+        Species
+        <select name="species">
+          <option value="maple">Maple</option>
+          <option value="cherry">Cherry</option>
+          <option value="oak">Oak</option>
+          <option value="weepingWillow">Weeping willow</option>
+          <option value="spruce">Spruce</option>
+          <option value="palm">Palm</option>
+          <option value="shrub">Shrub</option>
+        </select>
+      </label>
+      <label>
+        Season
+        <select name="season">
+          <option>summer</option>
+          <option>autumn</option>
+          <option>winter</option>
+          <option>spring</option>
+        </select>
+      </label>
+      <button type="button" name="grow">Play growth</button>
+      <button type="button" name="save">Download .glb</button>
+      <output name="size"></output>
+    </form>
+    <p class="busy">Exporting…</p>
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>

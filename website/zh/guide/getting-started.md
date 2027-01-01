@@ -9,7 +9,7 @@ npm install canopyforge three
 `three` 需为 0.160 或更高版本。本包仅提供 ESM，并自带 TypeScript 类型声明。
 
 ::: warning 比 0.1.1 更新的功能
-npm 上的 0.1.1 版本不包含 `createForest`、八个较新的树种和 React 组件。在下一个版本发布之前，请从 GitHub 安装当前代码，安装时会自动构建：
+npm 上的 0.1.1 版本不包含 `createForest`、八个较新的树种、React 组件、碰撞体、共用的风和动画 GLB 导出。在下一个版本发布之前，请从 GitHub 安装当前代码，安装时会自动构建：
 
 ```bash
 npm install github:dodosann2024/canopyforge three
@@ -20,6 +20,7 @@ npm install github:dodosann2024/canopyforge three
 | --- | --- | --- |
 | `canopyforge` | 用于 Three.js 的树、森林和天气 | `three` |
 | `canopyforge/core` | 以纯数据形式提供的生长、风和季节，可用于 Worker 和 Node.js | 无 |
+| `canopyforge/glb` | 供 Unity、Godot 和 Blender 使用的[动画 GLB 文件](./export) | `three` |
 | `canopyforge/r3f` | [React 组件和 Hook](./react) | `three`、`react`、`@react-three/fiber` |
 
 ## 第一棵树

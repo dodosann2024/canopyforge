@@ -37,6 +37,12 @@ function fly(path, t) {
   view.controls.target.set(...mix(look, next));
 }
 
+/** `ball`: [[seconds, [x, y, z]], ...], a ball that is pushed through the tree in straight lines. */
+function roll({ ball, ballSize = 0.4 }, t) {
+  const at = [0, 1, 2].map((axis) => track(ball.map(([when, place]) => [when, place[axis]]), t));
+  view.ball.place(...at, ballSize);
+}
+
 /** Season and weather of a shot: `year`, `rain`, `snow` and `temperature` are numbers or tracks. */
 function conditions(shot, t) {
   if (shot.seasonal && shot.year !== undefined) view.setWeather({ ...seasonWeather(track(shot.year, t)), temperature: seasonTemperature(track(shot.year, t)), pace: shot.pace ?? 1 });
@@ -101,6 +107,8 @@ const api = {
       if (grove.key !== key) grove = { key, results: trees.map((tree) => growTree(tree.params)) };
       view.showForest(plan, grove.results);
     }
+    view.setTouch(Boolean(shot.ball));
+    if (shot.ball) roll(shot, 0);
     view.frameTree();
     if (shot.camera) {
       view.camera.position.set(...shot.camera);
@@ -139,6 +147,7 @@ const api = {
       view.camera.position.copy(view.controls.target).add(c);
     }
     if (shot.path) fly(shot.path, time);
+    if (shot.ball) roll(shot, time);
     if (!draw) {
       view.simulate(dt, time, speedAt(shot.wind ?? 0, time));
       view.frame.skip(view.camera);

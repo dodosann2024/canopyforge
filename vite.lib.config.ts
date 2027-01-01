@@ -16,6 +16,7 @@ export default defineConfig({
       entry: {
         canopyforge: "src/index.ts",
         core: "src/core/index.ts",
+        glb: "src/glb/index.ts",
         r3f: "src/r3f/index.ts",
       },
       formats: ["es"],

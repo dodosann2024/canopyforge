@@ -20,6 +20,8 @@ let Tree;
 let Forest;
 let Weather;
 let useWeather;
+let Collider;
+let useWind;
 const bark = { map: new THREE.Texture() };
 const small = { quality: "mobile", age: 6, bark };
 const grove = { quality: "mobile", variants: 1, species: [{ species: "birch", age: 6 }], bark };
@@ -27,7 +29,7 @@ const grove = { quality: "mobile", variants: 1, species: [{ species: "birch", ag
 before(async () => {
   server = await createServer({ server: { middlewareMode: true }, appType: "custom", optimizeDeps: { noDiscovery: true } });
   lib = await server.ssrLoadModule("/src/index.ts");
-  ({ Tree, Forest, Weather, useWeather } = await server.ssrLoadModule("/src/r3f/index.ts"));
+  ({ Tree, Forest, Weather, useWeather, Collider, useWind } = await server.ssrLoadModule("/src/r3f/index.ts"));
 });
 after(() => server.close());
 
@@ -218,4 +220,60 @@ test("a ground can be handed from one weather to the next", () => {
   assert.ok("CF_GROUND" in material.defines);
   assert.notEqual(material.customProgramCacheKey(), key);
   second.dispose();
+});
+
+test("a collider pushes every plant of the scene, whichever comes first", async () => {
+  const s = await stage();
+  const [tree, forest, ball, before] = [createRef(), createRef(), createRef(), createRef()];
+  const added = [spy(lib.Tree, "addColliders"), spy(lib.Forest, "addColliders")];
+  const gone = spy(lib.Tree, "removeColliders");
+  const plants = () => [h(Tree, { key: 1, ref: tree, ...small }), h(Forest, { key: 2, ref: forest, count: 5, ...grove })];
+  await s.show(h("group", { key: 0, position: [1, 0, 0], scale: 2 }, h(Collider, { ref: before, radius: 0.3, height: 1.8, position: [0, 1, 0] })));
+  await s.show(h("group", { key: 0, position: [1, 0, 0], scale: 2 }, h(Collider, { ref: before, radius: 0.3, height: 1.8, position: [0, 1, 0] })), ...plants());
+  const [capsule] = added[0].at(-1)[1];
+  assert.deepEqual(capsule.start.toArray().map((v) => Math.round(v * 100) / 100), [1, 0.8, 0]);
+  assert.deepEqual(capsule.end.toArray().map((v) => Math.round(v * 100) / 100), [1, 3.2, 0]);
+  assert.ok(Math.abs(capsule.radius - 0.6) < 1e-9);
+
+  await s.show(...plants(), h(Collider, { key: 3, ref: ball, radius: 0.4, position: [0, 1, 3] }));
+  for (const calls of added) assert.ok([...calls.at(-1)[1]].some((it) => it.start.z === 3));
+  const [round] = added[0].at(-1)[1];
+  ball.current.position.x = 2;
+  await s.frame();
+  assert.equal(round.start.x, 2);
+  assert.deepEqual(round.start.toArray(), round.end.toArray());
+  await s.show(...plants());
+  assert.deepEqual([...gone.at(-1)[1]], [round]);
+  for (const calls of [...added, gone]) calls.restore();
+  await s.close();
+});
+
+test("one wind drives the scene and is ahead of everything that reads it", async () => {
+  const s = await stage();
+  const [tree, forest] = [createRef(), createRef()];
+  let wind;
+  let other = null;
+  const Scene = ({ options, own }) => {
+    wind = useWind(options);
+    return [h(Tree, { key: 1, ref: tree, ...small, wind: own ?? wind }), h(Forest, { key: 2, ref: forest, count: 5, ...grove, wind })];
+  };
+  const show = (options, own) => s.show(h(Scene, { key: 1, options, own }));
+  await show({ strength: 8, direction: [0, 0, 1], gustiness: 0 });
+  other = wind;
+  await s.frame();
+  await s.frame();
+  assert.ok(wind.time > 0.02);
+  const at = [2, 6, 1];
+  for (const plant of [tree.current, forest.current]) assert.deepEqual({ ...plant.sampleWind(at) }, { ...wind.sample(at) });
+  assert.ok(wind.sample(at).z > 2);
+
+  const grownTree = tree.current;
+  await show({ strength: 3 });
+  assert.equal(wind, other);
+  assert.equal(tree.current, grownTree);
+  await s.frame();
+  assert.ok(wind.direction.x > 0.9, "the direction is back at its default");
+  await show({ strength: 3 }, 5);
+  assert.equal(tree.current.currentWindSpeed(), 5);
+  await s.close();
 });

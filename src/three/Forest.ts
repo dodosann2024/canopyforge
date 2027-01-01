@@ -1,10 +1,12 @@
 import * as THREE from "three";
 import { FOREST_BUDGET, fitDetail, forestTrees, MESH_LEVELS, scatterForest, treeDetail, WindTrail, type ForestBudget, type ForestLayout, type ForestPlan, type ForestTree, type ScatterOptions, type TreeDetail } from "../core/forest";
+import { place, TouchField, type Collider, type Place } from "../core/contact";
 import { growTree } from "../core/grow";
 import { autumnLean, foliageShare, isEvergreen, wrapYear } from "../core/season";
 import { SPECIES } from "../core/species";
 import type { GrowResult, Quality, SpeciesId, WindClip } from "../core/types";
 import type { WeatherState } from "../core/weather";
+import { Wind, type WindSample } from "../core/wind";
 import { windSpeedAt } from "../core/windclip";
 import { makeCardTexture } from "./forestCard";
 import { FallingLeaves, ForestFloor, litterOf } from "./forestGround";
@@ -14,6 +16,7 @@ import { makeBranchMaterial, makeCardMaterial, makeForestDepth, type ForestUnifo
 import { isHardy, lookDefines, setFeature, type VelocityUniforms } from "./shaders";
 import { barkMean, paintBark } from "./bark";
 import { loadBarkTextures, type BarkTextures } from "./textures";
+import { Bodies, bodyUniforms, FieldTexture } from "./touch";
 import type { TreeRenderOptions, WindControl } from "./Tree";
 
 /** Options of `createForest`. */
@@ -50,6 +53,8 @@ export interface ForestStats {
 
 /** A gust crosses the forest at this speed, m/s. */
 const GUST_SPEED = 14;
+/** Bodies farther than this from the camera are left out, in metres. */
+const TOUCH_RANGE = 60;
 /** Floats per instance: foot and scale, heading, random number, share of leaves, wind now and before, impostor share. */
 const STRIDE = 11;
 /** Share of the leaf cards drawn into shadow maps and below the impostor limit. */
@@ -170,6 +175,11 @@ export class Forest {
   private windCurve: WindClip | null = null;
   private windTime = 0;
   private windTimeExternal = false;
+  private wind: Wind | null = null;
+  /** When a gust reaches the first tree, by the clock of `delay`. */
+  private first = 0;
+  /** Exists only once something may touch the trees. */
+  private contact: { bodies: Bodies; field: TouchField; texture: FieldTexture } | null = null;
   private flow = 0;
   private clock = 0;
   private year: number | null = null;
@@ -206,6 +216,11 @@ export class Forest {
       cfLoad: { value: 0 },
       cfSmooth: { value: 0 },
       cfSky: { value: new THREE.Color(0.5, 0.55, 0.6) },
+      cfField: { value: null },
+      cfFieldBefore: { value: null },
+      cfFieldLow: { value: new THREE.Vector3() },
+      cfFieldHigh: { value: new THREE.Vector3() },
+      ...bodyUniforms(),
     };
     this.square.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0], 3));
     this.square.setAttribute("normal", new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
@@ -375,8 +390,10 @@ export class Forest {
     this.stats.memory = this.measure();
   }
 
-  /** Set direction and speed of the wind, or a gust curve. Gusts travel through the forest. */
-  setWind(control: WindControl): void {
+  /** Set direction and speed of the wind, or a gust curve, or follow a `Wind` that the whole scene shares. Gusts travel through the forest. */
+  setWind(control: WindControl | Wind): void {
+    this.wind = control instanceof Wind ? control : null;
+    if (control instanceof Wind) return;
     if (control.enabled !== undefined) this.windEnabled = control.enabled;
     if (control.direction) {
       const [x, , z] = Array.isArray(control.direction) ? control.direction : control.direction.toArray();
@@ -396,6 +413,7 @@ export class Forest {
 
   /** Wind where it enters the forest, m/s. */
   currentWindSpeed(): number {
+    if (this.wind) return this.wind.speed;
     if (!this.windEnabled) return 0;
     return this.windCurve ? windSpeedAt(this.windCurve, this.windTime) : this.windStrength;
   }
@@ -403,6 +421,73 @@ export class Forest {
   /** Horizontal unit vector the wind blows toward, in world space. */
   get windDirection(): Readonly<THREE.Vector3> {
     return this.windWorld;
+  }
+
+  /**
+   * Wind velocity in m/s at a place in world space, as the trees there feel it.
+   * @param position place in world space
+   * @param time seconds on the clock of the shared `Wind`; without one the forest only knows the present
+   * @param out object that receives x, y and z, such as a `THREE.Vector3`; by default a new one
+   */
+  sampleWind<T extends WindSample = WindSample>(position: Place, time?: number, out: T = { x: 0, y: 0, z: 0 } as T): T {
+    if (this.wind) return this.wind.sample(position, time, out);
+    const [x, , z] = place(position);
+    const speed = this.trail.at(Math.max(0, (x * this.windWorld.x + z * this.windWorld.z) / GUST_SPEED - this.first));
+    out.x = this.windWorld.x * speed;
+    out.y = 0;
+    out.z = this.windWorld.z * speed;
+    return out;
+  }
+
+  /**
+   * Spheres and capsules that push branches and leaves aside, on every tree close enough to the
+   * camera to be a mesh. They are read on every `update`, so move them as you like. An empty
+   * list only gets the forest ready, which avoids a short pause when the first one is added.
+   */
+  addColliders(colliders: Iterable<Collider>): void {
+    this.touchable().bodies.add(colliders);
+  }
+
+  /** Take colliders away again, by default all of them. Branches that were held swing back. */
+  removeColliders(colliders?: Iterable<Collider>): void {
+    this.contact?.bodies.remove(colliders);
+  }
+
+  /**
+   * Hit the trees. Every thin branch and leaf near the place is knocked aside and swings back.
+   * @param point place in world space
+   * @param impulse direction and strength in newton seconds, in world space; a thrown ball has about 10, a tackle 300
+   * @param radius how far around the place it acts in metres
+   */
+  push(point: Place, impulse: Place, radius = 1.2): void {
+    const { field } = this.touchable();
+    this.object.updateWorldMatrix(true, false);
+    const shrink = 1 / this.object.matrixWorld.getMaxScaleOnAxis();
+    const at = this.object.worldToLocal(new THREE.Vector3(...place(point)));
+    const turn = this.object.getWorldQuaternion(new THREE.Quaternion()).invert();
+    const hit = new THREE.Vector3(...place(impulse)).applyQuaternion(turn);
+    field.push(at.x, at.y, at.z, hit.x, hit.y, hit.z, radius * shrink);
+  }
+
+  private touchable(): NonNullable<Forest["contact"]> {
+    if (!this.contact) {
+      const field = new TouchField();
+      const texture = new FieldTexture(field, this.uniforms);
+      this.contact = { bodies: new Bodies(this.uniforms), field, texture };
+      this.owned.push(texture);
+      for (const { materials, depth } of this.forms) for (const material of [materials.card, materials.branch, depth.card, depth.branch]) setFeature(material, "CF_TOUCH", true);
+    }
+    return this.contact;
+  }
+
+  private stepContact(dt: number, camera: THREE.Camera): void {
+    if (!this.contact) return;
+    const { bodies, field, texture } = this.contact;
+    const eye = this.object.worldToLocal(new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld));
+    // The cells repeat, so far bodies would only take them away from near ones.
+    bodies.update(this.object, ({ now }) => Math.hypot(now[0] - eye.x, now[1] - eye.y, now[2] - eye.z) - TOUCH_RANGE);
+    field.step(dt, bodies.near);
+    texture.upload();
   }
 
   /** 0 summer, 1 late autumn. Only tints; use `setYear` to let the leaves come down too. */
@@ -558,6 +643,7 @@ export class Forest {
     this.stepYear(step);
     this.stepWeather(step, before);
     this.look(camera);
+    this.stepContact(step, camera);
     this.findSun();
     this.choose(camera, step);
     this.loose.step(this.layout, this.forms.map((form) => form.parts), this.forms.map((form) => form.result.params.species), this.object.worldToLocal(this.focus.clone()), this.year, this.currentWindSpeed(), this.clock);
@@ -568,16 +654,35 @@ export class Forest {
       this.windTime += dt;
       if (this.windCurve.loop) this.windTime %= this.windCurve.duration;
     }
+    const { wind } = this;
     const speed = this.currentWindSpeed();
     this.trail.push(speed, dt);
     this.windBefore.set(this.windNow);
-    for (let i = 0; i < this.layout.count; i++) this.windNow[i] = this.trail.at(this.delay[i]);
+    if (wind) this.feel(wind);
+    else for (let i = 0; i < this.layout.count; i++) this.windNow[i] = this.trail.at(this.delay[i]);
     const flow = this.flow;
     this.flow += (0.55 + speed * 0.052) * dt;
     this.uniforms.cfClock.value.set(this.flow, flow, this.clock, before);
     this.object.updateWorldMatrix(true, false);
     const turn = this.object.getWorldQuaternion(new THREE.Quaternion()).invert();
     this.uniforms.cfWind.value.copy(this.windWorld).applyQuaternion(turn).setY(0).normalize();
+  }
+
+  /** Wind of a shared `Wind` at the crown of each tree. */
+  private feel(wind: Wind): void {
+    if (this.windWorld.x !== wind.direction.x || this.windWorld.z !== wind.direction.z) {
+      this.windWorld.set(wind.direction.x, 0, wind.direction.z);
+      this.setDelays();
+    }
+    const { position, scale, tree, count } = this.layout;
+    this.object.updateWorldMatrix(true, false);
+    const at = new THREE.Vector3();
+    for (let i = 0; i < count; i++) {
+      at.fromArray(position, i * 3);
+      at.y += this.forms[tree[i]].parts.crown[0] * scale[i];
+      at.applyMatrix4(this.object.matrixWorld);
+      this.windNow[i] = wind.flowAt(at.x, at.y, at.z);
+    }
   }
 
   private setDelays(): void {
@@ -592,6 +697,7 @@ export class Forest {
       first = Math.min(first, this.delay[i]);
     }
     for (let i = 0; i < count; i++) this.delay[i] -= first;
+    this.first = first;
   }
 
   private stepYear(dt: number): void {

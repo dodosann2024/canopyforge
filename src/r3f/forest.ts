@@ -2,6 +2,7 @@ import { useFrame } from "@react-three/fiber";
 import { createElement, forwardRef, useImperativeHandle, useLayoutEffect, useMemo, useRef } from "react";
 import type * as THREE from "three";
 import { Forest as ForestInstance, forestTrees, growTree, type ForestOptions, type ScatterOptions } from "../index";
+import { useTouched } from "./contact";
 import { useClimate, type ClimateProps } from "./seasons";
 import { defined, FRAME, unwrap, useInstance, type PlacementProps, type Refable } from "./support";
 import { useInWeather } from "./weather";
@@ -39,6 +40,7 @@ export function useForest(options: UseForestOptions = {}): ForestInstance | null
 
   useClimate(live, options);
   useInWeather(live);
+  useTouched(live);
 
   const aimed = useRef<THREE.Vector3 | null>(null);
   useFrame(({ camera }, dt) => {

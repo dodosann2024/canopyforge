@@ -18,7 +18,7 @@ The workflow runs on GitHub-hosted runners with Node 22.14 and npm 11.6.2. It re
 
 ## The examples and StackBlitz
 
-The projects in `examples/` run on StackBlitz, which installs their dependencies from the web. As long as npm does not have everything they use (`createForest`, the newer species, `canopyforge/r3f`), they install a packed copy of the library from the branch `cursor/examples-package-37ed`, pinned to a commit and served by jsDelivr. GitHub Pages and raw.githubusercontent.com cannot serve that file, because they reject the preflight requests that npm sends on StackBlitz.
+The projects in `examples/` run on StackBlitz, which installs their dependencies from the web. As long as npm does not have everything they use (`createForest`, the newer species, `canopyforge/r3f`, `canopyforge/glb`, colliders and the shared wind), they install a packed copy of the library from the branch `cursor/examples-package-37ed`, pinned to a commit and served by jsDelivr. GitHub Pages and raw.githubusercontent.com cannot serve that file, because they reject the preflight requests that npm sends on StackBlitz.
 
 After the next release:
 

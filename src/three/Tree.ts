@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { BranchTouch } from "../core/branchTouch";
+import { place, type Collider, type Place } from "../core/contact";
 import { growTree } from "../core/grow";
 import {
   createLeafFall,
@@ -18,6 +20,7 @@ import { SPECIES } from "../core/species";
 import { SwaySolver } from "../core/sway";
 import type { GrowResult, Quality, SpeciesId, TreeParams, WindClip } from "../core/types";
 import type { WeatherState } from "../core/weather";
+import { Wind, type WindSample } from "../core/wind";
 import { windSpeedAt } from "../core/windclip";
 import { buildFoliage, leafHinge, sprayTemplates, type FoliagePart } from "./foliage";
 import { LeafYear } from "./leafYear";
@@ -35,6 +38,7 @@ import {
   type VelocityUniforms,
 } from "./shaders";
 import { makeBlossomTexture, makeLeafTexture, speciesBark, type BarkTextures } from "./textures";
+import { Bodies, bodyUniforms } from "./touch";
 import { TreeCover } from "./treeCover";
 import { buildWood, woodLight } from "./wood";
 
@@ -148,8 +152,10 @@ export class Tree {
   private windCurve: WindClip | null = null;
   private windTime = 0;
   private windTimeExternal = false;
+  private wind: Wind | null = null;
   private clock = 0;
-  /** Everything below exists only once year mode or weather has been used. */
+  /** Everything below exists only once contact, year mode or weather has been used. */
+  private contact: { bodies: Bodies; touch: BranchTouch; texture: THREE.DataTexture } | null = null;
   private readonly makeYear: () => LeafYear;
   private readonly makeCover: () => TreeCover;
   private readonly materials: { leaf: THREE.Material[]; wood: THREE.Material[] };
@@ -195,6 +201,8 @@ export class Tree {
       cfCover: { value: null },
       cfRain: { value: new THREE.Vector4() },
       cfBlossom: { value: species.blossom ? makeBlossomTexture() : null },
+      cfTouch: { value: null },
+      ...bodyUniforms(),
     };
     this.look = {
       cfSeason: { value: 0 },
@@ -403,8 +411,10 @@ export class Tree {
     return this.growthPlaying;
   }
 
-  /** Set direction and speed of the wind, or a gust curve. */
-  setWind(control: WindControl): void {
+  /** Set direction and speed of the wind, or a gust curve, or let the tree follow a `Wind` that the whole scene shares. */
+  setWind(control: WindControl | Wind): void {
+    this.wind = control instanceof Wind ? control : null;
+    if (control instanceof Wind) return;
     if (control.enabled !== undefined) this.windEnabled = control.enabled;
     if (control.direction) {
       const [x, , z] = Array.isArray(control.direction) ? control.direction : control.direction.toArray();
@@ -418,6 +428,87 @@ export class Tree {
       this.windTime = control.time;
       this.windTimeExternal = true;
     }
+  }
+
+  /**
+   * Wind velocity in m/s at a place in world space, as the branches there feel it.
+   * @param position place in world space
+   * @param time seconds on the clock of the shared `Wind`; without one the tree only knows the present
+   * @param out object that receives x, y and z, such as a `THREE.Vector3`; by default a new one
+   */
+  sampleWind<T extends WindSample = WindSample>(position: Place, time?: number, out: T = { x: 0, y: 0, z: 0 } as T): T {
+    if (this.wind) return this.wind.sample(position, time, out);
+    const { x, y, z } = this.object.worldToLocal(new THREE.Vector3(...place(position)));
+    const speed = this.sway.windAt(x, y, z);
+    out.x = this.windWorld.x * speed;
+    out.y = 0;
+    out.z = this.windWorld.z * speed;
+    return out;
+  }
+
+  /**
+   * Spheres and capsules that push branches and leaves aside. They are read on every `update`,
+   * so move them as you like. An empty list only gets the tree ready, which avoids a short
+   * pause when the first one is added.
+   */
+  addColliders(colliders: Iterable<Collider>): void {
+    this.touchable().bodies.add(colliders);
+  }
+
+  /** Take colliders away again, by default all of them. Branches that were held swing back. */
+  removeColliders(colliders?: Iterable<Collider>): void {
+    this.contact?.bodies.remove(colliders);
+  }
+
+  /**
+   * Hit the tree. Everything near the place is knocked aside and swings back.
+   * @param point place in world space
+   * @param impulse direction and strength in newton seconds, in world space; a thrown ball has about 10, a tackle 300
+   * @param radius how far around the place it acts in metres
+   */
+  push(point: Place, impulse: Place, radius = 0.8): void {
+    const { touch } = this.touchable();
+    this.object.updateWorldMatrix(true, false);
+    const shrink = 1 / this.object.matrixWorld.getMaxScaleOnAxis();
+    const at = this.object.worldToLocal(new THREE.Vector3(...place(point)));
+    const turn = this.object.getWorldQuaternion(new THREE.Quaternion()).invert();
+    const hit = new THREE.Vector3(...place(impulse)).applyQuaternion(turn);
+    touch.push(at.x, at.y, at.z, hit.x, hit.y, hit.z, radius * shrink);
+  }
+
+  private touchable(): NonNullable<Tree["contact"]> {
+    if (!this.contact) {
+      const touch = new BranchTouch(this.sway);
+      const texture = floatTexture(new Float32Array(0), this.sway.rig.twigCount * 2);
+      this.contact = { bodies: new Bodies(this.rig), touch, texture };
+      this.sway.touch = touch;
+      this.rig.cfTouch.value = texture;
+      this.owned.push(texture);
+      for (const material of [...this.materials.leaf, ...this.materials.wood]) setFeature(material, "CF_TOUCH", true);
+    }
+    return this.contact;
+  }
+
+  private stepContact(): void {
+    if (!this.contact) return;
+    const { bodies, touch } = this.contact;
+    const grown = this.growthYear >= this.result.age;
+    bodies.update(this.object, (body) => (grown ? touch.distance(body) : Infinity));
+    touch.bodies = bodies.near;
+    touch.begin();
+  }
+
+  private uploadContact(): void {
+    if (!this.contact?.touch.moving) return;
+    const { touch, texture } = this.contact;
+    const data = texture.image.data as unknown as Float32Array;
+    for (let i = 4; i < touch.turned.length; i += 4) {
+      for (let c = 0; c < 3; c++) {
+        data[i * 2 + c] = touch.turned[i + c];
+        data[i * 2 + 4 + c] = touch.before[i + c];
+      }
+    }
+    texture.needsUpdate = true;
   }
 
   /** 0 summer, 1 late autumn. Only tints; leaves come off through leaf fall. Spruce, palm and boxwood stay as they are. */
@@ -598,8 +689,10 @@ export class Tree {
     const speed = this.currentWindSpeed();
     // A sapling has little sail and little lever.
     const size = this.growthYear / this.result.age;
+    this.stepContact();
     this.sway.step(step, speed, size * size);
     this.uploadJoints();
+    this.uploadContact();
     this.stepWeather(step, speed, before);
     if (this.leafYear) this.stepYear(step, speed);
     else this.updateLeafFall(step, speed);
@@ -607,6 +700,7 @@ export class Tree {
 
   /** Wind speed right now in m/s. */
   currentWindSpeed(): number {
+    if (this.wind) return this.wind.gustAt(this.object.matrixWorld.elements[12], this.object.matrixWorld.elements[14]);
     if (!this.windEnabled) return 0;
     if (this.windCurve) return windSpeedAt(this.windCurve, this.windTime);
     return this.windStrength;
@@ -670,6 +764,12 @@ export class Tree {
 
   private updateWindDirection(): void {
     this.object.updateWorldMatrix(true, false);
+    const { wind } = this;
+    if (wind) {
+      this.windWorld.set(wind.direction.x, 0, wind.direction.z);
+      const e = this.object.matrixWorld.elements;
+      this.sway.air = (x, y, z) => wind.flowAt(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]);
+    } else this.sway.air = null;
     const turn = this.object.getWorldQuaternion(new THREE.Quaternion()).invert();
     this.windLocal.copy(this.windWorld).applyQuaternion(turn).setY(0).normalize();
     this.sway.setDirection(this.windLocal.x, this.windLocal.z);

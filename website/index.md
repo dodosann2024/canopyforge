@@ -24,6 +24,12 @@ features:
   - title: Seasons and weather
     details: Buds, blossom, autumn colour and leaf fall. Rain leaves puddles, and snow weighs branches down.
     link: /guide/seasons-weather
+  - title: Made for games
+    details: Characters push branches aside, and one wind drives trees, grass and particles alike.
+    link: /guide/interaction
+  - title: Unity, Godot and Blender
+    details: Export a tree as an animated GLB with bones, a wind loop, growth and seasons.
+    link: /guide/export
   - title: React components
     details: Tree, Forest and Weather as components. The core library does not need React.
     link: /guide/react

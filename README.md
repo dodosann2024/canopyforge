@@ -21,6 +21,8 @@ CanopyForge is an MIT-licensed JavaScript library. It simulates how a tree grows
 - **Snow.** Flakes drift in the wind. Snow gathers on branches and weighs them down until gusts shake it loose. On the ground it builds up real depth and slowly melts away.
 - **Rain and puddles.** Rain ranges from drizzle to downpour. It darkens bark, leaves, and soil. Puddles collect in hollows, reflect the tree and the sky, ripple, and dry up again.
 - **Forests.** Hundreds of trees in one scene, drawn from a few grown ones. Near trees are meshes with several levels of detail, far ones are flat pictures, and wind, seasons, and weather reach all of them.
+- **Game interaction.** Characters, balls, or any moving spheres and capsules push branches and leaves aside, and the tree swings back. One wind can drive trees, grass, particles, and physics alike.
+- **Animated GLB export.** Save a tree for Unity, Godot, or Blender with bones, a wind loop, growth, and the four seasons.
 - **Quality levels.** `mobile`, `low`, `medium`, and `high` change how much detail is drawn, never the shape of the tree.
 - **Mobile.** The `mobile` level is meant for phones, and the demo has its own touch layout for phones and tablets.
 - **TypeScript and React.** Every type and option is declared and documented. React Three Fiber components are an optional extra import.
@@ -187,6 +189,48 @@ forest.update(dt, camera, time);
 
 Detail falls with distance and keeps to a triangle budget, so 1,000 trees cost about as much to draw as 200. Growing the trees takes a few seconds. To keep the page responsive, grow the list from `forestTrees(options, quality)` in workers and pass the results to `createForest` as `results`, in the same order.
 
+### Characters and game wind
+
+![A ball rolls through a bush, which closes behind it](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/contact.webp)
+
+Give a tree or a forest the bodies that should touch it, and let everything in the scene share one wind:
+
+```js
+import { createWind } from "canopyforge";
+
+const player = { start: new THREE.Vector3(0, 0.35, 0), end: new THREE.Vector3(0, 1.45, 0), radius: 0.35 }; // moved by your game
+const ball = { center: mesh.position, radius: 0.4 }; // follows the mesh
+forest.addColliders([player, ball]);
+tree.push([0, 2, 0.5], [0, 0, -40]); // a hit: place and impulse in N·s
+
+const wind = createWind({ direction: [1, 0, 0.3], strength: 5, gustiness: 0.4 });
+tree.setWind(wind);
+forest.setWind(wind);
+wind.gust({ peak: 18, length: 3 }); // at any time
+
+// In the animation loop:
+wind.update(dt); // before the trees
+const { x, z } = wind.sample(mesh.position); // the wind right there, in m/s
+```
+
+Bushes and twigs yield at once, thick limbs hold. `wind.sample` returns the same gusts and eddies that bend the trees at that place, now or a few seconds ahead. `windShader(wind)` does the same in a shader, for grass and flags. In a forest, only trees near enough to be drawn as meshes react. Nothing stops your character, so leave that to your physics engine. In React, use `<Collider>` and `useWind`. The [interaction guide](https://dodosann2024.github.io/canopyforge/docs/guide/interaction) has the details.
+
+### Unity, Godot, and Blender
+
+![One maple exported once per season, in Godot](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/godot.jpg)
+
+`canopyforge/glb` writes a tree with a skeleton and animation clips to one file:
+
+```js
+import { exportTreeGlb, SEASONS } from "canopyforge/glb";
+
+const file = await exportTreeGlb(tree.result, { growth: true, variants: SEASONS }); // Sway, Grow, and four seasons
+```
+
+The wind clip `Sway` loops without a seam, and `Grow` runs from seedling to full size. Seasons are material variants, which Godot does not read, so export one file per season for it with `year: SEASONS.autumn`. The files pass the Khronos glTF validator and were tried in Three.js, Godot 4.8, and Blender 5.2, but not in Unity itself. The [export guide](https://dodosann2024.github.io/canopyforge/docs/guide/export) explains the import into each program.
+
+Colliders, the shared wind, and `canopyforge/glb` are newer than version 0.1.1. Until the next release, install from GitHub as shown above.
+
 ### React Three Fiber
 
 `canopyforge/r3f` has components for React Three Fiber 8 and 9. They update and clean up by themselves:
@@ -216,6 +260,8 @@ Small projects that run in the browser. Change the code and see the result:
 | One tree | Species, wind, growth playback | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/basic-tree?file=main.js) · [Source](examples/basic-tree) |
 | Forest | Mixed species, time of year, shadows | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/forest?file=main.js) · [Source](examples/forest) |
 | Seasons and weather | A playing year, rain, puddles, snow | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/weather-seasons?file=main.js) · [Source](examples/weather-seasons) |
+| Characters and wind | A character in the bushes, grass and seeds in the same wind, gusts | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/interaction?file=main.js) · [Source](examples/interaction) |
+| Animated GLB | Export, seasons, growth, download | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/animated-glb?file=main.js) · [Source](examples/animated-glb) |
 | React Three Fiber | Tree, forest, and weather as components | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/react-three-fiber?file=App.jsx) · [Source](examples/react-three-fiber) |
 
 If StackBlitz stays at "Cloning repo from GitHub", reload the page.
@@ -306,6 +352,18 @@ The weather changes gradually and switches itself off once everything is dry and
 
 `weather.add(forest)` works as for a tree and needs level ground at height 0.
 
+### Interaction and export
+
+| Call | What it does |
+| --- | --- |
+| `tree.addColliders(list)`<br>`tree.removeColliders(list)` | Spheres `{ center, radius }` and capsules `{ start, end, radius }` that push branches and leaves aside. They are read on every `update`. Also on a `Forest`. |
+| `tree.push(point, impulse, radius)` | Knocks everything near a place aside. `impulse` is in newton seconds. Also on a `Forest`. |
+| `createWind({ direction, strength, gustiness, curve })` | One wind for a whole scene. Pass it to `setWind`, and call `wind.update(dt)` before the trees. |
+| `wind.set(options)`<br>`wind.gust({ peak, length, delay })` | Changes direction, strength, and gustiness; sends one gust through the scene. |
+| `wind.sample(position, time)` | Wind velocity in m/s at a place and time. `tree.sampleWind` and `forest.sampleWind` do the same for the wind of their own. |
+| `windShader(wind)` | The same wind as GLSL, for materials of your own. |
+| `exportTreeGlb(result, options)` | Returns the bytes of an animated `.glb` file. Options are `quality`, `sway`, `growth`, `year`, `variants`, `bones`, and `bark`. |
+
 ## Quality levels
 
 Triangles and leaves are for the default 40-year-old sycamore. The other columns are upper limits.
@@ -334,6 +392,7 @@ The [live demo](https://dodosann2024.github.io/canopyforge/) is a small tree edi
 
 - **Weather** has the four seasons, a time-of-year slider, rain, and snow. Open it directly with [`?panel=weather`](https://dodosann2024.github.io/canopyforge/?panel=weather).
 - **Forest**, the switch above the picture, shows 50 to 1,000 trees with frame rate, triangles, and draw calls. Open it directly with [`?forest=500`](https://dodosann2024.github.io/canopyforge/?forest=500).
+- **Touch** brings in a ball to drag or walk through the leaves with W, A, S, and D. A click or tap on a branch pushes it. The file menu exports the animated GLB.
 - On touch screens, one finger orbits and two fingers zoom and pan. Phones start at `mobile`, tablets at `low`, and other devices at `medium`. Add `?quality=high`, for example, to override this.
 - The demo saves settings as `.canopy` files and exports the resting tree as GLB. Both belong to the demo and are not part of the library API.
 

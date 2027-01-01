@@ -1,0 +1,20 @@
+{
+  "name": "canopyforge-animated-glb",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "canopyforge": "https://cdn.jsdelivr.net/gh/dodosann2024/canopyforge@a1e2aa5e3fe5f46ac974c780afa20b9d42ab1483/canopyforge.tgz",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "vite": "^7.0.0"
+  },
+  "stackblitz": {
+    "startCommand": "npm run dev"
+  }
+}

@@ -62,6 +62,35 @@ export default function App() {
 
 传给 `height`、`keep`、`bark` 和 `results` 的值应在各次渲染之间保持不变：在组件外定义，或使用 `useMemo` 和 `useCallback`。
 
+## 接触与风 {#touch-and-wind}
+
+`<Collider>` 会推开场景中每个 `<Tree>` 和 `<Forest>` 的枝叶。把它放进会移动的对象即可。设置 `height` 时为胶囊体，否则为球。`useWind` 创建[整个场景共用的风](./interaction#one-wind)：
+
+```jsx
+import { Collider, Forest, useWind } from "canopyforge/r3f";
+
+function Meadow() {
+  const wind = useWind({ strength: 5, gustiness: 0.4 });
+  const hero = useRef(null);
+  const flag = useRef(null);
+  useFrame(() => {
+    const { x, z } = wind.sample(flag.current.position);
+    flag.current.rotation.y = Math.atan2(x, z);
+  });
+  return (
+    <>
+      <Forest species="shrub" count={80} area={40} wind={wind} />
+      <group ref={hero}>
+        <Collider radius={0.35} height={1.8} position={[0, 0.9, 0]} />
+      </group>
+      <mesh ref={flag} position={[0, 3, 0]}><boxGeometry args={[0.05, 0.6, 1]} /></mesh>
+    </>
+  );
+}
+```
+
+其他操作通过 ref 完成：`forest.current.push(point, impulse)`、`wind.gust()`。
+
 ## Ref
 
 ref 得到核心库的对象，可用来完成没有对应属性的操作：
@@ -92,7 +121,7 @@ function Sky() {
 
 ## 一帧内的顺序
 
-天气的优先级为 -0.3，植物为 -0.2，倒影为 -0.1。移动相机的代码应在它们之前运行，因此请给对应的 `useFrame` 设置优先级 -1。Drei 的控制器已经如此。
+共用的风的优先级为 -0.35，天气为 -0.3，碰撞体为 -0.25，植物为 -0.2，倒影为 -0.1。移动相机或角色的代码应在它们之前运行，因此请给对应的 `useFrame` 设置优先级 -1。Drei 的控制器已经如此。
 
 使用 `frameloop="demand"` 时，更改属性会绘制一帧，但风、天气和远处树木的图片都需要持续的帧。只要画面需要运动，请保留默认的 `always`。
 

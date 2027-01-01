@@ -1,3 +1,5 @@
+import { PART, partLeaves } from "./contact";
+import type { BranchTouch } from "./branchTouch";
 import type { WindRig } from "./rig";
 
 /** Tuning shared by the simulation, the vertex shader and `pointAt`. */
@@ -49,18 +51,29 @@ export class SwaySolver {
   foliage = 1;
   /** Unit wind direction, horizontal. */
   readonly direction = new Float32Array([1, 0, 0]);
+  /** Wind speed at a place in the space of the tree. Unset means the gusts and eddies of the solver itself. */
+  air: ((x: number, y: number, z: number) => number) | null = null;
+  /** @internal What pushes the branches aside. Unset means nothing ever has. */
+  touch: BranchTouch | null = null;
 
-  private readonly theta: Float32Array;
-  private readonly omega: Float32Array;
-  private readonly compliance: Float32Array;
-  private readonly rate: Float32Array;
-  private readonly limit: Float32Array;
+  /** @internal Rotation of each joint relative to its parent, in the parent's frame, and its speed. */
+  readonly theta: Float32Array;
+  /** @internal */
+  readonly omega: Float32Array;
+  /** @internal Radians per newton metre. */
+  readonly compliance: Float32Array;
+  /** @internal Natural frequency in rad/s. */
+  readonly rate: Float32Array;
+  /** @internal Angle that wind alone never exceeds. */
+  readonly limit: Float32Array;
   private readonly calm: Float32Array;
   private readonly history = new Float32Array(HISTORY);
   private head = 0;
   private travel = 0;
+  private lag = 0;
   private leftover = 0;
   private started = false;
+  private felt: Float32Array | null = null;
 
   constructor(rig: WindRig) {
     this.rig = rig;
@@ -102,6 +115,7 @@ export class SwaySolver {
     this.previous.set(this.current);
     this.started = false;
     this.leftover = 0;
+    this.touch?.reset();
   }
 
   /** How fast a joint is turning relative to its parent, rad/s. */
@@ -131,8 +145,42 @@ export class SwaySolver {
     }
     const span = Math.min(dt, 0.25);
     if (span <= 0) return;
+    const { air, rig } = this;
+    if (air) {
+      this.felt ??= new Float32Array(rig.jointCount);
+      for (let j = 1; j < rig.jointCount; j++) this.felt[j] = air(rig.rest[j * 3], rig.rest[j * 3 + 1], rig.rest[j * 3 + 2]);
+    }
     const steps = Math.max(1, Math.ceil(span / SUBSTEP - 1e-3));
-    for (let i = 0; i < steps; i++) this.substep(span / steps, speed, scale);
+    for (let i = 0; i < steps; i++) {
+      this.touch?.step(span / steps, (i + 1) / steps);
+      this.substep(span / steps, speed, scale);
+    }
+  }
+
+  /** Wind speed at a place in the space of the tree, as the branches there feel it. */
+  windAt(x: number, y: number, z: number): number {
+    return this.air ? this.air(x, y, z) : this.breeze(x, y, z, 1);
+  }
+
+  /** Gusts sweep across the crown, with eddies carried along by the flow. */
+  private breeze(x: number, y: number, z: number, calm: number): number {
+    const { direction, history } = this;
+    const wx = direction[0];
+    const wz = direction[2];
+    const along = x * wx + z * wz;
+    const across = z * wx - x * wz;
+    const delay = Math.min(HISTORY - 2, Math.max(0, (along + 9) * this.lag));
+    const whole = Math.floor(delay);
+    const a = history[(this.head - whole + HISTORY) % HISTORY];
+    const b = history[(this.head - whole - 1 + HISTORY) % HISTORY];
+    const base = a + (b - a) * (delay - whole);
+    const run = along - this.travel;
+    const eddy =
+      Math.sin(run * 0.52 + across * 0.31 + y * 0.2) * 0.55 +
+      Math.sin(run * 1.13 - across * 0.83 + y * 0.47 + 1.3) * 0.35 * calm +
+      Math.sin(run * 2.61 + across * 1.7 - y * 1.1 + 4.1) * 0.3 * calm;
+    const height = 0.55 + 0.45 * Math.min(1, y / 9);
+    return Math.max(0, base * height * (1 + eddy * 0.42));
   }
 
   private substep(h: number, speed: number, scale: number): void {
@@ -148,8 +196,8 @@ export class SwaySolver {
     this.flow += (0.55 + speed * 0.052) * h;
     const wx = direction[0];
     const wz = direction[2];
-    const travel = this.travel;
-    const lag = 1 / (Math.max(5, speed) * HISTORY_STEP);
+    this.lag = 1 / (Math.max(5, speed) * HISTORY_STEP);
+    const air = this.air ? this.felt : null;
 
     for (let j = 1; j < rig.jointCount; j++) {
       const p = rig.parent[j];
@@ -161,24 +209,7 @@ export class SwaySolver {
       const qz = current[pq + 2];
       const qw = current[pq + 3];
 
-      // Gusts sweep across the crown, with eddies carried along by the flow.
-      const x = rig.rest[j3];
-      const y = rig.rest[j3 + 1];
-      const z = rig.rest[j3 + 2];
-      const along = x * wx + z * wz;
-      const across = z * wx - x * wz;
-      const delay = Math.min(HISTORY - 2, Math.max(0, (along + 9) * lag));
-      const whole = Math.floor(delay);
-      const a = history[(this.head - whole + HISTORY) % HISTORY];
-      const b = history[(this.head - whole - 1 + HISTORY) % HISTORY];
-      const base = a + (b - a) * (delay - whole);
-      const run = along - travel;
-      const eddy =
-        Math.sin(run * 0.52 + across * 0.31 + y * 0.2) * 0.55 +
-        Math.sin(run * 1.13 - across * 0.83 + y * 0.47 + 1.3) * 0.35 * this.calm[j] +
-        Math.sin(run * 2.61 + across * 1.7 - y * 1.1 + 4.1) * 0.3 * this.calm[j];
-      const height = 0.55 + 0.45 * Math.min(1, y / 9);
-      const u = Math.max(0, base * height * (1 + eddy * 0.42));
+      const u = air ? air[j] : this.breeze(rig.rest[j3], rig.rest[j3 + 1], rig.rest[j3 + 2], this.calm[j]);
 
       // Lever, bent by the parent and by this joint's own rotation.
       let lx = rig.lever[j3];
@@ -276,6 +307,7 @@ export class SwaySolver {
     const c = joint * 8;
     const q: Quat = [current[c], current[c + 1], current[c + 2], current[c + 3]];
     let p: Vec = [x, y, z];
+    let free = 0;
     if (twig > 0) {
       const t = twig * 4;
       const pivot: Vec = [rig.twigPivot[t], rig.twigPivot[t + 1], rig.twigPivot[t + 2]];
@@ -307,9 +339,21 @@ export class SwaySolver {
           p = [pivot[0] + b[0], pivot[1] + b[1], pivot[2] + b[2]];
         }
       }
+      if (this.touch) {
+        const { turned } = this.touch;
+        const v: Vec = [turned[twig * 4], turned[twig * 4 + 1], turned[twig * 4 + 2]];
+        const by = Math.hypot(...v);
+        if (by > 1e-5) {
+          const b = spin([p[0] - pivot[0], p[1] - pivot[1], p[2] - pivot[2]], [v[0] / by, v[1] / by, v[2] / by], by * s);
+          p = [pivot[0] + b[0], pivot[1] + b[1], pivot[2] + b[2]];
+        }
+        free = Math.min(1, s / PART.root);
+      }
     }
     const r = turn(q, p);
-    return [r[0] + current[c + 4], r[1] + current[c + 5], r[2] + current[c + 6]];
+    const out: Vec = [r[0] + current[c + 4], r[1] + current[c + 5], r[2] + current[c + 6]];
+    if (free > 0) partLeaves(this.touch!.bodies, out, free);
+    return out;
   }
 }
 

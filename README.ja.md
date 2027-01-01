@@ -21,6 +21,8 @@ CanopyForge は MIT ライセンスの JavaScript ライブラリです。樹木
 - **雪。** 雪片は風に流されます。枝に積もった雪は枝をたわませ、突風で振り落とされます。地面の雪は実際に厚みを増し、ゆっくり解けていきます。
 - **雨と水たまり。** 霧雨から豪雨まで調整できます。樹皮、葉、土は濡れて暗くなり、くぼみに水たまりができます。水たまりは木と空を映して波紋を広げ、やがて乾きます。
 - **森。** 育てた数本の木をもとに、1 つのシーンに数百本を描画します。近くの木は複数の詳細度を持つメッシュ、遠くの木は平面の画像で、風・四季・天気はすべての木に作用します。
+- **ゲームとの連動。** キャラクターやボールなど、動く球やカプセルが枝葉を押しのけ、木は自然に元へ戻ります。木、草、パーティクル、物理演算で同じ風を共有できます。
+- **アニメーション付き GLB の書き出し。** ボーン、風のループ、成長、四季を含む木を Unity、Godot、Blender 向けに保存できます。
 - **品質レベル。** `mobile`、`low`、`medium`、`high` で変わるのは描画の細かさだけで、木の形は変わりません。
 - **モバイル。** `mobile` レベルはスマートフォン向けです。デモには、スマートフォンとタブレット専用のタッチ操作レイアウトがあります。
 - **TypeScript と React。** すべての型とオプションに定義と説明があります。React Three Fiber 用コンポーネントは、必要なときだけインポートできます。
@@ -187,6 +189,48 @@ forest.update(dt, camera, time);
 
 詳細度は距離に応じて下がり、三角形の予算内に収まるよう調整されます。そのため 1,000 本でも描画の負荷は 200 本とほぼ同じです。木を育てるには数秒かかります。ページを止めたくない場合は、`forestTrees(options, quality)` が返す木を Worker で育て、結果を同じ順序で `results` として `createForest` に渡してください。
 
+### キャラクターとゲームの風
+
+![低木の中をボールが転がり、その後ろで枝葉が閉じる様子](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/contact.webp)
+
+木や森に触れる物体を渡し、シーン全体で 1 つの風を共有します。
+
+```js
+import { createWind } from "canopyforge";
+
+const player = { start: new THREE.Vector3(0, 0.35, 0), end: new THREE.Vector3(0, 1.45, 0), radius: 0.35 }; // ゲーム側で動かす
+const ball = { center: mesh.position, radius: 0.4 }; // メッシュに追従
+forest.addColliders([player, ball]);
+tree.push([0, 2, 0.5], [0, 0, -40]); // 打撃：位置と力積（N·s）
+
+const wind = createWind({ direction: [1, 0, 0.3], strength: 5, gustiness: 0.4 });
+tree.setWind(wind);
+forest.setWind(wind);
+wind.gust({ peak: 18, length: 3 }); // シーンを通り抜ける突風
+
+// アニメーションループ内：
+wind.update(dt); // 木より先に
+const { x, z } = wind.sample(mesh.position); // その場所の風（m/s）
+```
+
+低木や細い枝はすぐによけ、太い枝は持ちこたえます。`wind.sample` は、その場所の木を曲げているものと同じ突風と渦を、現在または数秒先について返します。`windShader(wind)` は同じ風をシェーダーで使えるようにし、草や旗に向いています。森では、メッシュとして描かれる近さの木だけが反応します。キャラクターを止める機能はないので、物理エンジンに任せてください。React では `<Collider>` と `useWind` を使います。詳しくは[インタラクションガイド](https://dodosann2024.github.io/canopyforge/docs/guide/interaction)（英語）をご覧ください。
+
+### Unity、Godot、Blender
+
+![季節ごとに書き出した同じカエデを Godot で表示](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/godot.jpg)
+
+`canopyforge/glb` は、スケルトンとアニメーションクリップを持つ木を 1 つのファイルに書き出します。
+
+```js
+import { exportTreeGlb, SEASONS } from "canopyforge/glb";
+
+const file = await exportTreeGlb(tree.result, { growth: true, variants: SEASONS }); // Sway、Grow、四季
+```
+
+風のクリップ `Sway` は継ぎ目なくループし、`Grow` は苗木から成木まで成長します。四季はマテリアルバリアントとして入りますが、Godot はこれを読み込まないため、Godot 用には `year: SEASONS.autumn` のように季節ごとに 1 ファイルずつ書き出してください。ファイルは Khronos の glTF バリデーターに合格し、Three.js、Godot 4.8、Blender 5.2 で確認していますが、Unity では未確認です。各ソフトでの読み込み方は[書き出しガイド](https://dodosann2024.github.io/canopyforge/docs/guide/export)（英語）にあります。
+
+コライダー、共有の風、`canopyforge/glb` は 0.1.1 より後に追加されました。次のリリースまでは、上記の方法で GitHub からインストールしてください。
+
 ### React Three Fiber
 
 `canopyforge/r3f` には React Three Fiber 8 と 9 用のコンポーネントがあります。更新と後片付けは自動で行われます。
@@ -216,6 +260,8 @@ React と Fiber は任意の peer dependency で、コアライブラリでは�
 | 1 本の木 | 樹種、風、成長の再生 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/basic-tree?file=main.js) · [ソース](examples/basic-tree) |
 | 森 | 混ざった樹種、一年の時期、影 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/forest?file=main.js) · [ソース](examples/forest) |
 | 四季と天気 | 一年の再生、雨、水たまり、雪 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/weather-seasons?file=main.js) · [ソース](examples/weather-seasons) |
+| キャラクターと風 | 低木の中のキャラクター、同じ風に揺れる草と種、突風 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/interaction?file=main.js) · [ソース](examples/interaction) |
+| アニメーション付き GLB | 書き出し、四季、成長、ダウンロード | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/animated-glb?file=main.js) · [ソース](examples/animated-glb) |
 | React Three Fiber | 木、森、天気をコンポーネントで使用 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/react-three-fiber?file=App.jsx) · [ソース](examples/react-three-fiber) |
 
 StackBlitz が「Cloning repo from GitHub」のまま進まない場合は、ページを再読み込みしてください。
@@ -306,6 +352,18 @@ console.log(result.height, result.nodeCount);
 
 `weather.add(forest)` は 1 本の木と同じように使えます。地面は水平で、高さ 0 である必要があります。
 
+### インタラクションと書き出し
+
+| 呼び出し | 説明 |
+| --- | --- |
+| `tree.addColliders(list)`<br>`tree.removeColliders(list)` | 枝葉を押しのける球 `{ center, radius }` とカプセル `{ start, end, radius }` を登録します。`update` のたびに読み取られます。`Forest` にもあります。 |
+| `tree.push(point, impulse, radius)` | 指定した場所の近くにあるものをはじきます。`impulse` の単位はニュートン秒です。`Forest` にもあります。 |
+| `createWind({ direction, strength, gustiness, curve })` | シーン全体で共有する風です。`setWind` に渡し、木を更新する前に `wind.update(dt)` を呼び出します。 |
+| `wind.set(options)`<br>`wind.gust({ peak, length, delay })` | 風向き、強さ、変動の大きさを変更します。シーンを通り抜ける突風を 1 つ送ります。 |
+| `wind.sample(position, time)` | ある場所と時刻の風の速度ベクトル（m/s）。`tree.sampleWind` と `forest.sampleWind` は、それぞれ自身の風を返します。 |
+| `windShader(wind)` | 同じ風の GLSL コード。独自のマテリアルで使えます。 |
+| `exportTreeGlb(result, options)` | アニメーション付き `.glb` ファイルのバイト列を返します。オプションは `quality`、`sway`、`growth`、`year`、`variants`、`bones`、`bark` です。 |
+
 ## 品質レベル
 
 三角形数と葉の枚数は、既定の樹齢 40 年のスズカケノキの値です。その他の列は上限を示します。
@@ -334,6 +392,7 @@ console.log(result.height, result.nodeCount);
 
 - **Weather**（天気）パネルには、四季、一年の時期を選ぶスライダー、雨、雪があります。[`?panel=weather`](https://dodosann2024.github.io/canopyforge/?panel=weather) で直接開けます。
 - 画面上部の**森**（Forest）スイッチで、50〜1,000 本の木と、フレームレート、三角形数、ドローコール数を表示できます。[`?forest=500`](https://dodosann2024.github.io/canopyforge/?forest=500) で直接開けます。
+- **触る**（Touch）を選ぶとボールが現れ、ドラッグするか W、A、S、D キーで葉の中を動かせます。枝をクリックまたはタップすると押せます。ファイルメニューからアニメーション付き GLB を書き出せます。
 - タッチ画面では、1 本指で回転、2 本指でズームと平行移動ができます。既定の品質は、スマートフォンが `mobile`、タブレットが `low`、その他の端末が `medium` です。`?quality=high` のように URL で指定することもできます。
 - デモでは、設定を `.canopy` ファイルに保存したり、静止状態の木を GLB で書き出したりできます。どちらもデモの機能で、ライブラリの API には含まれません。
 

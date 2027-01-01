@@ -10,6 +10,7 @@ const PATHS: Record<string, string> = {
   frame: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5",
   grid: "M4 4h16v16H4zM4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16",
   ruler: "M12 3v18M8 3h8M8 21h8M10 9h4M10 15h4",
+  touch: "M10 4.500a5.500 5.500 0 1 0 0 11 5.500 5.500 0 0 0 0-11M17.500 7c1.700 1.300 1.700 4.700 0 6M20 5c3 2.700 3 7.300 0 10M4 20h16",
   menu: "M4 7h16M4 12h16M4 17h16",
   sliders: "M4 7h9M17 7h3M4 17h3M11 17h9M13 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M7 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0",
   close: "M6 6l12 12M18 6 6 18",
