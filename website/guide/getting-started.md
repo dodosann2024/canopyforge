@@ -8,12 +8,14 @@ npm install canopyforge three
 
 `three` has to be 0.160 or newer. The package is ESM only and brings its own TypeScript declarations.
 
-::: warning Newer than 0.1.1
-`createForest`, the eight newer species, the React components, colliders, the shared wind and the animated GLB export are not in version 0.1.1 on npm. Until the next release, install the current state from GitHub. This builds the library during installation:
+::: tip Version 0.2.0
+This documentation describes version 0.2.0. If [npm](https://www.npmjs.com/package/canopyforge) still shows an older version, install from GitHub. This builds the library during installation:
 
 ```bash
 npm install github:dodosann2024/canopyforge three
 ```
+
+The [changelog](https://github.com/dodosann2024/canopyforge/blob/main/CHANGELOG.md) lists what each version added.
 :::
 
 | Import | Contents | Needs |
