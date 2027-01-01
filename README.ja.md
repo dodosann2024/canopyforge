@@ -16,12 +16,12 @@ CanopyForge は MIT ライセンスの JavaScript ライブラリです。樹木
 
 - **成長。** 芽が光を奪い合い、日陰の枝は枯れ落ち、幹や枝は年々太くなります。シードとパラメーターが同じなら、必ず同じ木になります。オークやカエデから、サクラ、ヤシ、トウヒ、低木まで、13 種のプリセットを用意しています。
 - **風。** 幹、大枝、枝はバネで揺れ、小枝は弧を描いてしなり、葉は一枚ずつ葉柄を軸にはためきます。一定の風を設定することも、突風を並べたタイムラインを再生することもできます。
-- **四季と葉の一生。** 葉にはそれぞれ固有の時期があり、芽吹き、開き、育ち、黄・橙・赤に色づき、乾いて落ちます。一年のどの時点でも止められ、一年を通して再生することもできます。マツは常緑のままです。
+- **四季と葉の一生。** 葉にはそれぞれ固有の時期があり、芽吹き、開き、育ち、黄・橙・赤に色づき、乾いて落ちます。一年のどの時点でも止められ、一年を通して再生することもできます。常緑樹は一年中、葉を落としません。
 - **落ち葉。** 葉はついていた場所から離れ、風に舞いながら流され、地面に降り積もります。強い突風が吹くと早く散ります。
 - **雪。** 雪片は風に流されます。枝に積もった雪は枝をたわませ、突風で振り落とされます。地面の雪は実際に厚みを増し、ゆっくり解けていきます。
 - **雨と水たまり。** 霧雨から豪雨まで調整できます。樹皮、葉、土は濡れて暗くなり、くぼみに水たまりができます。水たまりは木と空を映して波紋を広げ、やがて乾きます。
 - **森。** 育てた数本の木をもとに、1 つのシーンに数百本を描画します。近くの木は複数の詳細度を持つメッシュ、遠くの木は平面の画像で、風・四季・天気はすべての木に作用します。
-- **ゲームとの連動。** キャラクターやボールなど、動く球やカプセルが枝葉を押しのけ、木は自然に元へ戻ります。木、草、パーティクル、物理演算で同じ風を共有できます。
+- **ゲームでのインタラクション。** キャラクターやボールなど、動く球やカプセルが枝葉を押しのけ、木は自然に元へ戻ります。木、草、パーティクル、物理演算で同じ風を共有できます。
 - **アニメーション付き GLB の書き出し。** ボーン、風のループ、成長、四季を含む木を Unity、Godot、Blender 向けに保存できます。
 - **品質レベル。** `mobile`、`low`、`medium`、`high` で変わるのは描画の細かさだけで、木の形は変わりません。
 - **モバイル。** `mobile` レベルはスマートフォン向けです。デモには、スマートフォンとタブレット専用のタッチ操作レイアウトがあります。
@@ -67,6 +67,8 @@ npm install github:dodosann2024/canopyforge three
 ```
 
 `three` は peer dependency です（0.160 以降。開発では 0.188 を使用）。ESM 形式のみで、TypeScript の型定義を同梱しています。
+
+このページはバージョン 0.2.0 について説明しています。上部のバッジに古いバージョンが表示されている場合は、GitHub からインストールしてください。各バージョンの変更点は[変更履歴](CHANGELOG.md)（英語）にあります。
 
 ## クイックスタート
 
@@ -144,22 +146,22 @@ renderer.render(scene, camera);
 ```js
 const cherry = createTree({ species: "cherry", quality: "medium" });
 scene.add(cherry.object);
-cherry.setYear(0.28); // 満開、4 月 12 日ごろ
+cherry.setYear(0.28); // 満開、4 月 13 日ごろ
 ```
 
 | `species` | 木 | 特徴 |
 | --- | --- | --- |
 | `"cherry"` | サクラ | 4 月、葉より先にピンクの花が咲き、やがて花びらが散ります。秋はオレンジ色になります。 |
 | `"maple"` | カエデ | 広く密な樹冠。10 月（`setYear(0.79)`）には鮮やかなオレンジと赤に染まります。 |
-| `"silverBirch"` | シラカバ | 白い樹皮と細い小枝をもつ、ほっそりした木。秋は黄色になります。 |
+| `"silverBirch"` | シラカバ | 白い樹皮と細い小枝を持つ、ほっそりした木。秋は黄色になります。 |
 | `"weepingWillow"` | シダレヤナギ | 長い枝が地面近くまで垂れ、風に揺れます。 |
 | `"spruce"` | トウヒ | 地面まで円錐形の樹冠が続く針葉樹。常緑です。 |
 | `"palm"` | ヤシ | 枝のない 1 本の幹の先に、羽状の大きな葉が広がります。常緑です。 |
 | `"shrub"` | 低木 | 高さ約 2 m のゆったりした茂み。冬は葉を落とします。 |
 | `"boxwood"` | ツゲ | 高さ約 1 m の低く密な茂み。常緑です。 |
-| `"sycamore"`, `"oak"`, `"pine"`, `"birch"`, `"willow"` | スズカケノキ、オーク、マツ、カバノキ、ヤナギ | 最初からある 5 種で、変更はありません。このマツは傘形の樹冠で、カバノキとヤナギは樹冠がまばらです。典型的な樹形には `spruce`、`silverBirch`、`weepingWillow` を使ってください。 |
+| `"sycamore"`, `"oak"`, `"pine"`, `"birch"`, `"willow"` | スズカケノキ、オーク、マツ、カバノキ、ヤナギ | 最初に用意された 5 種です。このマツは傘形の樹冠で、カバノキとヤナギは樹冠がまばらです。典型的な樹形には `spruce`、`silverBirch`、`weepingWillow` を使ってください。 |
 
-最初の 8 種は 0.1.1 より後に追加されました。次のリリースまでは、上記の方法で GitHub からインストールしてください。トウヒ、ヤシ、シラカバと 2 種の低木は独自の規則で成長し、一部のパラメーターを無視します。効果があるかどうかは `paramApplies(species, key)` で確認できます。
+トウヒ、ヤシ、シラカバと 2 種の低木は独自の規則で成長し、一部のパラメーターを無視します。効果があるかどうかは `paramApplies(species, key)` で確認できます。
 
 ### 森
 
@@ -185,15 +187,13 @@ forest.aimShadow(sun, camera); // 任意：カメラ付近のくっきりした�
 forest.update(dt, camera, time);
 ```
 
-`createForest` は 0.1.1 より後に追加されました。次のリリースまでは、上記の方法で GitHub からインストールしてください。
+詳細度は距離に応じて下がり、三角形の数が上限に収まるよう調整されます。そのため 1,000 本でも描画の負荷は 200 本とほぼ同じです。木を育てるには数秒かかります。ページを止めたくない場合は、`forestTrees(options, quality)` が返す木を Worker で育て、結果を同じ順序で `results` として `createForest` に渡してください。
 
-詳細度は距離に応じて下がり、三角形の予算内に収まるよう調整されます。そのため 1,000 本でも描画の負荷は 200 本とほぼ同じです。木を育てるには数秒かかります。ページを止めたくない場合は、`forestTrees(options, quality)` が返す木を Worker で育て、結果を同じ順序で `results` として `createForest` に渡してください。
-
-### キャラクターとゲームの風
+### キャラクターとゲーム内の風
 
 ![低木の中をボールが転がり、その後ろで枝葉が閉じる様子](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/contact.webp)
 
-木や森に触れる物体を渡し、シーン全体で 1 つの風を共有します。
+木や森に触れさせたい物体を登録し、シーン全体で 1 つの風を共有します。
 
 ```js
 import { createWind } from "canopyforge";
@@ -206,14 +206,14 @@ tree.push([0, 2, 0.5], [0, 0, -40]); // 打撃：位置と力積（N·s）
 const wind = createWind({ direction: [1, 0, 0.3], strength: 5, gustiness: 0.4 });
 tree.setWind(wind);
 forest.setWind(wind);
-wind.gust({ peak: 18, length: 3 }); // シーンを通り抜ける突風
+wind.gust({ peak: 18, length: 3 }); // いつでも呼び出せます
 
 // アニメーションループ内：
 wind.update(dt); // 木より先に
 const { x, z } = wind.sample(mesh.position); // その場所の風（m/s）
 ```
 
-低木や細い枝はすぐによけ、太い枝は持ちこたえます。`wind.sample` は、その場所の木を曲げているものと同じ突風と渦を、現在または数秒先について返します。`windShader(wind)` は同じ風をシェーダーで使えるようにし、草や旗に向いています。森では、メッシュとして描かれる近さの木だけが反応します。キャラクターを止める機能はないので、物理エンジンに任せてください。React では `<Collider>` と `useWind` を使います。詳しくは[インタラクションガイド](https://dodosann2024.github.io/canopyforge/docs/guide/interaction)（英語）をご覧ください。
+低木や小枝はすぐによけ、太い枝は持ちこたえます。`wind.sample` は、その場所の木を曲げているものと同じ突風と渦を、現在または数秒先について返します。`windShader(wind)` は同じ風をシェーダーで使えるようにし、草や旗に向いています。森では、メッシュとして描かれる近さの木だけが反応します。キャラクターを止める機能はないので、物理エンジンに任せてください。React では `<Collider>` と `useWind` を使います。詳しくは[インタラクションガイド](https://dodosann2024.github.io/canopyforge/docs/guide/interaction)（英語）をご覧ください。
 
 ### Unity、Godot、Blender
 
@@ -228,8 +228,6 @@ const file = await exportTreeGlb(tree.result, { growth: true, variants: SEASONS 
 ```
 
 風のクリップ `Sway` は継ぎ目なくループし、`Grow` は苗木から成木まで成長します。四季はマテリアルバリアントとして入りますが、Godot はこれを読み込まないため、Godot 用には `year: SEASONS.autumn` のように季節ごとに 1 ファイルずつ書き出してください。ファイルは Khronos の glTF バリデーターに合格し、Three.js、Godot 4.8、Blender 5.2 で確認していますが、Unity では未確認です。各ソフトでの読み込み方は[書き出しガイド](https://dodosann2024.github.io/canopyforge/docs/guide/export)（英語）にあります。
-
-コライダー、共有の風、`canopyforge/glb` は 0.1.1 より後に追加されました。次のリリースまでは、上記の方法で GitHub からインストールしてください。
 
 ### React Three Fiber
 
@@ -249,7 +247,7 @@ import { Forest, Tree, Weather } from "canopyforge/r3f";
 </Canvas>
 ```
 
-React と Fiber は任意の peer dependency で、コアライブラリでは使用しません。フックの `useTree`、`useForest`、`useWeather` もあります。詳しくは [React ガイド](https://dodosann2024.github.io/canopyforge/docs/guide/react)（英語）をご覧ください。このエントリーは 0.1.1 より後に追加されました。次のリリースまでは、上記の方法で GitHub からインストールしてください。
+React と Fiber は任意の peer dependency で、コアライブラリでは使用しません。フックの `useTree`、`useForest`、`useWeather` もあります。詳しくは [React ガイド](https://dodosann2024.github.io/canopyforge/docs/guide/react)（英語）をご覧ください。
 
 ### サンプル
 
@@ -258,9 +256,9 @@ React と Fiber は任意の peer dependency で、コアライブラリでは�
 | サンプル | 内容 | 開く |
 | --- | --- | --- |
 | 1 本の木 | 樹種、風、成長の再生 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/basic-tree?file=main.js) · [ソース](examples/basic-tree) |
-| 森 | 混ざった樹種、一年の時期、影 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/forest?file=main.js) · [ソース](examples/forest) |
+| 森 | 複数の樹種の混在、一年の時点、影 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/forest?file=main.js) · [ソース](examples/forest) |
 | 四季と天気 | 一年の再生、雨、水たまり、雪 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/weather-seasons?file=main.js) · [ソース](examples/weather-seasons) |
-| キャラクターと風 | 低木の中のキャラクター、同じ風に揺れる草と種、突風 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/interaction?file=main.js) · [ソース](examples/interaction) |
+| キャラクターと風 | 低木の中のキャラクター、同じ風に揺れる草と舞う種子、突風 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/interaction?file=main.js) · [ソース](examples/interaction) |
 | アニメーション付き GLB | 書き出し、四季、成長、ダウンロード | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/animated-glb?file=main.js) · [ソース](examples/animated-glb) |
 | React Three Fiber | 木、森、天気をコンポーネントで使用 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/react-three-fiber?file=App.jsx) · [ソース](examples/react-three-fiber) |
 
@@ -288,7 +286,7 @@ console.log(result.height, result.nodeCount);
 | `growTree(params)` | 木を育て、枝の骨格、葉のつく枝先、年ごとの高さ、範囲をフラットな型付き配列で返します。 |
 | `sampleGrowth(result, year)` | 成長途中の任意の時点における節点の位置、半径、樹高を返します。`year` には小数も指定できます。 |
 | `defaultParams(species)` | 樹種のプリセットを返します。すべての樹種は `SPECIES_IDS` にあります。 |
-| `paramApplies(species, key)` | 成長パラメーターがその樹種に効果をもつかどうかを返します。 |
+| `paramApplies(species, key)` | 成長パラメーターがその樹種に効果を持つかどうかを返します。 |
 
 成長モデルは、Palubicki らの論文（2009 年）に基づく拡張 Borchert-Honda モデルです。樹冠の形、葉のかたまり、葉のない内側の枝は、あらかじめ決めた輪郭ではなく、光の奪い合いから生まれます。
 
@@ -342,13 +340,13 @@ console.log(result.height, result.nodeCount);
 | 呼び出し | 説明 |
 | --- | --- |
 | `createForest(options)` | `Forest` を返します。`count`、`area`、`spacing`、`species`、`variants`、`scale`、`seed`、`quality` のほか、起伏のある地面には `height(x, z)`、道や空き地には `keep(x, z)` と `clearings`、正確な位置の指定には `placements`、さらに `results` を渡せます。`species` の各項目には `age`、`variants`、`scale`、`params` も指定できます。 |
-| `forest.object`<br>`forest.update(dt, camera, time)` | シーンに追加する `THREE.Group`。`update` は視野外の木を除き、詳細度を選び、風と季節を進めます。毎フレーム 1 回呼び出します。 |
+| `forest.object`<br>`forest.update(dt, camera, time)` | シーンに追加する `THREE.Group`。`update` は視野外の木を除き、詳細度を選び、風と四季を進めます。毎フレーム 1 回呼び出します。 |
 | `forest.scatter(options)` | 本数や広さを変えるなどして、木を配置し直します。木を育て直さないので高速です。 |
-| `forest.setWind(options)`<br>`forest.setSeason(0..1)`<br>`forest.setYear(0..1)`<br>`forest.playYear(seconds, { from, loop })` | `Tree` と同じように使えます。突風は森の中を順に通り抜け、季節の進み方は木ごとに数日ずれます。葉が落ちるのは、1 年の中の時点を設定している間だけです。 |
+| `forest.setWind(options)`<br>`forest.setSeason(0..1)`<br>`forest.setYear(0..1)`<br>`forest.playYear(seconds, { from, loop })` | `Tree` と同じように使えます。突風は森の中を順に通り抜け、季節の進み方は木ごとに数日ずれます。葉が落ちるのは、一年の時点を設定している間だけです。 |
 | `forest.aimShadow(light, camera)` | 平行光源の影をカメラに合わせて動かします。遠くの木の下にも柔らかい影が残ります。`update` の前に呼び出してください。 |
 | `forest.prepare(renderer)` | 遠くの木に使う画像を、開始時に 1 フレームに 1 枚ずつではなく、すぐに描画します。 |
 | `forestTrees(options, quality)` | この設定で育てる必要のある木を `{ params }` の形で返します。`canopyforge/core` にもあります。 |
-| `forest.getStats()`<br>`forest.dispose()` | 視野内の木、メッシュ、画像、三角形、ドローコールの数を返します。すべてのリソースを解放します。 |
+| `forest.getStats()`<br>`forest.dispose()` | 視野内の木、メッシュ、画像、三角形、ドローコールの数を返します。後者はすべてのリソースを解放します。 |
 
 `weather.add(forest)` は 1 本の木と同じように使えます。地面は水平で、高さ 0 である必要があります。
 
@@ -359,8 +357,8 @@ console.log(result.height, result.nodeCount);
 | `tree.addColliders(list)`<br>`tree.removeColliders(list)` | 枝葉を押しのける球 `{ center, radius }` とカプセル `{ start, end, radius }` を登録します。`update` のたびに読み取られます。`Forest` にもあります。 |
 | `tree.push(point, impulse, radius)` | 指定した場所の近くにあるものをはじきます。`impulse` の単位はニュートン秒です。`Forest` にもあります。 |
 | `createWind({ direction, strength, gustiness, curve })` | シーン全体で共有する風です。`setWind` に渡し、木を更新する前に `wind.update(dt)` を呼び出します。 |
-| `wind.set(options)`<br>`wind.gust({ peak, length, delay })` | 風向き、強さ、変動の大きさを変更します。シーンを通り抜ける突風を 1 つ送ります。 |
-| `wind.sample(position, time)` | ある場所と時刻の風の速度ベクトル（m/s）。`tree.sampleWind` と `forest.sampleWind` は、それぞれ自身の風を返します。 |
+| `wind.set(options)`<br>`wind.gust({ peak, length, delay })` | 風向き、強さ、変動の大きさを変更します。後者はシーンを通り抜ける突風を 1 回起こします。 |
+| `wind.sample(position, time)` | ある場所と時刻の風速ベクトル（m/s）を返します。`tree.sampleWind` と `forest.sampleWind` は、それぞれ自身の風を返します。 |
 | `windShader(wind)` | 同じ風の GLSL コード。独自のマテリアルで使えます。 |
 | `exportTreeGlb(result, options)` | アニメーション付き `.glb` ファイルのバイト列を返します。オプションは `quality`、`sway`、`growth`、`year`、`variants`、`bones`、`bark` です。 |
 
@@ -370,10 +368,10 @@ console.log(result.height, result.nodeCount);
 
 | 品質 | 三角形 | 葉 | 空中の葉 | 雪片 | 雨粒 | 映り込みのサイズ | 用途 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `mobile` | 76 万 | 26 万 | 1,000 | 2,600 | 2,200 | 320 px | スマートフォン |
-| `low` | 145 万 | 43 万 | 3,500 | 6,500 | 5,500 | 448 px | タブレット、性能が控えめな GPU |
-| `medium` | 279 万 | 78 万 | 6,800 | 13,000 | 12,000 | 640 px | デスクトップ（既定） |
-| `high` | 853 万 | 156 万 | 12,000 | 24,000 | 22,000 | 1024 px | 静止画、クローズアップ、高性能 GPU |
+| `mobile` | 76 万 | 25.9 万 | 1,000 | 2,600 | 2,200 | 320 px | スマートフォン |
+| `low` | 150 万 | 43.2 万 | 3,500 | 6,500 | 5,500 | 448 px | タブレット、性能が控えめな GPU |
+| `medium` | 280 万 | 77.8 万 | 6,800 | 13,000 | 12,000 | 640 px | デスクトップ（既定） |
+| `high` | 850 万 | 156 万 | 12,000 | 24,000 | 22,000 | 1024 px | 静止画、クローズアップ、高性能 GPU |
 
 `QUALITY_BUDGET[quality].shadowMap` で推奨シャドウマップサイズを取得できます。照明と影は自分で設定してください。
 
@@ -390,9 +388,9 @@ console.log(result.height, result.nodeCount);
 
 [ライブデモ](https://dodosann2024.github.io/canopyforge/)は小さな樹木エディターです。樹種プリセット、成長の再生、検索できるパラメーターパネル、風のタイムライン、四季、天気を備えています。画面は簡体字中国語で始まり、英語に切り替えられます。
 
-- **Weather**（天気）パネルには、四季、一年の時期を選ぶスライダー、雨、雪があります。[`?panel=weather`](https://dodosann2024.github.io/canopyforge/?panel=weather) で直接開けます。
-- 画面上部の**森**（Forest）スイッチで、50〜1,000 本の木と、フレームレート、三角形数、ドローコール数を表示できます。[`?forest=500`](https://dodosann2024.github.io/canopyforge/?forest=500) で直接開けます。
-- **触る**（Touch）を選ぶとボールが現れ、ドラッグするか W、A、S、D キーで葉の中を動かせます。枝をクリックまたはタップすると押せます。ファイルメニューからアニメーション付き GLB を書き出せます。
+- **Weather**（天気）パネルには、四季、一年の時点を選ぶスライダー、雨、雪があります。[`?panel=weather`](https://dodosann2024.github.io/canopyforge/?panel=weather) で直接開けます。
+- 画面上部の **Forest**（森）スイッチで、50〜1,000 本の木と、フレームレート、三角形数、ドローコール数を表示できます。[`?forest=500`](https://dodosann2024.github.io/canopyforge/?forest=500) で直接開けます。
+- **Touch**（触る）を選ぶとボールが現れ、ドラッグするか W、A、S、D キーで葉の中を動かせます。枝をクリックまたはタップすると押せます。ファイルメニューからアニメーション付き GLB を書き出せます。
 - タッチ画面では、1 本指で回転、2 本指でズームと平行移動ができます。既定の品質は、スマートフォンが `mobile`、タブレットが `low`、その他の端末が `medium` です。`?quality=high` のように URL で指定することもできます。
 - デモでは、設定を `.canopy` ファイルに保存したり、静止状態の木を GLB で書き出したりできます。どちらもデモの機能で、ライブラリの API には含まれません。
 
