@@ -118,7 +118,7 @@ export async function exportTreeGlb(result: GrowResult, options: TreeGlbOptions 
       if (pixels) bumps ??= writer.texture(await encodePng(paintLeafNormals(twigs, detail.picture / 2), detail.picture / 2, detail.picture / 2, false), "Leaves normal", false);
       if (pixels || variants.length > 0) materials.push({
         name: title,
-        pbrMetallicRoughness: { baseColorTexture: { index: writer.texture(image, title, false) }, metallicFactor: 0, roughnessFactor: 0.65 },
+        pbrMetallicRoughness: { baseColorTexture: { index: writer.texture(image, title, false) }, metallicFactor: 0, roughnessFactor: 0.95 },
         ...(pixels ? { normalTexture: { index: bumps } } : {}),
         alphaMode: "MASK",
         alphaCutoff: 0.4,
