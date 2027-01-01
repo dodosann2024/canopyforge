@@ -15,11 +15,12 @@ const SPREAD = 2.5;
 
 const PETAL: [number, number, number] = [0.78, 0.5, 0.62];
 
-/** What lies below a species: colour of its leaves, and 0 nothing, 1 leaves of the usual colours, 2 of its own, 3 petals in spring as well. */
+/** What lies below a species: colour of its leaves, and 0 nothing, 1 leaves of the usual colours, 2 of its own, 3 petals in spring as well. Without a colour of its own, the first number is 1 for evergreens. */
 export function litterOf(species: SpeciesId): [number, number, number, number] {
-  if (isHardy(species)) return [0, 0, 0, 0];
+  const green = isEvergreen(species) ? 1 : 0;
+  if (isHardy(species)) return [green, 0, 0, 0];
   const { autumn, blossom } = SPECIES[species];
-  if (!autumn) return [0, 0, 0, 1];
+  if (!autumn) return [green, 0, 0, 1];
   const { yellow, orange, red } = autumnPalette(species);
   const t = Math.min(1, Math.max(0, 0.42 + autumn.lean));
   const [a, b, k] = t < 0.5 ? [yellow, orange, t * 2] : [orange, red, t * 2 - 1];
@@ -94,6 +95,12 @@ export class ForestFloor {
         varying float cfOwn;
         ${DITHER}
         float cfHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float cfSmooth(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(cfHash(i), cfHash(i + vec2(1.0, 0.0)), f.x), mix(cfHash(i + vec2(0.0, 1.0)), cfHash(i + 1.0), f.x), f.y);
+        }
         void main() {`,
       );
       shader.fragmentShader = replace(
@@ -129,7 +136,17 @@ export class ForestFloor {
           if (uPetals > uFloor.x) fallen = ${rgb(PETAL)};
           tint = mix(tint, fallen * 0.8 * (1.0 - shadow * 0.7), cover);
         }
-        diffuseColor = vec4(tint, mix(shadow, 1.0, cover) * (1.0 - smoothstep(0.92, 1.0, edge / (cfSun_.z * ${float(SPREAD)}))));
+        float filled = mix(shadow, 1.0, cover);
+        if (uFloor.y > 0.0) {
+          // Crowns catch snow, above all those with needles. Below them it lies thin, and the ground shows through.
+          float green = cfLitter.w < 1.5 ? cfLitter.x : 0.0;
+          float ragged = cfSmooth(cfWorld * 0.9) * 0.6 + cfSmooth(cfWorld * 3.1 + 7.0) * 0.4;
+          float thin = (1.0 - smoothstep(0.1, mix(0.55, 1.05, green), reach + (ragged - 0.5) * 0.5)) * mix(0.5, 0.95, green) * smoothstep(0.0, 0.2, uFloor.y) * (1.0 - 0.4 * uFloor.y);
+          thin *= 0.45 + 0.55 * smoothstep(0.3, 0.75, cfSmooth(cfWorld * 5.3) * 0.5 + ragged * 0.5);
+          tint = mix(tint, vec3(0.105, 0.082, 0.06), thin / max(1e-3, thin + filled));
+          filled = 1.0 - (1.0 - filled) * (1.0 - thin);
+        }
+        diffuseColor = vec4(tint, filled * (1.0 - smoothstep(0.92, 1.0, edge / (cfSun_.z * ${float(SPREAD)}))));
         if (diffuseColor.a < 0.004) discard;`,
       );
     };

@@ -116,7 +116,7 @@ export class TreeCover {
     const lumps = Math.max(1, Math.round(mass * clumps.options.capacity * 0.016));
     for (let n = 0; n < lumps; n++) {
       const p = this.nodeAt(joint);
-      if (p) clumps.add(p[0], p[1], p[2], rng.range(0.018, 0.055) * (0.7 + amount * 0.6), rng.signed() * 0.4, rng.range(-0.6, 0.2), rng.signed() * 0.4);
+      if (p) clumps.add(p[0], p[1], p[2], rng.range(0.02, 0.085) * (0.7 + amount * 0.6), rng.signed() * 0.4, rng.range(-0.6, 0.2), rng.signed() * 0.4);
     }
     const clouds = Math.max(1, Math.round(mass * puffs.options.capacity * 0.014));
     for (let n = 0; n < clouds; n++) {
@@ -214,9 +214,12 @@ class DebrisMesh {
           vec3 color = uLight;
           float a;
           #ifdef CF_CLUMP
-            float lump = r + (cfNoise(vUv * 2.6 + vInfo.y * 50.0) - 0.5) * 0.75;
-            a = (1.0 - smoothstep(0.62, 0.8, lump)) * vInfo.z;
-            color *= 0.78 + 0.22 * smoothstep(-0.6, 0.6, vUv.y);
+            // Loose snow: a firm core that crumbles into powder at its rim, darker below.
+            vec2 seed = vUv + vInfo.y * 50.0;
+            float lump = r * (1.25 + 0.5 * cfNoise(seed * 1.3)) + (cfNoise(seed * 3.1) - 0.5) * 0.42 + (cfNoise(seed * 9.0) - 0.5) * 0.22;
+            a = (1.0 - smoothstep(0.34, 0.95, lump)) * vInfo.z;
+            a *= a * (3.0 - 2.0 * a);
+            color *= 0.74 + 0.26 * smoothstep(-0.55, 0.5, vUv.y + (cfNoise(seed * 3.1) - 0.5) * 0.7);
           #elif defined(CF_PUFF)
             float cloud = cfNoise(vUv * 2.1 + vInfo.y * 40.0) * 0.6 + cfNoise(vUv * 5.3 + vInfo.y * 90.0) * 0.4;
             a = smoothstep(0.95, 0.0, r + (cloud - 0.5) * 1.1) * (0.35 + cloud * 0.5) * 0.42;

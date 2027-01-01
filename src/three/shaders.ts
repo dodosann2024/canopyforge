@@ -205,8 +205,11 @@ void cfVertex(bool before, out vec3 p, out vec3 n, out vec3 o) {
   // A thick, level limb carries a rounded ridge that bulges over its sides; steep wood holds little.
   vec3 run = cfCentre.xyz - cfFrom.xyz;
   float level = 1.0 - abs(run.y) / max(length(run), 1e-3);
-  float lumps = 0.85 + 0.15 * sin(cfCentre.x * 2.9 + cfCentre.z * 2.3) + 0.06 * sin(cfCentre.x * 6.1 - cfCentre.z * 5.3);
+  // It gathers in soft pillows, not in one even strip.
+  float lumps = 0.8 + 0.3 * sin(cfCentre.x * 2.9 + cfCentre.z * 2.3) * sin(cfCentre.z * 1.7 - cfCentre.x * 1.1 + 0.8) + 0.16 * sin(cfCentre.x * 6.1 - cfCentre.z * 5.3);
   float ridge = min(0.008 + radius * 1.1, 0.2) * lumps * smoothstep(0.15, 0.75, level);
+  // The roots at the foot of a trunk stand in the snow on the ground. They carry no ridge of their own.
+  ridge *= mix(1.0, smoothstep(0.4, 0.9, cfCentre.y), smoothstep(0.04, 0.08, radius));
   float facing = smoothstep(-0.05, 0.75, n.y);
   p.y += cfSnow * thick * ridge * facing;
   p.xz += n.xz * cfSnow * thick * min(0.004 + radius * 0.18, 0.035) * smoothstep(-0.25, 0.35, n.y) * smoothstep(0.15, 0.75, level);
@@ -546,9 +549,12 @@ export const WOOD_WEATHER = /* glsl */ `
   float thin = 1.0 - smoothstep(0.004, 0.03, cfVar.y);
   // Nothing sticks to the upright trunk, however uneven its bark is.
   float edge = mix(0.42 + 0.26 * smoothstep(0.12, 0.3, cfVar.y), 0.3, thin) + (grain - 0.35) * 0.55 * (1.0 - thin);
+  // Bark shows where a root leaves the trunk, and the snow frays out there.
+  float foot = smoothstep(0.04, 0.08, cfVar.y) * smoothstep(0.03, 0.2, cfVar.z) * smoothstep(0.9, 0.5, cfVar.z);
+  edge += foot * (0.34 + (grain - 0.35) * 0.9);
   cfWhite = smoothstep(edge - 0.12, edge + 0.14, up + (cfSnow - 0.6) * 0.5) * smoothstep(0.02, 0.3, cfSnow);
-  // Roots that run out along the ground end up under the snow.
-  cfWhite = max(cfWhite, smoothstep(0.05, 0.35, cfSnow) * smoothstep(0.2, 0.09, cfVar.y) * smoothstep(0.3, 0.14, cfVar.z));
+  // Where a root dips into the snow on the ground, both run into each other.
+  cfWhite = max(cfWhite, smoothstep(0.05, 0.35, cfSnow) * smoothstep(0.2, 0.09, cfVar.y) * smoothstep(0.15, 0.03, cfVar.z + (grain - 0.35) * 0.12));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.85, 0.93), cfWhite);
   roughnessFactor = mix(roughnessFactor, 0.75, cfWhite);
   normal = normalize(mix(normal, nonPerturbedNormal, cfWhite * 0.85));
