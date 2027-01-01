@@ -2,8 +2,8 @@
 import { Canvas } from "@react-three/fiber";
 import { useRef } from "react";
 import type * as THREE from "three";
-import type { Forest as ForestInstance, GrowResult, Tree as TreeInstance, Weather as WeatherInstance } from "canopyforge";
-import { Forest, Tree, useForest, useTree, useWeather, Weather, type ForestProps, type TreeProps, type WeatherProps } from "canopyforge/r3f";
+import type { Wind, Forest as ForestInstance, GrowResult, Tree as TreeInstance, Weather as WeatherInstance } from "canopyforge";
+import { Collider, Forest, Tree, useForest, useTree, useWeather, useWind, Weather, type ForestProps, type TreeProps, type WeatherProps } from "canopyforge/r3f";
 
 const height = (x: number, z: number): number => x * z * 0.01;
 
@@ -11,8 +11,14 @@ function Own({ result }: { result: GrowResult }) {
   const tree: TreeInstance | null = useTree({ result, quality: "low", wind: 4 });
   const forest: ForestInstance | null = useForest({ count: 20, height });
   const weather: WeatherInstance | null = useWeather();
+  const wind: Wind = useWind({ strength: 6, gustiness: 0.4, height });
   return (
     <>
+      <Tree wind={wind} />
+      <Forest wind={wind} />
+      <Collider radius={0.35} height={1.8} force={400} position={[0, 0.9, 0]}>
+        <mesh />
+      </Collider>
       {tree && <primitive object={tree.object} visible={!weather?.idle} />}
       {forest && <primitive object={forest.object} />}
     </>
@@ -44,6 +50,8 @@ export function Scene({ result }: { result: GrowResult }) {
       <Tree species="baobab" />
       {/* @ts-expect-error year is a number */}
       <Forest year="autumn" />
+      {/* @ts-expect-error a collider has no width */}
+      <Collider width={2} />
       {/* @ts-expect-error rain is a number */}
       <Weather rain />
     </Canvas>

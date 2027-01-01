@@ -4,5 +4,8 @@ export { Forest, useForest } from "./forest";
 export type { ForestProps, UseForestOptions } from "./forest";
 export { useWeather, Weather } from "./weather";
 export type { Ground, WeatherProps } from "./weather";
+export { Collider } from "./contact";
+export type { ColliderProps } from "./contact";
+export { useWind } from "./wind";
 export type { ClimateProps } from "./seasons";
 export type { PlacementProps, Refable } from "./support";

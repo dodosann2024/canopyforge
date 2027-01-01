@@ -1,6 +1,7 @@
 import { useFrame } from "@react-three/fiber";
 import { createElement, forwardRef, useImperativeHandle, useMemo } from "react";
 import { createLeafFall, defaultParams, GROWTH_KEYS, growTree, Tree as TreeInstance, type GrowResult, type LeafFallOptions, type SpeciesId, type TreeParams, type TreeRenderOptions } from "../index";
+import { useTouched } from "./contact";
 import { useClimate, type ClimateProps } from "./seasons";
 import { defined, FRAME, useInstance, useSetting, type PlacementProps } from "./support";
 import { useInWeather } from "./weather";
@@ -47,6 +48,7 @@ export function useTree(options: UseTreeOptions = {}): TreeInstance | null {
   const growth = growthTime === undefined && playGrowth === undefined ? undefined : { growthTime, playGrowth };
   useSetting<TreeInstance, { growthTime?: number; playGrowth?: number }>(live, growth, {}, (it, { growthTime: year, playGrowth: speed }) => (speed ? it.playGrowth(speed) : it.setGrowthTime(year ?? it.result.age)));
   useInWeather(live);
+  useTouched(live);
   useFrame((_, dt) => tree?.update(dt), FRAME.plants);
   return tree;
 }

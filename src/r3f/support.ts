@@ -3,10 +3,11 @@ import { useLayoutEffect, useRef, useState, type DependencyList, type ReactNode,
 import type * as THREE from "three";
 
 /**
- * Order within a frame. Camera controls usually run at -1, then the weather reads the camera,
- * then plants move, and reflections come last. Only positive numbers take over rendering.
+ * Order within a frame. Camera controls usually run at -1, then the wind moves on, the weather reads
+ * the camera, colliders go where their objects are, plants move, and reflections come last. Only
+ * positive numbers take over rendering.
  */
-export const FRAME = { weather: -0.3, plants: -0.2, reflections: -0.1 } as const;
+export const FRAME = { wind: -0.35, weather: -0.3, colliders: -0.25, plants: -0.2, reflections: -0.1 } as const;
 
 /** Where a component stands in the scene. Passed on to the `<group>` around it. */
 export interface PlacementProps {
@@ -61,8 +62,9 @@ export function useInstance<T extends Disposable>(make: () => T, deps: Dependenc
 /**
  * Pass a prop on to an instance whenever its content changes. A prop that was never given is left
  * alone, so the instance can be steered through its ref. One that is taken away goes back to `initial`.
+ * @param key what to compare instead of the content
  */
-export function useSetting<T, V>([instance, alive]: Live<T>, value: V | undefined, initial: V, apply: (instance: T, value: V) => void): void {
+export function useSetting<T, V>([instance, alive]: Live<T>, value: V | undefined, initial: V, apply: (instance: T, value: V) => void, key: unknown = JSON.stringify(value)): void {
   const given = useRef<T | null>(null);
   const invalidate = useThree((state) => state.invalidate);
   useLayoutEffect(() => {
@@ -71,7 +73,7 @@ export function useSetting<T, V>([instance, alive]: Live<T>, value: V | undefine
     given.current = value === undefined ? null : instance;
     apply(instance, value ?? initial);
     invalidate();
-  }, [instance, JSON.stringify(value)]);
+  }, [instance, key]);
 }
 
 /** Fiber would set a property to undefined if it were passed on. */

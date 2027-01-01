@@ -34,8 +34,8 @@ console.log("consumer ok", grown.nodeCount, grown.shoots.count);
   run(`npm install ${["react", "@react-three/fiber", "@types/react", "@types/three", "typescript"].map(version).join(" ")}`);
   writeFileSync(
     join(dir, "use-r3f.mjs"),
-    `import { Tree, Forest, Weather, useTree, useForest, useWeather } from "canopyforge/r3f";
-for (const part of [Tree, Forest, Weather, useTree, useForest, useWeather]) if (!part) throw new Error("React export missing");
+    `import { Collider, Tree, Forest, Weather, useTree, useForest, useWeather, useWind } from "canopyforge/r3f";
+for (const part of [Collider, Tree, Forest, Weather, useTree, useForest, useWeather, useWind]) if (!part) throw new Error("React export missing");
 console.log("React entry ok");
 `,
   );
