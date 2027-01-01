@@ -20,7 +20,7 @@ tree.setYear(null); // back to plain summer
 | 0.79 | Maples are at their reddest |
 | 0.94 | Most deciduous trees are bare |
 
-The same calls work on a forest. There, each tree is a few days early or late. Pines, spruces, palms and boxwood stay green. `yearDate(time)` turns a time of year into month and day.
+The same calls work on a forest. There, each tree is a few days early or late. Pines, spruces, palms, boxwood and the world tree stay green. `yearDate(time)` turns a time of year into month and day.
 
 For autumn colour without a calendar, use `tree.setSeason(0..1)` and `tree.setLeafFall({ enabled: true })`. Both have no effect while a time of year is set.
 

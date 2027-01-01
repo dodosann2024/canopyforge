@@ -2,6 +2,19 @@
 
 Versions follow [semantic versioning](https://semver.org). Before 1.0, a new minor version may change existing behaviour. Such changes are listed under "When you upgrade".
 
+## Unreleased
+
+### When you upgrade
+
+- **`SpeciesId` has 16 members instead of 13.** TypeScript code that handles every species, such as a `Record<SpeciesId, …>`, needs the new ones.
+
+### Added
+
+- **Three monumental trees.** `grandSakura` is a wide, even old cherry. `ancientSakura` is an old cherry with a high dome on one side and a long, low wing on the other. `worldTree` is a 44 m giant with a fluted trunk, buttress roots, hanging vines and aerial roots that swing in the wind. They work with everything the other species do: growth, seasons, snow and rain, contact, forests, animated GLB files and React.
+- **Demo.** The camera frames the giants from below with a person at their roots, and both old cherries open in bloom.
+
+The other 13 species grow and look exactly as in 0.2.0.
+
 ## 0.2.0 — 2027-01-02
 
 ### When you upgrade

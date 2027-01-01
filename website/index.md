@@ -16,7 +16,7 @@ hero:
       link: /guide/examples
 features:
   - title: Grown, not modelled
-    details: Buds compete for light year after year. The same seed always gives the same tree, in 13 species.
+    details: Buds compete for light year after year. The same seed always gives the same tree, in 16 species.
     link: /guide/species
   - title: Forests
     details: Hundreds of trees with levels of detail and a fixed triangle budget.

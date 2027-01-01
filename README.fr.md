@@ -14,7 +14,7 @@ CanopyForge est une bibliothèque JavaScript sous licence MIT. Elle simule la cr
 
 ## Fonctionnalités
 
-- **Croissance.** Les bourgeons se disputent la lumière, les branches trop ombragées dépérissent et le bois s’épaissit chaque année. Une même graine et les mêmes paramètres donnent toujours le même arbre. Des préréglages sont fournis pour 13 espèces, du chêne et de l’érable au cerisier, au palmier, à l’épicéa et aux arbustes.
+- **Croissance.** Les bourgeons se disputent la lumière, les branches trop ombragées dépérissent et le bois s’épaissit chaque année. Une même graine et les mêmes paramètres donnent toujours le même arbre. Des préréglages sont fournis pour 16 espèces, du chêne et de l’érable au cerisier, au palmier, à l’épicéa et aux arbustes.
 - **Vent.** Le tronc, les charpentières et les branches oscillent sur des ressorts, les rameaux se courbent en arc et chaque feuille tremble autour de son pétiole. Réglez un vent constant ou jouez une suite de rafales sur une ligne de temps.
 - **Saisons et cycle de vie des feuilles.** Chaque feuille suit son propre calendrier : elle bourgeonne, se déploie, grandit, vire au jaune, à l’orange ou au rouge, sèche puis tombe. Figez n’importe quel moment de l’année ou laissez l’année défiler. Les espèces à feuillage persistant restent vertes.
 - **Chute des feuilles.** Les feuilles se détachent de l’endroit où elles poussaient, tourbillonnent, dérivent avec le vent et se posent au sol. Les fortes rafales les font tomber plus tôt.
@@ -141,7 +141,7 @@ renderer.render(scene, camera);
 
 ![Les espèces préréglées](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/species.jpg)
 
-Treize préréglages fonctionnent aussi bien dans `createTree` que dans `createForest`, avec le vent, les saisons, la neige et tous les niveaux de détail :
+Seize préréglages fonctionnent aussi bien dans `createTree` que dans `createForest`, avec le vent, les saisons, la neige et tous les niveaux de détail :
 
 ```js
 const cherry = createTree({ species: "cherry", quality: "medium" });
@@ -159,9 +159,14 @@ cherry.setYear(0.28); // en pleine floraison, vers le 13 avril
 | `"palm"` | Palmier | Un seul tronc nu coiffé de grandes palmes. Feuillage persistant. |
 | `"shrub"` | Arbuste | Buisson peu dense d’environ 2 m de haut. Perd ses feuilles en hiver. |
 | `"boxwood"` | Buis | Buisson bas et dense d’environ 1 m de haut. Feuillage persistant. |
+| `"grandSakura"` | Grand cerisier | Vieux cerisier monumental, 18 m de haut et 36 m de large. De longues branches sombres s’étendent au ras du sol sous un dôme de fleurs régulier. |
+| `"ancientSakura"` | Cerisier ancien | Vieux cerisier volontairement asymétrique : un dôme haut et rond d’un côté, une longue aile de fleurs basse de l’autre. |
+| `"worldTree"` | Arbre-monde | Géant de 44 m de haut et 90 m de large, au tronc cannelé, aux racines en contreforts et aux lianes qui se balancent au vent. Feuillage persistant. |
 | `"sycamore"`, `"oak"`, `"pine"`, `"birch"`, `"willow"` | Platane, chêne, pin, bouleau, saule | Les cinq premiers préréglages. Ce bouleau et ce saule ont une couronne large ; pour les silhouettes classiques, élancée et pleureuse, utilisez `silverBirch` et `weepingWillow`. |
 
 Certains préréglages, comme l’épicéa et le palmier, suivent leurs propres règles de croissance et ignorent une partie des paramètres. `paramApplies(species, key)` indique lesquels ont un effet.
+
+Les trois géants ont plusieurs fois plus de branches que les autres espèces. Commencez avec `quality: "medium"` ou moins, et placez la caméra assez loin.
 
 ### Forêts
 
