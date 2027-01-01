@@ -17,3 +17,6 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run pack:check
+      - run: npm run examples:check
+      - run: npm ci --prefix website
+      - run: npm run build:pages
