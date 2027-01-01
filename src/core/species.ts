@@ -188,7 +188,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
       leafSize: 0.08,
       leafAspect: 1.25,
       needle: false,
-      sail: 0.45,
+      sail: 0.18,
     },
     habit: { evenness: 1, crownYears: 14 },
   },

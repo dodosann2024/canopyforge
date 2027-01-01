@@ -9,7 +9,7 @@ const cherry = createTree({ species: "cherry", seed: 4, age: 20 });
 | `species` | Tree | Notes |
 | --- | --- | --- |
 | `"sycamore"` | Sycamore | The default. Broad crown with clear limbs. |
-| `"oak"` | Oak | Wide, spreading limbs. |
+| `"oak"` | Oak | Broad, round crown on a strong trunk. |
 | `"birch"`, `"willow"` | Birch, willow | Broad crowns. For the classic slender and weeping shapes use `silverBirch` and `weepingWillow`. |
 | `"pine"` | Pine | Conical crown above a bare lower trunk, with long needles. Evergreen. |
 | `"cherry"` | Cherry | Pink blossom in April before the leaves come. |
