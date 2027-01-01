@@ -54,6 +54,8 @@ export interface StemForm {
   slowing: number;
   /** Limbs per year, and the share of them that starts from the top of each year's growth. */
   limbs: number;
+  /** Extra limbs on a young tree, as a share. They are lost by the time it is 12 m tall. */
+  young?: number;
   whorled: number;
   /** Height that ends up clear of limbs. */
   clear: number;
@@ -255,8 +257,9 @@ function stem(nodes: NodeStore, p: TreeParams, f: StemForm, age: number, rng: Rn
   let azimuth = rng.range(0, TAU);
   let due = 0.5;
   const steps = Math.max(1, p.growNodes);
+  const extra = 1 + (f.young ?? 0) * Math.max(0, 1 - height / 12);
   for (const { id, y, birth, last } of trunk) {
-    due += (f.limbs * (p.addSideBranches / 3)) * ((1 - f.whorled) / steps + (last ? f.whorled : 0));
+    due += (f.limbs * extra * (p.addSideBranches / 3)) * ((1 - f.whorled) / steps + (last ? f.whorled : 0));
     for (; due >= 1; due--) {
       azimuth += GOLDEN_ANGLE + rng.signed() * 0.3;
       if (age - birth < 0.4) continue;
