@@ -238,7 +238,8 @@ function leader(nodes: NodeStore, p: TreeParams, age: number, rng: Rng, slowing:
       const birth = year + s / steps;
       const id = nodes.add(at, 0, x, y, z, dx / l, 1 / l, dz / l, birth, 0);
       nodes.next[at] = id;
-      nodes.leaf[id] = age - birth < 1.2 ? 1 : 0;
+      // A sapling carries leaves on its stem. Older ones are only seen in playback.
+      nodes.leaf[id] = age - birth < 1.2 ? 1 : -1;
       at = id;
       out.push({ id, y, birth, last: s === steps });
     }
@@ -341,12 +342,12 @@ function palm(nodes: NodeStore, p: TreeParams, f: PalmForm, base: TreeParams, ag
     // Every other frond is enough for the years gone by.
     if (!alive && rng.chance(0.4)) continue;
     const a = alive ? (age - born) / f.life : rng.range(0.15, 0.8);
-    const seat = trunk[Math.min(trunk.length - 1, Math.max(0, Math.ceil(born * steps) - 1))];
+    const seat = trunk[Math.min(trunk.length - 1, Math.max(0, Math.floor(born * steps) - 1))];
     const young = alive ? Math.min(1, 0.3 + a * 5) : 1;
     const long = f.frond * young * Math.min(grown, 0.45 + born * 0.07) * rng.range(0.9, 1.08);
     const slope = mix(80, -34, Math.pow(a, 0.85)) + (base.addAngle - p.addAngle) + rng.signed() * 6;
     const arch = -mix(30, 74, Math.min(1, a * 1.6)) * (p.bendMass / base.bendMass) * rng.range(0.85, 1.15);
-    frond(seat, slope * DEG, azimuth, long, arch * DEG, born, Math.min(age, born + 0.5), alive ? Infinity : death);
+    frond(seat, slope * DEG, azimuth, long, arch * DEG, Math.max(born, seat.birth), Math.min(age, born + 0.5), alive ? Infinity : death);
   }
   return Float32Array.from({ length: nodes.count }, (_, i) => radii[i] ?? 0.003);
 
@@ -434,6 +435,6 @@ export function hangWhips(nodes: NodeStore, p: TreeParams, f: WhipForm, age: num
       at = id;
     }
   };
-  for (let year = 4; year < age - 4; year += 3) cohort(year - 3, year, f.spacing * 1.6, 70, year + 4);
+  for (let year = 4; year < age - 4; year += 3) cohort(year - 3, year, f.spacing * 1.4, 50 + year * 6, year + 4);
   cohort(age - 7, age, f.spacing / Math.sqrt(Math.max(0.2, scale)), 1500, Infinity);
 }

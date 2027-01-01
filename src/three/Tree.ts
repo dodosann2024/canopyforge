@@ -322,7 +322,7 @@ export class Tree {
       woodTriangles: this.woodTriangles,
       leafTriangles,
       attachedLeaves: this.leafTotal - (this.leafYear?.dropped ?? this.dropped),
-      fallingLeaves: this.leafYear?.flight.airborne ?? this.fall.leaves.length,
+      fallingLeaves: this.leafYear?.airborne ?? this.fall.leaves.length,
       growMs: this.result.growMs,
     };
   }

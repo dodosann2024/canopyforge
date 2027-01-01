@@ -142,6 +142,11 @@ export class LeafYear {
     this.loose.sync(time < 0.5 ? smooth(-0.05, 0.12, time) : smooth(0.88, 1.03, time), weather);
   }
 
+  /** Leaves and petals in the air. */
+  get airborne(): number {
+    return this.flight.airborne + (this.petals?.flight.airborne ?? 0);
+  }
+
   /** Flowers come apart into petals. They drift down for two weeks and lie like snow until they wither. */
   private stepPetals(dt: number, wx: number, wz: number, speed: number, hold: number, weather: WeatherState | null, falling: boolean): void {
     const { flight, loose } = this.petals!;
