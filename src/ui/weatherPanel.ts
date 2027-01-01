@@ -11,6 +11,9 @@ const SEASONS = [
   ["winter", 0.97],
 ] as const;
 
+/** The spring button of a tree with flowers shows it in full bloom. */
+const IN_BLOOM = 0.28;
+
 /** Rain and snow behind the weather buttons. */
 const PRESETS = [
   ["clear", 0, 0],
@@ -34,13 +37,15 @@ export class WeatherPanel {
   private readonly i18n: I18n;
   /** Called when the seasons take over from the summer tree. */
   private readonly onSeasons: () => void;
+  private readonly blooms: () => boolean;
   private dragging = false;
 
-  constructor(host: HTMLElement, viewport: Viewport, i18n: I18n, onSeasons: () => void) {
+  constructor(host: HTMLElement, viewport: Viewport, i18n: I18n, onSeasons: () => void, blooms: () => boolean) {
     this.host = host;
     this.viewport = viewport;
     this.i18n = i18n;
     this.onSeasons = onSeasons;
+    this.blooms = blooms;
     host.addEventListener("click", (ev) => this.onClick(ev));
     host.addEventListener("input", (ev) => this.onInput(ev));
     host.addEventListener("change", () => (this.dragging = false));
@@ -124,7 +129,7 @@ export class WeatherPanel {
     if (!button) return;
     const { season, preset, act } = button.dataset;
     const { viewport } = this;
-    if (season) this.setYear(SEASONS.find(([id]) => id === season)![1]);
+    if (season) this.setYear(season === "spring" && this.blooms() ? IN_BLOOM : SEASONS.find(([id]) => id === season)![1]);
     if (preset) {
       const [, rain, snow] = PRESETS.find(([id]) => id === preset)!;
       this.auto = false;

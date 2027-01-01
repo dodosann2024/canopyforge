@@ -1,5 +1,5 @@
-import { applySpecies, clampParam, cloneParams, defaultParams, PARAM_LIMITS } from "../core/params";
-import { SPECIES_IDS } from "../core/species";
+import { applySpecies, clampParam, cloneParams, defaultParams, isSpeciesId, PARAM_LIMITS, paramApplies } from "../core/params";
+import { SPECIES, SPECIES_IDS } from "../core/species";
 import { QUALITY_BUDGET } from "../core/quality";
 import type { GrowResult, LeafForm, Quality, SpeciesId, TreeParams, WindKeyframe } from "../core/types";
 import { nextGustId, sampleWindCurve, windSpeedAt } from "../core/windclip";
@@ -82,7 +82,8 @@ const isQuality = (value: string | null): value is Quality => value !== null && 
 
 export function startApp(root: HTMLElement): void {
   const i18n = new I18n();
-  let doc = createDocument();
+  const asked = new URLSearchParams(location.search).get("species") ?? "";
+  let doc = createDocument(isSpeciesId(asked) ? defaultParams(asked) : undefined);
   let result: GrowResult | null = null;
   let growId = 0;
   let playingGrowth = false;
@@ -150,7 +151,7 @@ export function startApp(root: HTMLElement): void {
     autumnOn = false;
     viewport.setLeafFall(true, "occasional");
     syncTools();
-  });
+  }, () => SPECIES[doc.params.species].blossom === true);
   let worker: Worker | null = null;
 
   const $ = <T extends HTMLElement>(sel: string) => root.querySelector(sel) as T;
@@ -575,7 +576,7 @@ export function startApp(root: HTMLElement): void {
       .map((id) => `<option value="${id}" ${doc.params.leafForm === id ? "selected" : ""}>${i18n.t(id)}</option>`)
       .join("");
     const rows = (keys: NumKey[]) =>
-      keys.map((key) => {
+      keys.filter((key) => paramApplies(doc.params.species, key)).map((key) => {
         const unit = UNITS[key] ? ` ${UNITS[key]}` : "";
         const range = `min="${PARAM_LIMITS[key].min}" max="${PARAM_LIMITS[key].max}" step="${PARAM_LIMITS[key].step}"`;
         const slider = compact ? `<input type="range" data-slide="${key}" value="${doc.params[key]}" ${range} aria-label="${i18n.t(key)}" />` : "";
@@ -592,7 +593,7 @@ export function startApp(root: HTMLElement): void {
         ${rows(TREE_KEYS)}
       </details>
       <details class="group" open data-group="trunk"><summary>${i18n.t("trunk")}</summary>${rows(TRUNK_KEYS)}</details>
-      <details class="group" ${compact ? "" : "open"} data-group="advanced"><summary><span>${i18n.t("advanced")}</span><span>${ADV_KEYS.length + 5} ${i18n.t("values")}</span></summary>${rows(ADV_KEYS)}</details>
+      <details class="group" ${compact ? "" : "open"} data-group="advanced"><summary><span>${i18n.t("advanced")}</span><span>${ADV_KEYS.filter((key) => paramApplies(doc.params.species, key)).length + 5} ${i18n.t("values")}</span></summary>${rows(ADV_KEYS)}</details>
     `;
     panel.querySelectorAll("[data-param]").forEach((el) => {
       el.addEventListener("change", onParam);

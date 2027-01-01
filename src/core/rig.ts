@@ -45,7 +45,8 @@ const SPRAY_LENGTH = 0.32;
 /** Species with sprays of their own range from tiny box leaves to palm leaflets, so their area follows from the leaves. */
 function sprayArea(result: GrowResult): number {
   const { look } = SPECIES[result.params.species];
-  return look.spray ? ((look.needle ? 1.2 : 4.5) * look.leafSize ** 2) / look.leafAspect : SPRAY_AREA;
+  const area = look.spray ? ((look.needle ? 1.2 : 4.5) * look.leafSize ** 2) / look.leafAspect : SPRAY_AREA;
+  return area * (look.sail ?? 1);
 }
 
 export function buildWindRig(result: GrowResult, maxJoints: number): WindRig {

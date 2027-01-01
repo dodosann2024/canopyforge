@@ -136,6 +136,8 @@ export interface SpeciesLook {
   twig?: [number, number, number];
   /** Wood thinner than this, in metres of radius, starts to take the colour of twigs. */
   twigSize?: number;
+  /** How much wind a shoot catches next to its leaves alone, default 1. Stiff crowns use less. */
+  sail?: number;
   /** Bark drawn in code instead of the bundled one. */
   barkPattern?: "birch" | "cherry" | "palm";
   /** How leaves sit on a shoot and shoots on a branch. Without it they fan out all round. */
