@@ -509,6 +509,7 @@ export function plantMonument(nodes: NodeStore, p: TreeParams, f: MonumentForm, 
     let last = host;
     const strand = (from: number, count: number, whole: number, thickness: number): void => {
       last = from;
+      const begin = from === host ? start : nodes.birth[from];
       for (let k = 1; k <= count; k++) {
         const t = (k + whole - count) / whole;
         x += Math.cos(turn + k * pace) * swing * step * 2.2;
@@ -518,7 +519,7 @@ export function plantMonument(nodes: NodeStore, p: TreeParams, f: MonumentForm, 
         if (last !== host && nodes.next[last] === -1) nodes.next[last] = id;
         else nodes.side[last] = id;
         hold[id] = HOLD.hang;
-        nodes.birth[id] = mix(start, age, t * 0.96);
+        nodes.birth[id] = mix(begin, age, t * 0.96);
         nodes.leaf[id] = bare ? 0 : v.leaf * (1 - 0.35 * t) * rng.range(0.8, 1.2);
         given.set(id, Math.max(0.006, thickness * (1 - 0.65 * t)));
         last = id;
