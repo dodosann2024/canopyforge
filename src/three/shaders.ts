@@ -59,6 +59,7 @@ export function lookDefines(species: SpeciesId): Record<string, string> {
     out.CF_STALK = rgb(look.twig);
     out.CF_OWN_TWIGS = "";
   }
+  if (look.needle) out.CF_NEEDLE = "";
   if (look.twigSize) out.CF_TWIG_SIZE = float(look.twigSize);
   if (autumn) {
     const [gold, rust] = seasonTints(species)!;
@@ -646,9 +647,16 @@ if (cfVar.z > 0.5) diffuseColor.a *= cfTexel.a;
 const LEAF_COLOR = /* glsl */ `
 if (cfVar.z > 0.5) {
   // Every leaf gets its own age and tone; the crown reads as many leaves, not one surface.
+#ifdef CF_NEEDLE
+  // Needles of one twig are alike. Their own pattern tells them apart.
+  float tone = 0.86 + 0.28 * cfVar.y;
+  vec3 green = cfLeafColor * tone;
+  green = mix(green, green * vec3(1.35, 1.12, 0.7), smoothstep(0.72, 1.0, cfVar.w) * 0.4);
+#else
   float tone = 0.72 + 0.56 * cfVar.y;
   vec3 green = cfLeafColor * tone;
   green = mix(green, green * vec3(1.55, 1.18, 0.62), smoothstep(0.72, 1.0, cfVar.w) * 0.75);
+#endif
   green = mix(green, green * vec3(0.72, 0.92, 1.12), smoothstep(0.35, 0.0, cfVar.w) * 0.55);
 #ifdef CF_YEAR
   {
@@ -686,10 +694,12 @@ if (cfVar.z > 0.5) {
   cfThrough = mix(cfLeafThrough * tone, autumn * 1.5, change) * cfTexel.rgb;
 #endif
   // Undersides are paler, which is what flashes when wind turns the crown.
+#ifndef CF_NEEDLE
 #if defined(CF_BLOSSOM) && defined(CF_YEAR)
   if (cfLife.y >= 0.0)
 #endif
   if (!gl_FrontFacing) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))) * vec3(1.5, 1.8, 1.3), 0.45);
+#endif
 } else {
   diffuseColor.rgb = mix(CF_STALK, vec3(0.042, 0.045, 0.052), cfPlain);
 }
@@ -713,6 +723,10 @@ normal = normalize(mix(normal, normalize(cfOut), 0.42));
 #ifdef CF_WEATHER
 {
   float up = cfSkyward(cfFlat);
+#ifdef CF_NEEDLE
+  // Snow lies on a twig of needles as a whole, on both of its crossing pictures. The tips of the needles stay free.
+  up = mix(up, cfSkyward(normalize(cfOut)), 0.75) + 0.3 - 0.9 * smoothstep(0.12, 0.5, abs(vMapUv.x - 0.5));
+#endif
   float wetLeaf = cfRain.w * mix(0.55, 1.0, cfVar.x);
   diffuseColor.rgb *= mix(vec3(1.0), vec3(0.70, 0.76, 0.64), wetLeaf);
   cfThrough *= mix(1.0, 0.7, wetLeaf);

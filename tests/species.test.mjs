@@ -53,7 +53,7 @@ test("the original species grow exactly as before", () => {
   const before = {
     sycamore: ["2a47eec0c6dd29b3", "d4d99e8472867204"],
     oak: ["293893f6dae1322b", "18c5ce2ec9a10a9f"],
-    pine: ["6884b0e53a20bb60", "c93775844b72451c"],
+    pine: ["321f21cd7117de06", "e6700b3ab4b1e03c"],
     birch: ["116a6395e2beb2d6", "a9885ef86f86c6c9"],
     willow: ["0efc82d21cb2ba93", "51371a187590af0c"],
   };
@@ -98,7 +98,7 @@ test("presets have their own shapes", () => {
 
 test("species that follow their own rules say which parameters they use", () => {
   assert.ok(core.paramApplies("sycamore", "addFork") && core.paramApplies("maple", "addFork"));
-  assert.ok(!core.paramApplies("palm", "addFork") && !core.paramApplies("spruce", "turnToLight"));
+  assert.ok(!core.paramApplies("palm", "addFork") && !core.paramApplies("spruce", "turnToLight") && !core.paramApplies("pine", "turnToLight"));
   for (const id of NEW) {
     const base = core.defaultParams(id);
     const print = fingerprint(grown[id]);

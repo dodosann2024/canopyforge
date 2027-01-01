@@ -197,7 +197,12 @@ export interface SpeciesLook {
   /** Draws needles instead of leaf blades. */
   needle: boolean;
   /** Outline of the leaf. Species without one use their own or the lobed default. */
-  shape?: "maple" | "ovate" | "round" | "lance" | "leaflet" | "sprig" | "triangle";
+  shape?: "maple" | "ovate" | "round" | "lance" | "leaflet" | "sprig" | "tuft" | "triangle";
+  /**
+   * Area in which a leaf of a few pixels is drawn, against its real one. Only for thin crowns, where few
+   * leaves overlap and every bit too much shows.
+   */
+  tinyArea?: number;
   /** Colour of young wood and twigs, linear. */
   twig?: [number, number, number];
   /** Wood thinner than this, in metres of radius, starts to take the colour of twigs. */
@@ -222,6 +227,8 @@ export interface SprayLook {
   length: number;
   /** Leaves in opposite pairs, as on a feather. Holds the number of pairs per quality level's leaf count. */
   paired?: boolean;
+  /** Leaves all round the shoot, as on a bottle brush. */
+  around?: boolean;
 }
 
 /** One gust on the timeline of a `WindClip`. */

@@ -404,6 +404,7 @@
   "How far shoots stray from the direction of their branch. 0 follows it exactly.": "枝梢偏离枝条方向的程度，0 为完全一致。",
   "Angle between a leaf and its shoot in radians, smallest and largest.": "叶子与枝梢之间的夹角，弧度，最小和最大值。",
   "How far leaves stand out of the plane of the shoot, lowest and highest.": "叶子翘出枝梢平面的程度，最低和最高值。",
+  "Leaves all round the shoot, as on a bottle brush.": "叶子环绕枝梢生长，像瓶刷一样。",
   "Length of a shoot in metres.": "枝梢长度，米。",
   "Leaves in opposite pairs, as on a feather. Holds the number of pairs per quality level's leaf count.": "叶子成对对生，像羽毛一样。对数由各画质等级的叶子数决定。",
   "A procedural tree that can be added to an existing Three.js scene. Growth simulation data stays on `result` and does not depend on rendering.": "可以加入现有 Three.js 场景的程序化树木。生长模拟数据保存在 `result` 中，不依赖渲染。",

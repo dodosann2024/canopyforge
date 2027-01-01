@@ -124,6 +124,47 @@ function outline(species: SpeciesId): Point[] {
   }
 }
 
+/** One needle from a place on the twig to its tip, in pixels. */
+interface Needle {
+  y: number;
+  x: number;
+  tip: number;
+  wide: number;
+}
+
+/** Spruce: a short twig with needles all along it, pointing forward. */
+function sprig(size: number): Needle[] {
+  const count = 92;
+  return Array.from({ length: count }, (_, i) => {
+    const t = (i + hash(i, 1, 3)) / count;
+    const y = size - 6 - t * (size - 44);
+    const across = (i % 2 ? 1 : -1) * size * (0.26 + 0.22 * hash(i, 2, 9)) * (1 - Math.max(0, t - 0.82) * 3.2);
+    // The picture is squeezed sideways on the tree, so needles lie flatter here than they look there.
+    return { y, x: size / 2 + across, tip: y - 10 - 16 * hash(i, 5, 7) - 22 * t ** 8, wide: 1.5 };
+  });
+}
+
+/** Pine: long needles that spread from the end of a shoot like a brush. */
+function tuft(size: number): Needle[] {
+  const count = 40;
+  return Array.from({ length: count }, (_, i) => {
+    const t = (i + hash(i, 1, 3)) / count;
+    const y = size - 10 - t * size * 0.44;
+    const angle = (i % 2 ? 1 : -1) * (1.2 - 1.05 * t) * (0.5 + 0.6 * hash(i, 2, 9));
+    const long = size * (0.43 + 0.1 * hash(i, 5, 7));
+    return { y, x: size / 2 + Math.sin(angle) * long * 1.05, tip: Math.max(5, y - Math.cos(angle) * long), wide: 1.7 };
+  });
+}
+
+/** Outline of a needle that bends forward and ends in a point. */
+function strand(ctx: CanvasRenderingContext2D, { y, x, tip, wide }: Needle): void {
+  const middle = ctx.canvas.width / 2;
+  const [cx, cy] = [middle + (x - middle) * 0.55, y + (tip - y) * 0.4];
+  ctx.moveTo(middle, y + wide);
+  ctx.quadraticCurveTo(cx, cy + wide, x, tip);
+  ctx.quadraticCurveTo(cx, cy - wide, middle, y - wide);
+}
+
 /**
  * Leaf sprite: neutral detail in RGB (tinted by the material), shape in alpha.
  * The petiole fills the bottom of the sprite, so a leaf is visibly joined to its shoot.
@@ -131,40 +172,22 @@ function outline(species: SpeciesId): Point[] {
 export function makeLeafTexture(species: SpeciesId): THREE.DataTexture {
   const size = 256;
   const [, ctx] = canvas(size);
-  const { needle, shape: shape_ } = SPECIES[species].look;
+  const { look } = SPECIES[species];
+  const { needle, shape: shape_ } = look;
   const foot = size * PETIOLE;
   const blade = size - foot - 4;
   const X = (x: number): number => size * 0.5 + x * (size - 6);
   const Y = (y: number): number => size - foot - y * blade;
 
+  const needles = needle ? (shape_ === "tuft" ? tuft(size) : sprig(size)) : [];
+
   const shape = (): void => {
     ctx.beginPath();
-    if (shape_ === "sprig") {
-      // A short twig with needles all along it, pointing forward.
+    if (needle) {
       ctx.moveTo(size / 2 - 3, size);
       ctx.lineTo(size / 2 + 3, size);
-      ctx.lineTo(size / 2, 20);
-      for (let i = 0; i < 88; i++) {
-        const t = (i + hash(i, 1, 3) * 0.8) / 88;
-        const y = size - 4 - t * (size - 40);
-        const side = i % 2 ? 1 : -1;
-        const across = size * (0.4 + 0.09 * hash(i, 2, 9)) * (1 - Math.max(0, t - 0.8) * 2.4);
-        // The picture is squeezed sideways on the tree, so needles lie flatter here than they look there.
-        const along = across * (0.1 + 0.16 * hash(i, 5, 7) + 0.5 * t ** 6);
-        const [tx, ty] = [size / 2 + side * across, y - along];
-        ctx.moveTo(size / 2, y + 2.2);
-        ctx.quadraticCurveTo((size / 2 + tx) / 2, (y + ty) / 2 + 3.4, tx, ty);
-        ctx.quadraticCurveTo((size / 2 + tx) / 2, (y + ty) / 2 - 0.4, size / 2, y - 2.2);
-      }
-      return;
-    }
-    if (needle) {
-      for (let i = -7; i <= 7; i++) {
-        const tip = i * 16;
-        ctx.moveTo(size / 2 - 2, size - 6);
-        ctx.quadraticCurveTo(size / 2 + tip * 0.4, size * 0.5, size / 2 + tip, 10 + Math.abs(i) * 7);
-        ctx.quadraticCurveTo(size / 2 + tip * 0.4 + 5, size * 0.5, size / 2 + 2, size - 6);
-      }
+      ctx.lineTo(size / 2, needles[needles.length - 1].y);
+      for (const n of needles) strand(ctx, n);
       return;
     }
     const half = outline(species);
@@ -181,9 +204,9 @@ export function makeLeafTexture(species: SpeciesId): THREE.DataTexture {
   ctx.lineJoin = "round";
   shape();
   ctx.fill();
-  ctx.lineWidth = 5;
+  ctx.lineWidth = needle ? 0.8 : 5;
   ctx.stroke();
-  ctx.lineWidth = 9;
+  ctx.lineWidth = needle ? 6 : 9;
   ctx.beginPath();
   ctx.moveTo(size / 2, size);
   ctx.lineTo(size / 2, size - foot - 6);
@@ -216,24 +239,16 @@ export function makeLeafTexture(species: SpeciesId): THREE.DataTexture {
       for (let i = 0; i < (narrow ? 0 : 7); i++) vein(0, 0.2 + i * 0.1, 0.3 * sx, 0.34 + i * 0.1, 1.8, 0.4);
     }
   }
-  if (shape_ === "sprig") {
-    // Needles are darkest where they leave the twig.
-    const fade = ctx.createLinearGradient(size * 0.14, 0, size * 0.86, 0);
-    fade.addColorStop(0, "rgba(255,255,240,0.25)");
-    fade.addColorStop(0.5, "rgba(70,62,46,0.3)");
-    fade.addColorStop(1, "rgba(255,255,240,0.25)");
-    ctx.fillStyle = fade;
+  // Single needles are only told apart by their shade. The gaps between them show the twig in the dark.
+  if (needle) {
+    ctx.fillStyle = "rgb(128,124,110)";
     ctx.fillRect(0, 0, size, size);
-    // Gaps between the needles, drawn as darker strokes so that a sprig does not read as one broad leaf.
-    ctx.strokeStyle = "rgba(36,40,30,0.42)";
-    ctx.lineWidth = 2;
-    for (let i = 0; i < 40; i++) {
-      const y = size - 8 - (i / 40) * (size - 44);
-      const side = i % 2 ? 1 : -1;
+    for (const n of needles) {
+      const g = Math.round(158 + 94 * hash(n.x, n.y, 21));
+      ctx.fillStyle = `rgb(${g},${g},${Math.round(g * 0.97)})`;
       ctx.beginPath();
-      ctx.moveTo(size / 2 + side * 4, y);
-      ctx.lineTo(size / 2 + side * size * 0.45, y - size * 0.08);
-      ctx.stroke();
+      strand(ctx, { ...n, wide: n.wide + 0.5 });
+      ctx.fill();
     }
   }
   const detail = ctx.getImageData(0, 0, size, size).data;
