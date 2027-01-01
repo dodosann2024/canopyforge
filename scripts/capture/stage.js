@@ -101,7 +101,7 @@ const api = {
     conditions(shot, 0);
     if (shot.weather) view.resetWeather(shot.weather);
     if (shot.forest) {
-      const plan = { ...demoForest(shot.forest), species: shot.mix ?? [{ species: params.species, weight: 5 }, { species: "birch", weight: 2 }, { species: "pine", weight: 1 }] };
+      const plan = demoForest(shot.forest, shot.mix ?? [{ species: params.species, weight: 5 }, { species: "birch", weight: 2 }, { species: "pine", weight: 1 }]);
       const trees = forestTrees(plan, shot.quality ?? "high");
       const key = JSON.stringify(trees);
       if (grove.key !== key) grove = { key, results: trees.map((tree) => growTree(tree.params)) };

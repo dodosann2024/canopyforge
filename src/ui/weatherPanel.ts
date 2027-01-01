@@ -39,6 +39,8 @@ export class WeatherPanel {
   private readonly onSeasons: () => void;
   private readonly blooms: () => boolean;
   private dragging = false;
+  /** The season was picked for the tree, and the user has not chosen one since. */
+  private greeted = false;
 
   constructor(host: HTMLElement, viewport: Viewport, i18n: I18n, onSeasons: () => void, blooms: () => boolean) {
     this.host = host;
@@ -90,9 +92,18 @@ export class WeatherPanel {
     this.sync();
   }
 
+  /** A tree that is known for its flowers starts out in bloom, unless the user is at some time of year already. */
+  greet(famous: boolean): void {
+    if (famous && this.viewport.yearTime === null) {
+      this.setYear(IN_BLOOM);
+      this.greeted = true;
+      this.sync();
+    } else if (!famous && this.greeted) this.leaveSeasons();
+  }
+
   /** Give the tree its plain summer leaves back. */
   leaveSeasons(): void {
-    this.auto = false;
+    this.auto = this.greeted = false;
     this.viewport.setYear(null);
     this.applyWeather();
     this.sync();
@@ -111,6 +122,7 @@ export class WeatherPanel {
   }
 
   private setYear(time: number): void {
+    this.greeted = false;
     if (this.viewport.yearTime === null) this.onSeasons();
     this.viewport.setYear(time);
     this.applyWeather();
@@ -142,12 +154,14 @@ export class WeatherPanel {
       else {
         if (viewport.yearTime === null) this.setYear(0.13);
         viewport.playYear(YEAR_SECONDS);
+        this.greeted = false;
       }
       this.applyWeather();
     }
     if (act === "auto") {
       this.auto = !this.auto;
       if (this.auto && viewport.yearTime === null) this.setYear(0.5);
+      this.greeted = false;
       if (!this.auto) this.rain = this.snow = 0;
       this.applyWeather();
     }
