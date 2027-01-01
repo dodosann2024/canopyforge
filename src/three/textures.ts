@@ -266,8 +266,10 @@ export function makeLeafTexture(species: SpeciesId): THREE.DataTexture {
     }
   }
   // Thin and small leaves fade into the sky before large ones do, so they gain some area in the distance.
-  if (shape_) return cutout(base, size, needle ? 0.9 : 0.55);
+  // Needles are finer than any pixel there, and those of a pine are far apart.
+  if (needle) return cutout(base, size, shape_ === "tuft" ? 2.4 : 0.9);
   // The smoothed edge of multisampled leaves loses about a fifth of a tiny leaf, and more of a narrow one.
+  if (shape_) return cutout(base, size, 0.55, 1.2);
   return species === "willow" ? cutout(base, size, 1, 1.6) : cutout(base, size, 0, 1.2);
 }
 
