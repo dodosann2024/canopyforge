@@ -1,0 +1,48 @@
+# Changelog
+
+Versions follow [semantic versioning](https://semver.org). Before 1.0, a new minor version may change existing behaviour. Such changes are listed under "When you upgrade".
+
+## 0.2.0 (unreleased)
+
+### When you upgrade
+
+- **Install `three` yourself.** It is now an optional peer dependency, so npm no longer adds it for you: `npm install canopyforge three`. ([#11](https://github.com/dodosann2024/canopyforge/pull/11))
+- **Five species look fuller.** Sycamore, oak, pine, birch and willow lost most of their leaves in small windows and at a distance. That is fixed, and oak, birch and willow are visibly fuller at full size too. The way they grow has not changed: the same seed and parameters give the same branches. ([#13](https://github.com/dodosann2024/canopyforge/pull/13))
+- **`applySpecies` can change the age.** A new species starts at its own usual age, for example 24 years for a cherry, unless the age differs from the preset of the old species. Switching between the five species of 0.1 works as before. ([#10](https://github.com/dodosann2024/canopyforge/pull/10))
+- **`weather.dispose()` restores ground materials.** They get their dry look back and can be added to another `Weather`. ([#11](https://github.com/dodosann2024/canopyforge/pull/11))
+- **`SpeciesId` has 13 members instead of 5.** TypeScript code that handles every species, such as a `Record<SpeciesId, …>`, needs the new ones.
+
+No export of 0.1.1 was removed.
+
+### Added
+
+- **Forests.** `createForest` draws hundreds of trees from a few grown ones. Near trees are meshes with three levels of detail, far ones are pictures, and a triangle limit per quality level keeps the cost in check. Wind, seasons, snow and rain work on all of them. `forestTrees` lists the trees to grow, so that workers can do it. ([#9](https://github.com/dodosann2024/canopyforge/pull/9))
+- **Eight species**, 13 in total: `cherry`, `maple`, `silverBirch`, `weepingWillow`, `spruce`, `palm`, `shrub` and `boxwood`. `paramApplies(species, key)` tells whether a growth parameter has an effect on a species. ([#10](https://github.com/dodosann2024/canopyforge/pull/10))
+- **Contact.** `addColliders` lets spheres and capsules push branches and leaves of a tree or forest aside, and `push` hits them once. ([#12](https://github.com/dodosann2024/canopyforge/pull/12))
+- **One wind for the scene.** `createWind` drives trees and forests through `setWind(wind)`. `wind.sample` returns the same wind at any place, up to 20 seconds ahead, and `windShader` provides it in GLSL for grass and flags. ([#12](https://github.com/dodosann2024/canopyforge/pull/12))
+- **Animated GLB export.** `exportTreeGlb` from `canopyforge/glb` writes a tree with bones, a wind loop, and optionally growth and seasons. The files were tried in Three.js, Godot 4.8 and Blender 5.2, but not in Unity itself. ([#12](https://github.com/dodosann2024/canopyforge/pull/12))
+- **React Three Fiber.** `canopyforge/r3f` has `<Tree>`, `<Forest>`, `<Weather>` and `<Collider>`, and the hooks `useTree`, `useForest`, `useWeather` and `useWind`, for Fiber 8 and 9. React is optional and not part of the other entries. ([#11](https://github.com/dodosann2024/canopyforge/pull/11), [#12](https://github.com/dodosann2024/canopyforge/pull/12))
+- **TypeScript.** Every public type, option and method has a description in the declarations. They now also work with `nodenext` module resolution. ([#11](https://github.com/dodosann2024/canopyforge/pull/11))
+- **`weather.removeGround(material)`** takes a ground out of the weather. ([#11](https://github.com/dodosann2024/canopyforge/pull/11))
+- **Documentation site** in English and Simplified Chinese, with guides and an [API reference](https://dodosann2024.github.io/canopyforge/docs/api/tree). ([#11](https://github.com/dodosann2024/canopyforge/pull/11))
+- **Six examples** that open on StackBlitz. ([#11](https://github.com/dodosann2024/canopyforge/pull/11), [#12](https://github.com/dodosann2024/canopyforge/pull/12))
+- **Demo.** A Forest mode, the new species, a Touch mode with a ball, and the animated export.
+
+### Fixed
+
+- Leaves smaller than about 4 pixels no longer vanish on sycamore, oak, pine, birch and willow. ([#13](https://github.com/dodosann2024/canopyforge/pull/13))
+- The "中文" button of the desktop demo stays on one line.
+- The README translations and the Chinese documentation were revised.
+
+## 0.1.1 (2026-12-31)
+
+- New README in eight languages. The library is the same as in 0.1.0. ([#8](https://github.com/dodosann2024/canopyforge/pull/8))
+
+## 0.1.0 (2026-12-31)
+
+First version on npm.
+
+- Trees that grow year by year through competition for light, with five species: sycamore, oak, pine, birch and willow. `canopyforge/core` runs the growth without Three.js. ([#4](https://github.com/dodosann2024/canopyforge/pull/4))
+- Wind with springs in the branches, gust curves, and leaves that flutter on their stalks. ([#4](https://github.com/dodosann2024/canopyforge/pull/4))
+- The quality levels `mobile`, `low`, `medium` and `high`. ([#4](https://github.com/dodosann2024/canopyforge/pull/4), [#5](https://github.com/dodosann2024/canopyforge/pull/5))
+- Seasons with budding, autumn colour and falling leaves, and weather with snow, rain and puddles. ([#6](https://github.com/dodosann2024/canopyforge/pull/6), [#7](https://github.com/dodosann2024/canopyforge/pull/7))
