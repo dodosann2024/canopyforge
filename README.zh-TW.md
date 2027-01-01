@@ -14,7 +14,7 @@ CanopyForge 是採用 MIT 授權的 JavaScript 函式庫。它會先模擬樹木
 
 ## 功能特色
 
-- **生長。** 芽會爭奪光線，被遮蔽的枝條逐漸枯落，木質部逐年增粗。只要種子與參數相同，長出的樹就完全相同。內建懸鈴木、橡樹、松樹、樺樹與柳樹五種預設樹種。
+- **生長。** 芽會爭奪光線，被遮蔽的枝條逐漸枯落，木質部逐年增粗。只要種子與參數相同，長出的樹就完全相同。內建 13 種預設樹種，從橡樹、楓樹到櫻花樹、棕櫚、雲杉和灌木。
 - **風力。** 主幹、大枝與分枝由彈簧關節帶動搖擺，細枝沿弧線彎曲，每片葉子繞著自己的葉柄抖動。可以設定穩定風速，也能播放由多次陣風組成的時間軸。
 - **四季與葉片生命週期。** 每片葉子都有自己的時程：萌芽、展開、長大，轉黃、轉橙或轉紅，然後乾枯、脫落。可以停在一年中的任何時刻，也能連續播放一整年。松樹四季常綠。
 - **落葉。** 葉片從原本生長的位置脫落，隨風翻飛飄移，最後落到地面。強陣風會讓葉子提早掉落。
@@ -132,6 +132,32 @@ weather.renderReflections(renderer, scene, camera); // 選用：讓水窪倒映�
 renderer.render(scene, camera);
 ```
 
+### 樹種
+
+![各種預設樹種](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/species.jpg)
+
+十三種預設樹種在 `createTree` 和 `createForest` 中都能使用，並支援風、四季、積雪和所有細節層級：
+
+```js
+const cherry = createTree({ species: "cherry", quality: "medium" });
+scene.add(cherry.object);
+cherry.setYear(0.28); // 盛開期，約 4 月 12 日
+```
+
+| `species` | 樹種 | 特色 |
+| --- | --- | --- |
+| `"cherry"` | 櫻花樹 | 四月先開粉紅色的花，花瓣飄落後再長葉。秋季轉為橙色。 |
+| `"maple"` | 楓樹 | 樹冠寬大濃密。十月呈鮮明的橙紅色，可用 `setYear(0.79)` 查看。 |
+| `"silverBirch"` | 白樺 | 樹形修長，樹皮潔白，細枝纖柔。秋季轉黃。 |
+| `"weepingWillow"` | 垂柳 | 長長的枝條幾乎垂到地面，隨風擺動。 |
+| `"spruce"` | 雲杉 | 針葉樹，圓錐形樹冠一直長到地面。四季常綠。 |
+| `"palm"` | 棕櫚 | 一根光禿的樹幹，頂端長著羽狀大葉。四季常綠。 |
+| `"shrub"` | 灌木 | 鬆散的灌叢，高約 2 公尺。冬季落葉。 |
+| `"boxwood"` | 黃楊 | 低矮濃密的灌叢，高約 1 公尺。四季常綠。 |
+| `"sycamore"`, `"oak"`, `"pine"`, `"birch"`, `"willow"` | 懸鈴木、橡樹、松樹、樺樹、柳樹 | 最初的五種預設，維持不變。其中松樹是傘形樹冠，樺樹和柳樹的樹冠較稀疏；想要經典樹形，請用 `spruce`、`silverBirch` 和 `weepingWillow`。 |
+
+前八種在 0.1.1 版之後才加入。下個版本發布之前，請依上文的方法從 GitHub 安裝。雲杉、棕櫚、白樺和兩種灌木有自己的生長規則，會忽略部分參數。可以用 `paramApplies(species, key)` 查詢某個參數是否有效。
+
 ### 森林
 
 ![500 棵樹的森林](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/forest.jpg)
@@ -179,7 +205,8 @@ console.log(result.height, result.nodeCount);
 | --- | --- |
 | `growTree(params)` | 產生一棵樹，以扁平的型別化陣列傳回枝幹骨架、帶葉枝梢、歷年高度與邊界範圍。 |
 | `sampleGrowth(result, year)` | 傳回生長過程中任一時刻的節點位置、半徑與樹高。`year` 可以是小數。 |
-| `defaultParams(species)` | 傳回 `"sycamore"`（懸鈴木）、`"oak"`（橡樹）、`"pine"`（松樹）、`"birch"`（樺樹）或 `"willow"`（柳樹）的預設參數。 |
+| `defaultParams(species)` | 傳回某個樹種的預設參數。`SPECIES_IDS` 列出所有樹種。 |
+| `paramApplies(species, key)` | 傳回某個生長參數對該樹種是否有效。 |
 
 生長模型是擴充的 Borchert-Honda 模型，參考 Palubicki 等人於 2009 年發表的論文。樹冠形狀、葉叢與光禿的內側枝條都來自對光線的競爭，而不是套用預設輪廓。
 

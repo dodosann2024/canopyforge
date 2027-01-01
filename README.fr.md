@@ -14,7 +14,7 @@ CanopyForge est une bibliothèque JavaScript sous licence MIT. Elle simule la cr
 
 ## Fonctionnalités
 
-- **Croissance.** Les bourgeons se disputent la lumière, les branches trop ombragées dépérissent et le bois s’épaissit chaque année. Une même graine et les mêmes paramètres donnent toujours le même arbre. Des préréglages sont fournis pour le platane, le chêne, le pin, le bouleau et le saule.
+- **Croissance.** Les bourgeons se disputent la lumière, les branches trop ombragées dépérissent et le bois s’épaissit chaque année. Une même graine et les mêmes paramètres donnent toujours le même arbre. Des préréglages sont fournis pour 13 espèces, du chêne et de l’érable au cerisier, au palmier, à l’épicéa et aux arbustes.
 - **Vent.** Le tronc, les charpentières et les branches oscillent sur des ressorts, les rameaux se courbent en arc et chaque feuille tremble autour de son pétiole. Réglez un vent constant ou jouez une suite de rafales sur une ligne de temps.
 - **Saisons et cycle de vie des feuilles.** Chaque feuille suit son propre calendrier : elle bourgeonne, se déploie, grandit, vire au jaune, à l’orange ou au rouge, sèche puis tombe. Figez n’importe quel moment de l’année ou laissez l’année défiler. Les pins restent verts.
 - **Chute des feuilles.** Les feuilles se détachent de l’endroit où elles poussaient, tourbillonnent, dérivent avec le vent et se posent au sol. Les fortes rafales les font tomber plus tôt.
@@ -132,6 +132,32 @@ weather.renderReflections(renderer, scene, camera); // facultatif : reflets de l
 renderer.render(scene, camera);
 ```
 
+### Espèces
+
+![Les espèces préréglées](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/species.jpg)
+
+Treize préréglages fonctionnent aussi bien dans `createTree` que dans `createForest`, avec le vent, les saisons, la neige et tous les niveaux de détail :
+
+```js
+const cherry = createTree({ species: "cherry", quality: "medium" });
+scene.add(cherry.object);
+cherry.setYear(0.28); // en pleine floraison, vers le 12 avril
+```
+
+| `species` | Arbre | À quoi s’attendre |
+| --- | --- | --- |
+| `"cherry"` | Cerisier | Fleurs roses en avril, avant les feuilles, puis une pluie de pétales. Orange en automne. |
+| `"maple"` | Érable | Couronne large et dense. Oranges et rouges vifs en octobre, avec `setYear(0.79)`. |
+| `"silverBirch"` | Bouleau verruqueux | Élancé, avec une écorce blanche et de fins rameaux. Jaune en automne. |
+| `"weepingWillow"` | Saule pleureur | De longs rameaux qui pendent presque jusqu’au sol et se balancent au vent. |
+| `"spruce"` | Épicéa | Conifère à couronne conique jusqu’au sol. Persistant. |
+| `"palm"` | Palmier | Un seul tronc nu coiffé de grandes palmes. Persistant. |
+| `"shrub"` | Arbuste | Buisson lâche d’environ 2 m de haut. Perd ses feuilles en hiver. |
+| `"boxwood"` | Buis | Buisson bas et dense d’environ 1 m de haut. Persistant. |
+| `"sycamore"`, `"oak"`, `"pine"`, `"birch"`, `"willow"` | Platane, chêne, pin, bouleau, saule | Les cinq préréglages d’origine, inchangés. Ce pin a une couronne en parasol, et ce bouleau et ce saule ont une couronne clairsemée ; pour les silhouettes classiques, utilisez `spruce`, `silverBirch` et `weepingWillow`. |
+
+Les huit premières sont postérieures à la version 0.1.1. En attendant la prochaine version, installez la bibliothèque depuis GitHub comme indiqué plus haut. L’épicéa, le palmier, le bouleau verruqueux et les deux buissons suivent leurs propres règles de croissance et ignorent certains paramètres. `paramApplies(species, key)` indique lesquels ont un effet.
+
 ### Forêts
 
 ![Une forêt de 500 arbres](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/forest.jpg)
@@ -179,7 +205,8 @@ console.log(result.height, result.nodeCount);
 | --- | --- |
 | `growTree(params)` | Fait pousser un arbre. Renvoie le squelette des branches, les pousses feuillées, les hauteurs annuelles et l’encombrement dans des tableaux typés à plat. |
 | `sampleGrowth(result, year)` | Positions des nœuds, rayons et hauteur à tout moment de la croissance. `year` peut être fractionnaire. |
-| `defaultParams(species)` | Préréglage pour `"sycamore"` (platane), `"oak"` (chêne), `"pine"` (pin), `"birch"` (bouleau) ou `"willow"` (saule). |
+| `defaultParams(species)` | Préréglage d’une espèce. `SPECIES_IDS` les énumère toutes. |
+| `paramApplies(species, key)` | Indique si un paramètre de croissance a un effet sur une espèce. |
 
 Le modèle de croissance est un modèle de Borchert-Honda étendu, d’après Palubicki et al. (2009). La forme du houppier, les masses de feuillage et les branches intérieures dénudées résultent de la concurrence pour la lumière, et non d’un contour imposé.
 
