@@ -159,9 +159,9 @@ cherry.setYear(0.28); // en pleine floraison, vers le 13 avril
 | `"palm"` | Palmier | Un seul tronc nu coiffé de grandes palmes. Feuillage persistant. |
 | `"shrub"` | Arbuste | Buisson peu dense d’environ 2 m de haut. Perd ses feuilles en hiver. |
 | `"boxwood"` | Buis | Buisson bas et dense d’environ 1 m de haut. Feuillage persistant. |
-| `"sycamore"`, `"oak"`, `"pine"`, `"birch"`, `"willow"` | Platane, chêne, pin, bouleau, saule | Les cinq premiers préréglages. Ce pin a une couronne en parasol, et ce bouleau et ce saule ont une couronne clairsemée ; pour les silhouettes classiques, utilisez `spruce`, `silverBirch` et `weepingWillow`. |
+| `"sycamore"`, `"oak"`, `"pine"`, `"birch"`, `"willow"` | Platane, chêne, pin, bouleau, saule | Les cinq premiers préréglages. Ce bouleau et ce saule ont une couronne clairsemée ; pour les silhouettes classiques, utilisez `silverBirch` et `weepingWillow`. |
 
-L’épicéa, le palmier, le bouleau verruqueux et les deux buissons suivent leurs propres règles de croissance et ignorent certains paramètres. `paramApplies(species, key)` indique lesquels ont un effet.
+Certains préréglages, comme l’épicéa et le palmier, suivent leurs propres règles de croissance et ignorent une partie des paramètres. `paramApplies(species, key)` indique lesquels ont un effet.
 
 ### Forêts
 

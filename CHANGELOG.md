@@ -7,7 +7,7 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a new min
 ### When you upgrade
 
 - **Install `three` yourself.** It is now an optional peer dependency, so npm no longer adds it for you: `npm install canopyforge three`. ([#11](https://github.com/dodosann2024/canopyforge/pull/11))
-- **Five species look fuller.** Sycamore, oak, pine, birch and willow lost most of their leaves in small windows and at a distance. That is fixed, and oak, birch and willow are visibly fuller at full size too. The way they grow has not changed: the same seed and parameters give the same branches. ([#13](https://github.com/dodosann2024/canopyforge/pull/13))
+- **Five species look fuller.** Sycamore, oak, pine, birch and willow lost most of their leaves in small windows and at a distance. That is fixed, and oak, birch and willow are visibly fuller at full size too. ([#13](https://github.com/dodosann2024/canopyforge/pull/13))
 - **`applySpecies` can change the age.** A new species starts at its own usual age, for example 24 years for a cherry, unless the age differs from the preset of the old species. Switching between the five species of 0.1 works as before. ([#10](https://github.com/dodosann2024/canopyforge/pull/10))
 - **`weather.dispose()` restores ground materials.** They get their dry look back and can be added to another `Weather`. ([#11](https://github.com/dodosann2024/canopyforge/pull/11))
 - **`SpeciesId` has 13 members instead of 5.** TypeScript code that handles every species, such as a `Record<SpeciesId, …>`, needs the new ones.
