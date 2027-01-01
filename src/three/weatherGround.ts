@@ -187,6 +187,10 @@ const MIRROR = /* glsl */ `
 #include <opaque_fragment>
 `;
 
+const undress = new WeakMap<THREE.Material, () => void>();
+/** How often a material was dressed. */
+const turns = new WeakMap<THREE.Material, number>();
+
 /**
  * Add rain, puddles and snow to the material of a ground plane. Works with any
  * lit built-in material; the ground should be roughly level and at height 0.
@@ -194,7 +198,11 @@ const MIRROR = /* glsl */ `
 export function dressGround(material: THREE.Material, uniforms: GroundUniforms): void {
   if (material.defines && "CF_GROUND" in material.defines) return;
   const inner = material.onBeforeCompile;
+  const innerKey = material.customProgramCacheKey;
   const key = material.customProgramCacheKey();
+  // three.js keeps the uniforms of a program it already knows, so every further weather needs a program of its own.
+  const turn = (turns.get(material) ?? 0) + 1;
+  turns.set(material, turn);
   material.onBeforeCompile = (shader, renderer) => {
     inner.call(material, shader, renderer);
     Object.assign(shader.uniforms, uniforms);
@@ -209,9 +217,22 @@ export function dressGround(material: THREE.Material, uniforms: GroundUniforms):
       .replace("#include <normal_fragment_maps>", BUMPS)
       .replace("#include <opaque_fragment>", MIRROR);
   };
-  material.customProgramCacheKey = () => `${key}-cf-ground`;
+  material.customProgramCacheKey = () => `${key}-cf-ground${turn > 1 ? turn : ""}`;
   material.defines = { ...material.defines, CF_GROUND: "" };
   material.needsUpdate = true;
+  undress.set(material, () => {
+    material.onBeforeCompile = inner;
+    material.customProgramCacheKey = innerKey;
+    const { CF_GROUND: _, CF_MIRROR: __, ...defines } = material.defines!;
+    material.defines = defines;
+    material.needsUpdate = true;
+  });
+}
+
+/** Undo `dressGround`. */
+export function undressGround(material: THREE.Material): void {
+  undress.get(material)?.();
+  undress.delete(material);
 }
 
 /** Lift the snow to its depth. Where there is none it stays hidden below the ground. */
