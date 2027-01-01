@@ -68,6 +68,7 @@ const COMPACT_TOOLS = [
   ["skeleton", "skeleton"],
   ["studio", "studio"],
   ["wind", "wind"],
+  ["touch", "touchShort"],
   ["autumn", "autumnShort"],
   ["regrow", "regrowShort"],
   ["frame", "frameShort"],
@@ -108,6 +109,7 @@ export function startApp(root: HTMLElement): void {
         <div class="viewport-wrap" id="viewport">
           <div class="stats" id="stats"></div>
           <div class="ruler-label" id="rulerLabel"></div>
+          <div class="touch-hint hidden" id="touchHint"></div>
           <div class="loading hidden" id="loading" role="status">
             <div class="loading-row"><span class="spinner"></span><span id="loadingText"></span></div>
             <div class="loading-bar"><i id="loadingBar"></i></div>
@@ -400,6 +402,7 @@ export function startApp(root: HTMLElement): void {
       ["outdoor", "outdoor"],
       ["wind", "wind"],
       ["blur", "blur"],
+      ["touch", "touch"],
       ["autumn", "autumn"],
       ["regrow", "regrow"],
       ["frame", "frame"],
@@ -416,6 +419,7 @@ export function startApp(root: HTMLElement): void {
         if (id === "outdoor") setEnv("outdoor");
         if (id === "wind") { windOn = !windOn; viewport.setWindEnabled(windOn); }
         if (id === "blur") { blurOn = !blurOn; viewport.setMotionBlur(blurOn); }
+        if (id === "touch") setTouch(!touchOn);
         if (id === "autumn") {
           weather.leaveSeasons();
           autumnOn = !autumnOn;
@@ -439,6 +443,7 @@ export function startApp(root: HTMLElement): void {
       btn.addEventListener("click", () => showTab(id));
     });
     $("#statusRight").textContent = i18n.t("hint");
+    $("#touchHint").innerHTML = i18n.t(device.touch ? "touchHintFinger" : "touchHint");
     $("#stormLbl").textContent = i18n.t("storm");
     $("#windyLbl").textContent = i18n.t("windy");
     weather.render();
@@ -490,6 +495,7 @@ export function startApp(root: HTMLElement): void {
   let windOn = true;
   let blurOn = true;
   let autumnOn = false;
+  let touchOn = false;
 
   function icon(id: string): string {
     const map: Record<string, string> = {
@@ -501,6 +507,7 @@ export function startApp(root: HTMLElement): void {
       outdoor: "☀",
       wind: "≋",
       blur: "◌",
+      touch: svgIcon("touch"),
       autumn: "🍂",
       regrow: "↺",
       frame: "⛶",
@@ -520,6 +527,7 @@ export function startApp(root: HTMLElement): void {
         (id === "outdoor" && doc.view.environment === "outdoor") ||
         (id === "wind" && windOn) ||
         (id === "blur" && blurOn) ||
+        (id === "touch" && touchOn) ||
         (id === "autumn" && autumnOn);
       const idle = forest.count !== null && TREE_TOOLS.has(id);
       btn.classList.toggle("active", on && !idle);
@@ -543,6 +551,14 @@ export function startApp(root: HTMLElement): void {
   function setEnv(env: "studio" | "outdoor"): void {
     doc.view.environment = env;
     viewport.setEnvironment(env);
+    syncTools();
+  }
+
+  /** A ball to walk through the leaves, and taps that push them. */
+  function setTouch(on: boolean): void {
+    touchOn = on;
+    viewport.setTouch(on);
+    $("#touchHint").classList.toggle("hidden", !on);
     syncTools();
   }
 
@@ -973,6 +989,7 @@ export function startApp(root: HTMLElement): void {
     if (boot.has("settle")) viewport.settleSeason();
   }
   weather.boot(boot);
+  if (boot.has("touch")) setTouch(true);
   if (boot.get("panel") === "weather") {
     showTab("weather");
     openSheet(compact);

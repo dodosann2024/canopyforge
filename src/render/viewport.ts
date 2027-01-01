@@ -11,6 +11,7 @@ import { makeGroundTexture, makeHumanTexture } from "../three/textures";
 import { QUALITY_BUDGET } from "../core/quality";
 import { SPECIES } from "../core/species";
 import { MotionBlurRenderer } from "./motionBlur";
+import { TouchBall } from "./touchBall";
 import { LOOKS, makeGround, makeSky, toneMapped, type EnvironmentId } from "./stage";
 
 export type { EnvironmentId } from "./stage";
@@ -89,6 +90,8 @@ export class Viewport {
   private yearSeconds = 0;
   private clouded = false;
   private season = 0;
+  /** Walks through the trees while the touch tool is on. */
+  private ball: TouchBall | null = null;
   environment: EnvironmentId = "outdoor";
   quality: Quality = "medium";
 
@@ -237,6 +240,114 @@ export class Viewport {
     return this.yearSeconds > 0;
   }
 
+  /** Bring in a ball that pushes branches aside, or take it away. Taps next to it hit what is there. */
+  setTouch(on: boolean): void {
+    if (on === (this.ball !== null)) return;
+    if (!on) {
+      this.tree?.removeColliders();
+      this.forest?.removeColliders();
+      this.ball!.dispose();
+      this.ball = null;
+      this.canvas.style.cursor = "";
+      if (this.forest) this.frameForest();
+      return;
+    }
+    this.ball = new TouchBall({
+      canvas: this.canvas,
+      camera: this.camera,
+      dragging: (held) => (this.controls.enabled = !held),
+      tap: (ray) => this.poke(ray),
+    });
+    if (this.velocity) addVelocity(this.ball.mesh.material, this.velocity);
+    this.scene.add(this.ball.mesh);
+    this.placeBall();
+  }
+
+  /** Put the ball in front of what is shown, and let it touch that. */
+  private placeBall(): void {
+    const { ball, forest, tree, camera } = this;
+    if (!ball) return;
+    (forest ?? tree)?.addColliders([ball]);
+    const ahead = this.controls.target.clone().sub(camera.position).setY(0).normalize();
+    if (forest) {
+      // Start a few steps from a plant that is easy to push, with the camera behind the ball.
+      const spot = camera.position.clone().addScaledVector(ahead, 14).setY(0);
+      const { count, position, tree: kind, scale } = forest.placement;
+      const plant = new THREE.Vector3();
+      let best = Infinity;
+      let wide = 0;
+      for (let i = 0; i < count; i++) {
+        const { height, bounds } = forest.results[kind[i]];
+        const away = Math.hypot(position[i * 3] - spot.x, position[i * 3 + 2] - spot.z) * (height * scale[i] < 4 ? 0.5 : 1);
+        if (away >= best) continue;
+        best = away;
+        plant.fromArray(position, i * 3);
+        wide = Math.max(bounds.maxX, -bounds.minX, bounds.maxZ, -bounds.minZ) * scale[i];
+      }
+      const way = plant.clone().sub(spot).setY(0).normalize();
+      if (way.lengthSq() === 0) way.copy(ahead);
+      const at = plant.addScaledVector(way, -wide - 2.5);
+      ball.place(at.x, 0, at.z, 0.5);
+      this.controls.target.copy(ball.center).setY(1);
+      camera.position.copy(ball.center).addScaledVector(way, -7).setY(2.6);
+      this.controls.update();
+      return;
+    }
+    if (!tree) return;
+    const { centre, radius, half } = tree.crown();
+    const size = THREE.MathUtils.clamp(tree.result.height * 0.045, 0.32, 0.9);
+    const right = new THREE.Vector3(-ahead.z, 0, ahead.x);
+    // Beside the lower crown, a little toward the camera.
+    const at = centre.clone().addScaledVector(right, radius * 0.95 + size * 2).addScaledVector(ahead, -radius * 0.35);
+    ball.place(at.x, centre.y - half * 0.35, at.z, size);
+  }
+
+  /** Hit the branch under the pointer, away from the camera. */
+  private poke(ray: THREE.Ray): void {
+    const { forest, tree } = this;
+    const at = new THREE.Vector3();
+    let nearest = Infinity;
+    const consider = (p: THREE.Vector3, reach: number): void => {
+      const along = p.clone().sub(ray.origin).dot(ray.direction);
+      if (along <= 0 || along >= nearest || ray.distanceSqToPoint(p) > reach * reach) return;
+      nearest = along;
+      at.copy(p);
+    };
+    if (tree && !forest) {
+      const nodes = tree.nodePositions();
+      const { shoots } = tree.result;
+      const p = new THREE.Vector3();
+      for (let k = 0; k < shoots.count; k++) consider(tree.object.localToWorld(p.fromArray(nodes, shoots.node[k] * 3)), 0.35);
+      if (nearest < Infinity) tree.push(at, ray.direction.clone().multiplyScalar(40), THREE.MathUtils.clamp(tree.result.height * 0.09, 0.6, 1.6));
+      return;
+    }
+    if (!forest) return;
+    const { count, position, tree: kind, scale } = forest.placement;
+    for (let i = 0; i < count; i++) {
+      const { height, bounds } = forest.results[kind[i]];
+      const wide = ((bounds.maxX - bounds.minX + bounds.maxZ - bounds.minZ) / 4) * scale[i];
+      const foot = new THREE.Vector3().fromArray(position, i * 3);
+      const near = new THREE.Vector3();
+      ray.distanceSqToSegment(foot, foot.clone().setY(foot.y + height * scale[i]), near);
+      // The ray enters the crown before it gets to the trunk.
+      const top = foot.clone().setY(near.y);
+      if (near.y < 0.2 || near.distanceTo(top) > wide) continue;
+      consider(near.addScaledVector(ray.direction, -0.6 * Math.sqrt(Math.max(0, wide * wide - near.distanceToSquared(top)))), 0.01);
+    }
+    if (nearest < Infinity) forest.push(at, ray.direction.clone().multiplyScalar(40), 1.8);
+  }
+
+  private stepBall(dt: number): void {
+    const { ball } = this;
+    if (!ball) return;
+    ball.step(dt);
+    // In a forest the camera walks along. A single tree is small enough to stay in view.
+    if (!this.forest || ball.dragged) return;
+    const way = ball.center.clone().sub(this.controls.target).setY(0).multiplyScalar(1 - Math.exp(-dt * 6));
+    this.controls.target.add(way);
+    this.camera.position.add(way);
+  }
+
   /** Blend sky, sun and haze from the current look toward an overcast day. */
   private applyWeather(dt: number): void {
     const { weather } = this;
@@ -373,6 +484,7 @@ export class Viewport {
     if (time !== null) this.forest.setYear(time);
     if (time !== null && this.yearSeconds > 0) this.forest.playYear(this.yearSeconds, { from: time });
     this.tintForest();
+    this.tree?.removeColliders();
     this.forest.prepare(this.renderer);
     this.treeRatio = this.maxRatio;
     this.slowness = 0;
@@ -449,6 +561,7 @@ export class Viewport {
     this.limitTilt();
     controls.update();
     this.placeFog();
+    this.placeBall();
   }
 
   clearTree(): void {
@@ -553,6 +666,7 @@ export class Viewport {
     this.camera.position.set(Math.sin(turn) * dist, Math.max(1.6, h * 0.36), Math.cos(turn) * dist).add(this.controls.target).setY(Math.max(1.6, h * 0.36));
     this.controls.update();
     this.placeFog();
+    this.placeBall();
   }
 
   /** Fit the tree again after the viewport changed shape, unless the user has chosen a view. */
@@ -608,6 +722,7 @@ export class Viewport {
   }
 
   update(dt: number, time: number, windSpeed: number, windTime?: number): void {
+    this.stepBall(Math.min(dt, 0.1));
     // Before drawing, because a new size clears the canvas.
     if (this.lite) this.keepPace(dt);
     this.limitTilt();
