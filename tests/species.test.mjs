@@ -175,3 +175,11 @@ test("forests grow the presets near their best age, and bushes stand closer", ()
   const reach = (species) => Math.max(...forest.scatterForest({ species, count: 100 }, [{ weight: 1 }]).position.map(Math.abs));
   assert.ok(reach("shrub") < reach("oak") * 0.5);
 });
+
+test("changing the species uses its own age unless one was chosen", () => {
+  const from = { ...core.defaultParams("sycamore"), seed: 7 };
+  const shrub = core.applySpecies(from, "shrub");
+  assert.deepEqual([shrub.age, shrub.seed], [core.defaultParams("shrub").age, 7]);
+  assert.equal(core.applySpecies(shrub, "oak").age, 40);
+  assert.equal(core.applySpecies({ ...from, age: 22 }, "cherry").age, 22);
+});

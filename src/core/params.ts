@@ -51,9 +51,10 @@ export function cloneParams(p: TreeParams): TreeParams {
   return { ...p };
 }
 
+/** Change the species. The seed stays, and so does an age that was chosen by hand: otherwise the new species starts at its own usual age. */
 export function applySpecies(base: TreeParams, species: SpeciesId): TreeParams {
   const next = { ...SPECIES[species].params };
-  next.age = base.age;
+  if (base.age !== SPECIES[base.species].params.age) next.age = base.age;
   next.seed = base.seed;
   next.leafForm = SPECIES[species].params.leafForm;
   return next;
