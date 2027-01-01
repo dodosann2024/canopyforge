@@ -10,7 +10,7 @@
   "dependencies": {
     "@react-three/drei": "^10.0.0",
     "@react-three/fiber": "^9.0.0",
-    "canopyforge": "https://cdn.jsdelivr.net/gh/dodosann2024/canopyforge@0f6bd496ac5985ec515373658ffd478e2d84bf8a/canopyforge.tgz",
+    "canopyforge": "^0.2.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "three": "^0.188.0"

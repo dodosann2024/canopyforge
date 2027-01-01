@@ -18,7 +18,7 @@ The workflow runs on GitHub-hosted runners with Node 22.14 and npm 11.6.2. It re
 
 ## The examples and StackBlitz
 
-The projects in `examples/` run on StackBlitz, which installs their dependencies from the web. As long as npm does not have everything they use (`createForest`, the newer species, `canopyforge/r3f`, `canopyforge/glb`, colliders and the shared wind), they install a packed copy of the library from the branch `cursor/examples-package-37ed`, pinned to a commit and served by jsDelivr. GitHub Pages and raw.githubusercontent.com cannot serve that file, because they reject the preflight requests that npm sends on StackBlitz.
+The projects in `examples/` run on StackBlitz, which installs their dependencies from npm. They ask for `canopyforge` `^0.2.0`. An example that uses something newer than the version on npm only works on StackBlitz after the next release, so raise the version in its `package.json` then.
 
 `npm run examples:check` builds the examples against the library as it is in the working tree.
 

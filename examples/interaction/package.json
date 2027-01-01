@@ -8,7 +8,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "canopyforge": "https://cdn.jsdelivr.net/gh/dodosann2024/canopyforge@0f6bd496ac5985ec515373658ffd478e2d84bf8a/canopyforge.tgz",
+    "canopyforge": "^0.2.0",
     "three": "^0.188.0"
   },
   "devDependencies": {
