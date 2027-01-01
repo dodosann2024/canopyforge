@@ -38,7 +38,7 @@ test("both languages have the same guides with the same code", () => {
 });
 
 test("guides and README files import only what exists", () => {
-  const known = { canopyforge: new Set(), "canopyforge/core": new Set(), "canopyforge/r3f": new Set() };
+  const known = { canopyforge: new Set(), "canopyforge/core": new Set(), "canopyforge/r3f": new Set(), "canopyforge/glb": new Set() };
   for (const item of items.values()) for (const entry of item.entries) known[entry].add(item.name);
   const files = [...readdirSync(root).filter((name) => /^README.*\.md$/.test(name)), ...guides.flatMap((name) => [`website/guide/${name}`, `website/zh/guide/${name}`])];
   let count = 0;

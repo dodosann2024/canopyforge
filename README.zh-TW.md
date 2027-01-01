@@ -21,6 +21,8 @@ CanopyForge 是採用 MIT 授權的 JavaScript 函式庫。它會先模擬樹木
 - **雪。** 雪花隨風飄移。積雪會壓彎枝條，直到被陣風抖落；地面積雪具有真實的厚度，並會慢慢融化。
 - **雨與水窪。** 雨勢可從毛毛雨一路調到暴雨。雨水會讓樹皮、樹葉與泥土的顏色變深，並在低窪處積成水窪。水窪會倒映樹木與天空、泛起漣漪，雨停後逐漸乾涸。
 - **森林。** 用少數幾棵長成的樹，在同一場景中繪製數百棵樹。近處的樹是具有多級細節的網格，遠處的樹是平面影像，風、四季和天氣對它們全部有效。
+- **遊戲互動。** 角色、球或任何移動的球體與膠囊體都能撥開枝葉，隨後樹會彈回。樹木、草、粒子和物理可以共用同一個風。
+- **匯出動畫 GLB。** 把樹儲存給 Unity、Godot 或 Blender 使用，包含骨骼、風循環、生長過程和四季。
 - **畫質等級。** `mobile`、`low`、`medium`、`high` 只改變繪製的精細程度，不會改變樹的形狀。
 - **行動裝置。** `mobile` 等級專為手機設計；展示頁面也為手機與平板提供專屬的觸控版面。
 - **TypeScript 與 React。** 所有型別與選項都有宣告和說明。React Three Fiber 元件可視需要匯入。
@@ -187,6 +189,48 @@ forest.update(dt, camera, time);
 
 細節隨距離降低，並保持在三角形預算之內，因此繪製 1,000 棵樹的開銷與 200 棵相近。生成樹木需要幾秒鐘。若不想讓頁面卡住，可以在 Worker 中生成 `forestTrees(options, quality)` 列出的樹，再依相同順序透過 `results` 傳給 `createForest`。
 
+### 角色互動與遊戲風
+
+![一顆球滾過灌木，枝葉在它身後合攏](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/contact.webp)
+
+把會碰到樹的物體交給樹或森林，並讓場景中的一切共用一個風：
+
+```js
+import { createWind } from "canopyforge";
+
+const player = { start: new THREE.Vector3(0, 0.35, 0), end: new THREE.Vector3(0, 1.45, 0), radius: 0.35 }; // 由你的遊戲移動
+const ball = { center: mesh.position, radius: 0.4 }; // 跟隨網格
+forest.addColliders([player, ball]);
+tree.push([0, 2, 0.5], [0, 0, -40]); // 撞擊：位置與衝量，單位 N·s
+
+const wind = createWind({ direction: [1, 0, 0.3], strength: 5, gustiness: 0.4 });
+tree.setWind(wind);
+forest.setWind(wind);
+wind.gust({ peak: 18, length: 3 }); // 一陣穿過場景的陣風
+
+// 在動畫迴圈中：
+wind.update(dt); // 在樹之前
+const { x, z } = wind.sample(mesh.position); // 該處的風，單位 m/s
+```
+
+灌木和細枝會立刻讓開，粗枝能頂住。`wind.sample` 傳回的陣風和渦流與吹彎該處樹木的完全相同，可以查詢現在或幾秒之後。`windShader(wind)` 在著色器中提供同樣的風，適合草和旗幟。在森林中，只有近到以網格繪製的樹才有反應。函式庫不會阻擋你的角色，請交給物理引擎處理。在 React 中使用 `<Collider>` 和 `useWind`。詳見[互動指南](https://dodosann2024.github.io/canopyforge/docs/zh/guide/interaction)（簡體中文）。
+
+### Unity、Godot 與 Blender
+
+![同一棵楓樹依季節各匯出一次，顯示在 Godot 中](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/godot.jpg)
+
+`canopyforge/glb` 把帶有骨架和動畫片段的樹寫入單一檔案：
+
+```js
+import { exportTreeGlb, SEASONS } from "canopyforge/glb";
+
+const file = await exportTreeGlb(tree.result, { growth: true, variants: SEASONS }); // Sway、Grow 與四季
+```
+
+風的片段 `Sway` 可無縫循環，`Grow` 從幼苗長到完整大小。四季儲存為材質變體，而 Godot 不讀取變體，因此請用 `year: SEASONS.autumn` 為它依季節各匯出一個檔案。匯出的檔案通過了 Khronos glTF 驗證器，並在 Three.js、Godot 4.8 和 Blender 5.2 中試用過，但沒有在 Unity 中實際試用。各軟體的匯入方法見[匯出指南](https://dodosann2024.github.io/canopyforge/docs/zh/guide/export)（簡體中文）。
+
+碰撞體、共用的風和 `canopyforge/glb` 在 0.1.1 版之後才加入。下個版本發布之前，請依上文的方法從 GitHub 安裝。
+
 ### React Three Fiber
 
 `canopyforge/r3f` 為 React Three Fiber 8 與 9 提供元件，更新與清理都會自動完成：
@@ -216,6 +260,8 @@ React 與 Fiber 是選用的對等相依套件，核心函式庫不使用它們�
 | 單棵樹 | 樹種、風、生長重播 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/basic-tree?file=main.js) · [原始碼](examples/basic-tree) |
 | 森林 | 混合樹種、一年中的時間、陰影 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/forest?file=main.js) · [原始碼](examples/forest) |
 | 四季與天氣 | 播放一年、雨、水窪、雪 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/weather-seasons?file=main.js) · [原始碼](examples/weather-seasons) |
+| 角色與風 | 灌木叢中的角色，草和種子隨同一個風擺動，陣風 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/interaction?file=main.js) · [原始碼](examples/interaction) |
+| 動畫 GLB | 匯出、四季、生長、下載 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/animated-glb?file=main.js) · [原始碼](examples/animated-glb) |
 | React Three Fiber | 以元件形式使用樹、森林與天氣 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/react-three-fiber?file=App.jsx) · [原始碼](examples/react-three-fiber) |
 
 如果 StackBlitz 停在「Cloning repo from GitHub」，請重新整理頁面。
@@ -306,6 +352,18 @@ console.log(result.height, result.nodeCount);
 
 `weather.add(forest)` 的用法與單棵樹相同，要求地面水平且高度為 0。
 
+### 互動與匯出
+
+| 呼叫 | 用途 |
+| --- | --- |
+| `tree.addColliders(list)`<br>`tree.removeColliders(list)` | 撥開枝葉的球體 `{ center, radius }` 和膠囊體 `{ start, end, radius }`，每次 `update` 時讀取。`Forest` 也有此方法。 |
+| `tree.push(point, impulse, radius)` | 把某處附近的一切撞開。`impulse` 的單位是牛頓·秒。`Forest` 也有此方法。 |
+| `createWind({ direction, strength, gustiness, curve })` | 供整個場景共用的風。把它傳給 `setWind`，並在更新樹之前呼叫 `wind.update(dt)`。 |
+| `wind.set(options)`<br>`wind.gust({ peak, length, delay })` | 變更風向、強度和陣風程度；送出一陣穿過場景的陣風。 |
+| `wind.sample(position, time)` | 某一地點和時刻的風的速度向量（m/s）。`tree.sampleWind` 和 `forest.sampleWind` 查詢它們自己的風。 |
+| `windShader(wind)` | 同一個風的 GLSL 程式碼，供你自己的材質使用。 |
+| `exportTreeGlb(result, options)` | 傳回動畫 `.glb` 檔案的位元組。選項有 `quality`、`sway`、`growth`、`year`、`variants`、`bones` 和 `bark`。 |
+
 ## 畫質等級
 
 三角形與葉片數量以預設的 40 年樹齡懸鈴木為準，其餘各欄為上限。
@@ -334,6 +392,7 @@ console.log(result.height, result.nodeCount);
 
 - **天氣**面板包含四季按鈕、一年中的時間滑桿、雨與雪。可透過 [`?panel=weather`](https://dodosann2024.github.io/canopyforge/?panel=weather) 直接開啟。
 - 畫面上方的**森林**開關可以顯示 50 到 1,000 棵樹，以及幀率、三角形和繪製呼叫數量。可透過 [`?forest=500`](https://dodosann2024.github.io/canopyforge/?forest=500) 直接開啟。
+- **觸碰**（Touch）會放入一顆小球，可以拖曳，也可以用 W、A、S、D 鍵讓它穿過枝葉。點擊或點按枝條會推它一下。檔案選單可以匯出動畫 GLB。
 - 在觸控螢幕上，單指旋轉，雙指縮放與平移。手機預設使用 `mobile`，平板預設使用 `low`，其他裝置預設使用 `medium`。可在網址後方加上參數來指定，例如 `?quality=high`。
 - 展示程式可將設定儲存為 `.canopy` 檔案，並將靜止狀態的樹匯出為 GLB。這兩項功能屬於展示程式，不包含在函式庫的 API 中。
 

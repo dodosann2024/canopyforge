@@ -21,6 +21,8 @@ CanopyForge est une bibliothèque JavaScript sous licence MIT. Elle simule la cr
 - **Neige.** Les flocons dérivent avec le vent. La neige s’accumule sur les branches et les fait ployer jusqu’à ce qu’une rafale la décroche. Au sol, elle forme une couche d’une réelle épaisseur, puis fond lentement.
 - **Pluie et flaques.** De la bruine au déluge, la pluie assombrit l’écorce, les feuilles et la terre. Les flaques se forment dans les creux, reflètent l’arbre et le ciel, se rident sous les gouttes, puis s’assèchent.
 - **Forêts.** Des centaines d’arbres dans une même scène, dessinés à partir de quelques arbres simulés. Les arbres proches sont des maillages à plusieurs niveaux de détail, les plus lointains de simples images, et le vent, les saisons et la météo agissent sur tous.
+- **Interaction avec le jeu.** Personnages, balles, toute sphère ou capsule en mouvement écarte les branches et les feuilles, puis l’arbre revient en place. Un même vent peut animer les arbres, l’herbe, les particules et la physique.
+- **Export GLB animé.** Enregistrez un arbre pour Unity, Godot ou Blender avec ses os, une boucle de vent, sa croissance et les quatre saisons.
 - **Niveaux de qualité.** `mobile`, `low`, `medium` et `high` modifient la finesse du rendu, jamais la forme de l’arbre.
 - **Mobile.** Le niveau `mobile` est destiné aux téléphones, et la démo dispose d’une interface tactile dédiée aux téléphones et aux tablettes.
 - **TypeScript et React.** Tous les types et toutes les options sont déclarés et documentés. Les composants React Three Fiber s’importent à part, si vous en avez besoin.
@@ -187,6 +189,48 @@ forest.update(dt, camera, time);
 
 Le détail diminue avec la distance et respecte un budget de triangles : dessiner 1 000 arbres coûte donc à peu près autant que 200. La simulation des arbres prend quelques secondes. Pour que la page reste réactive, faites pousser dans des workers les arbres que renvoie `forestTrees(options, quality)`, puis passez les résultats à `createForest` dans `results`, dans le même ordre.
 
+### Personnages et vent du jeu
+
+![Une balle traverse un buisson qui se referme derrière elle](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/contact.webp)
+
+Donnez à un arbre ou à une forêt les corps qui doivent les toucher, et partagez un seul vent dans toute la scène :
+
+```js
+import { createWind } from "canopyforge";
+
+const player = { start: new THREE.Vector3(0, 0.35, 0), end: new THREE.Vector3(0, 1.45, 0), radius: 0.35 }; // déplacée par votre jeu
+const ball = { center: mesh.position, radius: 0.4 }; // suit le maillage
+forest.addColliders([player, ball]);
+tree.push([0, 2, 0.5], [0, 0, -40]); // un choc : lieu et impulsion en N·s
+
+const wind = createWind({ direction: [1, 0, 0.3], strength: 5, gustiness: 0.4 });
+tree.setWind(wind);
+forest.setWind(wind);
+wind.gust({ peak: 18, length: 3 }); // à tout moment
+
+// Dans la boucle d’animation :
+wind.update(dt); // avant les arbres
+const { x, z } = wind.sample(mesh.position); // le vent à cet endroit, en m/s
+```
+
+Les buissons et les rameaux cèdent aussitôt, les grosses branches résistent. `wind.sample` renvoie les rafales et les tourbillons qui courbent les arbres à cet endroit, maintenant ou quelques secondes plus tard. `windShader(wind)` fait de même dans un shader, pour l’herbe et les drapeaux. Dans une forêt, seuls réagissent les arbres assez proches pour être dessinés en maillages. Rien n’arrête votre personnage : confiez cela à votre moteur physique. Avec React, utilisez `<Collider>` et `useWind`. Le [guide d’interaction](https://dodosann2024.github.io/canopyforge/docs/guide/interaction) (en anglais) donne les détails.
+
+### Unity, Godot et Blender
+
+![Un même érable exporté une fois par saison, dans Godot](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/godot.jpg)
+
+`canopyforge/glb` écrit dans un seul fichier un arbre avec son squelette et ses clips d’animation :
+
+```js
+import { exportTreeGlb, SEASONS } from "canopyforge/glb";
+
+const file = await exportTreeGlb(tree.result, { growth: true, variants: SEASONS }); // Sway, Grow et quatre saisons
+```
+
+Le clip de vent `Sway` boucle sans raccord visible, et `Grow` va de la jeune pousse à la taille adulte. Les saisons sont des variantes de matériaux, que Godot ne lit pas : exportez pour lui un fichier par saison avec `year: SEASONS.autumn`. Les fichiers passent le validateur glTF de Khronos et ont été essayés dans Three.js, Godot 4.8 et Blender 5.2, mais pas dans Unity. Le [guide d’export](https://dodosann2024.github.io/canopyforge/docs/guide/export) (en anglais) explique l’importation dans chaque logiciel.
+
+Les collisions, le vent partagé et `canopyforge/glb` sont postérieurs à la version 0.1.1. En attendant la prochaine version, installez la bibliothèque depuis GitHub comme indiqué plus haut.
+
 ### React Three Fiber
 
 `canopyforge/r3f` fournit des composants pour React Three Fiber 8 et 9. Mises à jour et nettoyage sont automatiques :
@@ -216,6 +260,8 @@ De petits projets qui s’exécutent dans le navigateur. Modifiez le code et obs
 | Un arbre | Espèces, vent, lecture de la croissance | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/basic-tree?file=main.js) · [Code source](examples/basic-tree) |
 | Forêt | Espèces mélangées, moment de l’année, ombres | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/forest?file=main.js) · [Code source](examples/forest) |
 | Saisons et météo | Une année qui défile, pluie, flaques, neige | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/weather-seasons?file=main.js) · [Code source](examples/weather-seasons) |
+| Personnages et vent | Un personnage dans les buissons, herbe et graines dans le même vent, rafales | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/interaction?file=main.js) · [Code source](examples/interaction) |
+| GLB animé | Export, saisons, croissance, téléchargement | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/animated-glb?file=main.js) · [Code source](examples/animated-glb) |
 | React Three Fiber | Arbre, forêt et météo sous forme de composants | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/react-three-fiber?file=App.jsx) · [Code source](examples/react-three-fiber) |
 
 Si StackBlitz reste bloqué sur « Cloning repo from GitHub », rechargez la page.
@@ -306,6 +352,18 @@ La météo évolue progressivement et se désactive d’elle-même une fois que 
 
 `weather.add(forest)` s’utilise comme pour un arbre et demande un sol plat à la hauteur 0.
 
+### Interaction et export
+
+| Appel | Rôle |
+| --- | --- |
+| `tree.addColliders(list)`<br>`tree.removeColliders(list)` | Sphères `{ center, radius }` et capsules `{ start, end, radius }` qui écartent branches et feuilles. Elles sont lues à chaque `update`. Existe aussi sur une `Forest`. |
+| `tree.push(point, impulse, radius)` | Repousse tout ce qui se trouve près d’un point. `impulse` est en newtons-secondes. Existe aussi sur une `Forest`. |
+| `createWind({ direction, strength, gustiness, curve })` | Un seul vent pour toute la scène. Passez-le à `setWind` et appelez `wind.update(dt)` avant les arbres. |
+| `wind.set(options)`<br>`wind.gust({ peak, length, delay })` | Modifie la direction, la force et l’irrégularité ; envoie une rafale à travers la scène. |
+| `wind.sample(position, time)` | Vitesse du vent en m/s (vecteur) en un lieu et à un instant donnés. `tree.sampleWind` et `forest.sampleWind` font de même pour leur propre vent. |
+| `windShader(wind)` | Le même vent en GLSL, pour vos propres matériaux. |
+| `exportTreeGlb(result, options)` | Renvoie les octets d’un fichier `.glb` animé. Options : `quality`, `sway`, `growth`, `year`, `variants`, `bones` et `bark`. |
+
 ## Niveaux de qualité
 
 Les nombres de triangles et de feuilles correspondent au platane de 40 ans par défaut. Les autres colonnes sont des limites maximales.
@@ -334,6 +392,7 @@ La [démo en ligne](https://dodosann2024.github.io/canopyforge/) est un petit é
 
 - Le panneau **Weather** (météo) réunit les quatre saisons, un curseur pour le moment de l’année, la pluie et la neige. Ouvrez-le directement avec [`?panel=weather`](https://dodosann2024.github.io/canopyforge/?panel=weather).
 - **Forêt** (Forest), le sélecteur au-dessus de l’image, affiche de 50 à 1 000 arbres avec la fréquence d’images, les triangles et les appels de dessin. Accès direct : [`?forest=500`](https://dodosann2024.github.io/canopyforge/?forest=500).
+- **Toucher** (Touch) fait apparaître une balle à glisser, ou à déplacer avec les touches W, A, S et D, à travers le feuillage. Un clic ou un appui sur une branche la pousse. Le menu Fichier exporte le GLB animé.
 - Sur écran tactile, un doigt fait tourner la vue, deux doigts zooment et la déplacent. Les téléphones démarrent en `mobile`, les tablettes en `low` et les autres appareils en `medium`. Pour choisir un autre niveau, ajoutez par exemple `?quality=high` à l’adresse.
 - La démo enregistre les réglages dans des fichiers `.canopy` et exporte l’arbre au repos au format GLB. Ces deux fonctions appartiennent à la démo et ne font pas partie de l’API de la bibliothèque.
 

@@ -62,6 +62,35 @@ The components call `update` and `dispose` for you, also in strict mode.
 
 Pass `height`, `keep`, `bark` and `results` as values that stay the same between renders: define them outside the component, or use `useMemo` and `useCallback`.
 
+## Touch and wind {#touch-and-wind}
+
+A `<Collider>` pushes the branches of every `<Tree>` and `<Forest>` in the scene aside. Put it inside whatever moves. With `height` it is a capsule, without it a ball. `useWind` makes one [wind for the whole scene](./interaction#one-wind):
+
+```jsx
+import { Collider, Forest, useWind } from "canopyforge/r3f";
+
+function Meadow() {
+  const wind = useWind({ strength: 5, gustiness: 0.4 });
+  const hero = useRef(null);
+  const flag = useRef(null);
+  useFrame(() => {
+    const { x, z } = wind.sample(flag.current.position);
+    flag.current.rotation.y = Math.atan2(x, z);
+  });
+  return (
+    <>
+      <Forest species="shrub" count={80} area={40} wind={wind} />
+      <group ref={hero}>
+        <Collider radius={0.35} height={1.8} position={[0, 0.9, 0]} />
+      </group>
+      <mesh ref={flag} position={[0, 3, 0]}><boxGeometry args={[0.05, 0.6, 1]} /></mesh>
+    </>
+  );
+}
+```
+
+Use the ref for the rest: `forest.current.push(point, impulse)`, `wind.gust()`.
+
 ## Refs
 
 A ref gives the object of the core library, for everything without a prop:
@@ -92,7 +121,7 @@ function Sky() {
 
 ## Order within a frame
 
-The weather runs at priority -0.3, plants at -0.2 and reflections at -0.1. Code that moves the camera should run before them, so give its `useFrame` a priority of -1. The controls from Drei already do that.
+The shared wind runs at priority -0.35, the weather at -0.3, colliders at -0.25, plants at -0.2 and reflections at -0.1. Code that moves the camera or a character should run before them, so give its `useFrame` a priority of -1. The controls from Drei already do that.
 
 With `frameloop="demand"`, a change of props draws one frame, but wind, weather and the pictures for far trees need frames of their own. Keep the default `always` while anything should move.
 

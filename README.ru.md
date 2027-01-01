@@ -21,6 +21,8 @@ CanopyForge — это библиотека JavaScript с лицензией MIT
 - **Снег.** Хлопья сносит ветром. Снег копится на ветвях и пригибает их, пока его не стряхнёт порыв. На земле он образует слой настоящей толщины и постепенно тает.
 - **Дождь и лужи.** От мороси до ливня: дождь делает кору, листья и почву темнее. Лужи собираются в низинах, отражают дерево и небо, покрываются рябью и затем высыхают.
 - **Леса.** Сотни деревьев в одной сцене, нарисованные на основе нескольких выращенных. Ближние деревья — это сетки с несколькими уровнями детализации, дальние — плоские изображения, а ветер, времена года и погода действуют на все.
+- **Взаимодействие в играх.** Персонажи, мячи и любые движущиеся сферы и капсулы раздвигают ветки и листья, а дерево пружинит обратно. Один ветер может управлять деревьями, травой, частицами и физикой.
+- **Экспорт анимированного GLB.** Сохраните дерево для Unity, Godot или Blender с костями, циклом ветра, ростом и четырьмя временами года.
 - **Уровни качества.** `mobile`, `low`, `medium` и `high` меняют детальность отрисовки, но не форму дерева.
 - **Мобильные устройства.** Уровень `mobile` рассчитан на телефоны, а у демо есть отдельный сенсорный интерфейс для телефонов и планшетов.
 - **TypeScript и React.** Все типы и параметры объявлены и описаны. Компоненты для React Three Fiber подключаются отдельно, если они нужны.
@@ -187,6 +189,48 @@ forest.update(dt, camera, time);
 
 Детализация падает с расстоянием и подстраивается под лимит треугольников, поэтому 1000 деревьев рисуются примерно с теми же затратами, что и 200. Выращивание занимает несколько секунд. Чтобы страница не зависала, вырастите в воркерах деревья из списка `forestTrees(options, quality)` и передайте результаты в `createForest` через `results` в том же порядке.
 
+### Персонажи и игровой ветер
+
+![Мяч катится сквозь куст, и ветки смыкаются за ним](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/contact.webp)
+
+Передайте дереву или лесу тела, которые должны их касаться, и задайте один ветер на всю сцену:
+
+```js
+import { createWind } from "canopyforge";
+
+const player = { start: new THREE.Vector3(0, 0.35, 0), end: new THREE.Vector3(0, 1.45, 0), radius: 0.35 }; // перемещает ваша игра
+const ball = { center: mesh.position, radius: 0.4 }; // следует за сеткой
+forest.addColliders([player, ball]);
+tree.push([0, 2, 0.5], [0, 0, -40]); // удар: место и импульс в Н·с
+
+const wind = createWind({ direction: [1, 0, 0.3], strength: 5, gustiness: 0.4 });
+tree.setWind(wind);
+forest.setWind(wind);
+wind.gust({ peak: 18, length: 3 }); // в любой момент
+
+// В цикле анимации:
+wind.update(dt); // до деревьев
+const { x, z } = wind.sample(mesh.position); // ветер в этой точке, м/с
+```
+
+Кусты и тонкие ветки поддаются сразу, толстые держатся. `wind.sample` возвращает те же порывы и завихрения, которые гнут деревья в этом месте, сейчас или через несколько секунд. `windShader(wind)` делает то же в шейдере, для травы и флагов. В лесу реагируют только деревья, которые достаточно близки, чтобы рисоваться сетками. Персонажа ничто не останавливает: поручите это физическому движку. В React используйте `<Collider>` и `useWind`. Подробности — в [руководстве по взаимодействию](https://dodosann2024.github.io/canopyforge/docs/guide/interaction) (на английском).
+
+### Unity, Godot и Blender
+
+![Один и тот же клён, экспортированный для каждого времени года, в Godot](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/godot.jpg)
+
+`canopyforge/glb` записывает в один файл дерево со скелетом и анимационными клипами:
+
+```js
+import { exportTreeGlb, SEASONS } from "canopyforge/glb";
+
+const file = await exportTreeGlb(tree.result, { growth: true, variants: SEASONS }); // Sway, Grow и четыре времени года
+```
+
+Клип ветра `Sway` повторяется без стыка, а `Grow` показывает рост от саженца до полного размера. Времена года хранятся как варианты материалов. Godot их не читает, поэтому для него экспортируйте по файлу на каждое время года: `year: SEASONS.autumn`. Файлы проходят валидатор glTF от Khronos и проверены в Three.js, Godot 4.8 и Blender 5.2, но не в самом Unity. Импорт в каждую программу описан в [руководстве по экспорту](https://dodosann2024.github.io/canopyforge/docs/guide/export) (на английском).
+
+Столкновения, общий ветер и `canopyforge/glb` появились после версии 0.1.1. До следующего выпуска устанавливайте библиотеку с GitHub, как показано выше.
+
 ### React Three Fiber
 
 В `canopyforge/r3f` есть компоненты для React Three Fiber 8 и 9. Они сами обновляются и освобождают ресурсы:
@@ -216,6 +260,8 @@ React и Fiber — необязательные одноранговые зав�
 | Одно дерево | Виды, ветер, воспроизведение роста | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/basic-tree?file=main.js) · [Исходный код](examples/basic-tree) |
 | Лес | Смешанные виды, момент года, тени | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/forest?file=main.js) · [Исходный код](examples/forest) |
 | Времена года и погода | Смена времён года, дождь, лужи, снег | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/weather-seasons?file=main.js) · [Исходный код](examples/weather-seasons) |
+| Персонажи и ветер | Персонаж в кустах, трава и семена на одном ветру, порывы | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/interaction?file=main.js) · [Исходный код](examples/interaction) |
+| Анимированный GLB | Экспорт, времена года, рост, скачивание | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/animated-glb?file=main.js) · [Исходный код](examples/animated-glb) |
 | React Three Fiber | Дерево, лес и погода в виде компонентов | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/react-three-fiber?file=App.jsx) · [Исходный код](examples/react-three-fiber) |
 
 Если StackBlitz завис на «Cloning repo from GitHub», перезагрузите страницу.
@@ -306,6 +352,18 @@ console.log(result.height, result.nodeCount);
 
 `weather.add(forest)` работает так же, как для одного дерева; земля должна быть ровной и находиться на высоте 0.
 
+### Взаимодействие и экспорт
+
+| Вызов | Что делает |
+| --- | --- |
+| `tree.addColliders(list)`<br>`tree.removeColliders(list)` | Сферы `{ center, radius }` и капсулы `{ start, end, radius }`, которые раздвигают ветки и листья. Читаются при каждом `update`. Есть и у `Forest`. |
+| `tree.push(point, impulse, radius)` | Отбрасывает всё, что находится рядом с точкой. `impulse` задаётся в ньютон-секундах. Есть и у `Forest`. |
+| `createWind({ direction, strength, gustiness, curve })` | Один ветер на всю сцену. Передайте его в `setWind` и вызывайте `wind.update(dt)` до обновления деревьев. |
+| `wind.set(options)`<br>`wind.gust({ peak, length, delay })` | Меняет направление, силу и порывистость; посылает через сцену один порыв. |
+| `wind.sample(position, time)` | Вектор скорости ветра в м/с в заданном месте и в заданный момент. `tree.sampleWind` и `forest.sampleWind` делают то же для собственного ветра. |
+| `windShader(wind)` | Тот же ветер в виде GLSL для ваших материалов. |
+| `exportTreeGlb(result, options)` | Возвращает байты анимированного файла `.glb`. Параметры: `quality`, `sway`, `growth`, `year`, `variants`, `bones` и `bark`. |
+
 ## Уровни качества
 
 Число треугольников и листьев указано для платана возрастом 40 лет, который создаётся по умолчанию. Остальные столбцы — верхние пределы.
@@ -334,6 +392,7 @@ console.log(result.height, result.nodeCount);
 
 - На панели **Weather** (погода) собраны четыре времени года, ползунок момента года, дождь и снег. Её можно открыть сразу: [`?panel=weather`](https://dodosann2024.github.io/canopyforge/?panel=weather).
 - **Лес** (Forest) — переключатель над изображением: показывает от 50 до 1000 деревьев, частоту кадров, число треугольников и вызовов отрисовки. Открыть сразу: [`?forest=500`](https://dodosann2024.github.io/canopyforge/?forest=500).
+- **Касание** (Touch) добавляет мяч: его можно перетаскивать или водить сквозь листву клавишами W, A, S и D. Щелчок или касание толкает ветку. Анимированный GLB экспортируется из меню файла.
 - На сенсорном экране один палец вращает вид, два — масштабируют и сдвигают его. Телефоны начинают с уровня `mobile`, планшеты — с `low`, остальные устройства — с `medium`. Чтобы выбрать другой уровень, добавьте к адресу, например, `?quality=high`.
 - Демо сохраняет настройки в файлы `.canopy` и экспортирует дерево в состоянии покоя в GLB. Обе функции относятся к демо и не входят в API библиотеки.
 

@@ -9,7 +9,7 @@ npm install canopyforge three
 `three` has to be 0.160 or newer. The package is ESM only and brings its own TypeScript declarations.
 
 ::: warning Newer than 0.1.1
-`createForest`, the eight newer species and the React components are not in version 0.1.1 on npm. Until the next release, install the current state from GitHub. This builds the library during installation:
+`createForest`, the eight newer species, the React components, colliders, the shared wind and the animated GLB export are not in version 0.1.1 on npm. Until the next release, install the current state from GitHub. This builds the library during installation:
 
 ```bash
 npm install github:dodosann2024/canopyforge three
@@ -20,6 +20,7 @@ npm install github:dodosann2024/canopyforge three
 | --- | --- | --- |
 | `canopyforge` | Trees, forests and weather for Three.js | `three` |
 | `canopyforge/core` | Growth, wind and seasons as plain data, for workers and Node.js | nothing |
+| `canopyforge/glb` | [Animated GLB files](./export) for Unity, Godot and Blender | `three` |
 | `canopyforge/r3f` | [React components and hooks](./react) | `three`, `react`, `@react-three/fiber` |
 
 ## Your first tree

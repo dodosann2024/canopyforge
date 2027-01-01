@@ -24,6 +24,12 @@ features:
   - title: 季节与天气
     details: 发芽、开花、秋色和落叶。雨后有积水，积雪会压弯枝条。
     link: /zh/guide/seasons-weather
+  - title: 面向游戏
+    details: 角色可以拨开枝叶，树木、草和粒子由同一个风驱动。
+    link: /zh/guide/interaction
+  - title: Unity、Godot 和 Blender
+    details: 把树导出为动画 GLB，包含骨骼、风循环、生长和四季。
+    link: /zh/guide/export
   - title: React 组件
     details: Tree、Forest 和 Weather 均有组件。核心库不依赖 React。
     link: /zh/guide/react

@@ -21,6 +21,8 @@ CanopyForge는 MIT 라이선스로 배포되는 JavaScript 라이브러리입니
 - **눈.** 눈송이는 바람을 따라 흩날립니다. 가지에 쌓인 눈은 돌풍에 떨어질 때까지 가지를 짓누르고, 땅에 쌓인 눈은 실제로 두께를 이루었다가 천천히 녹습니다.
 - **비와 물웅덩이.** 이슬비부터 폭우까지 조절할 수 있습니다. 비가 오면 나무껍질과 잎, 흙이 짙어지고 움푹한 곳에 물웅덩이가 생깁니다. 물웅덩이는 나무와 하늘을 비추고 잔물결이 일다가, 비가 그치면 말라 갑니다.
 - **숲.** 자라난 나무 몇 그루를 바탕으로 한 장면에 수백 그루를 그립니다. 가까운 나무는 여러 단계의 디테일을 가진 메시이고 먼 나무는 평면 이미지이며, 바람과 계절, 날씨가 모든 나무에 적용됩니다.
+- **게임 상호작용.** 캐릭터나 공처럼 움직이는 구와 캡슐이 가지와 잎을 밀어내고, 나무는 자연스럽게 되돌아옵니다. 나무, 풀, 파티클, 물리가 같은 바람을 함께 쓸 수 있습니다.
+- **애니메이션 GLB 내보내기.** 본, 바람 루프, 성장, 사계절이 담긴 나무를 Unity, Godot, Blender용으로 저장합니다.
 - **품질 단계.** `mobile`, `low`, `medium`, `high`는 그리는 세밀함만 바꾸며 나무의 모양은 바꾸지 않습니다.
 - **모바일.** `mobile` 단계는 휴대전화용입니다. 데모에는 휴대전화와 태블릿 전용 터치 레이아웃이 있습니다.
 - **TypeScript와 React.** 모든 타입과 옵션에 선언과 설명이 있습니다. React Three Fiber 컴포넌트는 필요할 때만 가져오면 됩니다.
@@ -187,6 +189,48 @@ forest.update(dt, camera, time);
 
 디테일은 거리에 따라 줄어들고 삼각형 예산에 맞춰지므로, 1,000그루를 그리는 비용은 200그루와 비슷합니다. 나무를 키우는 데는 몇 초가 걸립니다. 페이지가 멈추지 않게 하려면 `forestTrees(options, quality)`가 돌려주는 나무를 워커에서 키운 다음, 같은 순서로 `results`에 담아 `createForest`에 전달하세요.
 
+### 캐릭터와 게임 바람
+
+![공이 덤불 속을 굴러가고 그 뒤로 잎이 다시 닫히는 모습](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/contact.webp)
+
+나무나 숲에 닿을 물체를 넘기고, 장면 전체가 바람 하나를 함께 쓰게 합니다.
+
+```js
+import { createWind } from "canopyforge";
+
+const player = { start: new THREE.Vector3(0, 0.35, 0), end: new THREE.Vector3(0, 1.45, 0), radius: 0.35 }; // 게임에서 움직임
+const ball = { center: mesh.position, radius: 0.4 }; // 메시를 따라감
+forest.addColliders([player, ball]);
+tree.push([0, 2, 0.5], [0, 0, -40]); // 타격: 위치와 충격량(N·s)
+
+const wind = createWind({ direction: [1, 0, 0.3], strength: 5, gustiness: 0.4 });
+tree.setWind(wind);
+forest.setWind(wind);
+wind.gust({ peak: 18, length: 3 }); // 장면을 지나가는 돌풍
+
+// 애니메이션 루프에서:
+wind.update(dt); // 나무보다 먼저
+const { x, z } = wind.sample(mesh.position); // 그 자리의 바람(m/s)
+```
+
+덤불과 잔가지는 바로 비켜나고 굵은 가지는 버팁니다. `wind.sample`은 그 자리의 나무를 휘게 하는 것과 똑같은 돌풍과 소용돌이를 현재 또는 몇 초 뒤에 대해 반환합니다. `windShader(wind)`는 같은 바람을 셰이더에서 쓰게 해 주며 풀과 깃발에 알맞습니다. 숲에서는 메시로 그려질 만큼 가까운 나무만 반응합니다. 캐릭터를 막아 주지는 않으므로 그 부분은 물리 엔진에 맡기세요. React에서는 `<Collider>`와 `useWind`를 사용합니다. 자세한 내용은 [상호작용 가이드](https://dodosann2024.github.io/canopyforge/docs/guide/interaction)(영어)를 참고하세요.
+
+### Unity, Godot, Blender
+
+![계절마다 한 번씩 내보낸 같은 단풍나무를 Godot에서 본 모습](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/godot.jpg)
+
+`canopyforge/glb`는 스켈레톤과 애니메이션 클립이 있는 나무를 파일 하나로 저장합니다.
+
+```js
+import { exportTreeGlb, SEASONS } from "canopyforge/glb";
+
+const file = await exportTreeGlb(tree.result, { growth: true, variants: SEASONS }); // Sway, Grow, 사계절
+```
+
+바람 클립 `Sway`는 이음매 없이 반복되고, `Grow`는 묘목에서 다 자란 나무까지 이어집니다. 사계절은 머티리얼 변형(variant)으로 저장되는데 Godot는 이를 읽지 못하므로, Godot용으로는 `year: SEASONS.autumn`처럼 계절마다 파일을 하나씩 내보내세요. 파일은 Khronos glTF 검사기를 통과했고 Three.js, Godot 4.8, Blender 5.2에서 확인했지만 Unity에서는 직접 확인하지 못했습니다. 프로그램별로 가져오는 방법은 [내보내기 가이드](https://dodosann2024.github.io/canopyforge/docs/guide/export)(영어)에 있습니다.
+
+콜라이더, 공유 바람, `canopyforge/glb`는 0.1.1 이후에 추가되었습니다. 다음 릴리스 전까지는 위에 나온 방법으로 GitHub에서 설치하세요.
+
 ### React Three Fiber
 
 `canopyforge/r3f`에는 React Three Fiber 8과 9용 컴포넌트가 있습니다. 업데이트와 정리는 자동으로 이루어집니다.
@@ -216,6 +260,8 @@ React와 Fiber는 선택적 피어 의존성이며 코어 라이브러리는 이
 | 나무 한 그루 | 수종, 바람, 성장 재생 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/basic-tree?file=main.js) · [소스](examples/basic-tree) |
 | 숲 | 섞인 수종, 시기, 그림자 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/forest?file=main.js) · [소스](examples/forest) |
 | 사계절과 날씨 | 한 해 재생, 비, 물웅덩이, 눈 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/weather-seasons?file=main.js) · [소스](examples/weather-seasons) |
+| 캐릭터와 바람 | 덤불 속 캐릭터, 같은 바람에 흔들리는 풀과 씨앗, 돌풍 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/interaction?file=main.js) · [소스](examples/interaction) |
+| 애니메이션 GLB | 내보내기, 사계절, 성장, 다운로드 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/animated-glb?file=main.js) · [소스](examples/animated-glb) |
 | React Three Fiber | 나무, 숲, 날씨를 컴포넌트로 사용 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/react-three-fiber?file=App.jsx) · [소스](examples/react-three-fiber) |
 
 StackBlitz가 "Cloning repo from GitHub"에서 멈추면 페이지를 새로 고치세요.
@@ -306,6 +352,18 @@ console.log(result.height, result.nodeCount);
 
 `weather.add(forest)`는 나무 한 그루일 때와 같은 방식으로 동작하며, 땅이 평평하고 높이가 0이어야 합니다.
 
+### 상호작용과 내보내기
+
+| 호출 | 설명 |
+| --- | --- |
+| `tree.addColliders(list)`<br>`tree.removeColliders(list)` | 가지와 잎을 밀어내는 구 `{ center, radius }`와 캡슐 `{ start, end, radius }`를 등록합니다. `update`마다 값을 읽습니다. `Forest`에도 있습니다. |
+| `tree.push(point, impulse, radius)` | 한 지점 가까이에 있는 것을 모두 쳐 냅니다. `impulse`의 단위는 뉴턴초입니다. `Forest`에도 있습니다. |
+| `createWind({ direction, strength, gustiness, curve })` | 장면 전체가 함께 쓰는 바람입니다. `setWind`에 넘기고, 나무보다 먼저 `wind.update(dt)`를 호출합니다. |
+| `wind.set(options)`<br>`wind.gust({ peak, length, delay })` | 풍향, 세기, 변동 정도를 바꿉니다. 장면을 지나가는 돌풍을 하나 보냅니다. |
+| `wind.sample(position, time)` | 한 지점과 시각의 바람 속도 벡터(m/s)입니다. `tree.sampleWind`와 `forest.sampleWind`는 각자의 바람을 알려 줍니다. |
+| `windShader(wind)` | 같은 바람의 GLSL 코드로, 직접 만든 머티리얼에 사용합니다. |
+| `exportTreeGlb(result, options)` | 애니메이션 `.glb` 파일의 바이트를 반환합니다. 옵션은 `quality`, `sway`, `growth`, `year`, `variants`, `bones`, `bark`입니다. |
+
 ## 품질 단계
 
 삼각형 수와 잎 수는 기본값인 수령 40년 버즘나무 기준입니다. 나머지 열은 상한값입니다.
@@ -334,6 +392,7 @@ console.log(result.height, result.nodeCount);
 
 - **Weather**(날씨) 패널에는 사계절 버튼, 시기 슬라이더, 비, 눈이 있습니다. [`?panel=weather`](https://dodosann2024.github.io/canopyforge/?panel=weather)로 바로 열 수 있습니다.
 - 화면 위쪽의 **숲**(Forest) 스위치를 누르면 나무 50~1,000그루와 프레임 속도, 삼각형 수, 드로 콜 수를 볼 수 있습니다. [`?forest=500`](https://dodosann2024.github.io/canopyforge/?forest=500)으로 바로 열 수 있습니다.
+- **만지기**(Touch)를 켜면 공이 나타나며, 끌거나 W, A, S, D 키로 잎 사이를 지나가게 할 수 있습니다. 가지를 클릭하거나 탭하면 밀립니다. 파일 메뉴에서 애니메이션 GLB를 내보낼 수 있습니다.
 - 터치 화면에서는 한 손가락으로 돌리고, 두 손가락으로 확대·축소하고 이동합니다. 기본 품질은 휴대전화가 `mobile`, 태블릿이 `low`, 그 밖의 기기가 `medium`입니다. `?quality=high`처럼 주소에 붙여 직접 지정할 수도 있습니다.
 - 데모에서는 설정을 `.canopy` 파일로 저장하고, 정지 상태의 나무를 GLB로 내보낼 수 있습니다. 둘 다 데모의 기능이며 라이브러리 API에는 포함되지 않습니다.
 

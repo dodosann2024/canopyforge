@@ -7,7 +7,7 @@ import ts from "typescript";
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
 
-const ENTRIES = { canopyforge: "src/index.ts", "canopyforge/core": "src/core/index.ts", "canopyforge/r3f": "src/r3f/index.ts" };
+const ENTRIES = { canopyforge: "src/index.ts", "canopyforge/core": "src/core/index.ts", "canopyforge/r3f": "src/r3f/index.ts", "canopyforge/glb": "src/glb/index.ts" };
 
 /** What goes on which page, in this order. The test fails if an export is missing. */
 export const PAGES = {
@@ -26,6 +26,16 @@ export const PAGES = {
     lead: ["Rain, puddles and snow for a scene with trees.", "为含有树木的场景添加雨、积水和雪。"],
     names: ["createWeather", "WeatherSceneOptions", "WeatherOptions", "Weather", "WeatherState", "WeatherLight", "WeatherSubject", "Shelter", "WeatherModel", "CALM_WEATHER", "seasonWeather", "seasonTemperature", "yearDate"],
   },
+  interaction: {
+    title: ["Wind and contact", "风与接触"],
+    lead: ["One wind for a whole scene, and bodies that push leaves and branches aside. Both work with `Tree` and `Forest`.", "供整个场景共用的风，以及拨开枝叶的物体。两者都适用于 `Tree` 和 `Forest`。"],
+    names: ["createWind", "WindOptions", "Wind", "GustOptions", "WindSample", "windShader", "WindShader", "Collider", "SphereCollider", "CapsuleCollider", "Place"],
+  },
+  export: {
+    title: ["Animated GLB", "动画 GLB"],
+    lead: ["Writes a tree with bones and animation clips to a `.glb` file. From `canopyforge/glb`.", "把带骨骼和动画片段的树写入 `.glb` 文件。来自 `canopyforge/glb`。"],
+    names: ["exportTreeGlb", "TreeGlbOptions", "GlbSway", "SEASONS", "BarkImages"],
+  },
   species: {
     title: ["Species, growth and quality", "树种、生长与画质"],
     lead: ["The growth simulation and its parameters. Everything here works without a renderer.", "生长模拟及其参数。这里的所有内容都不需要渲染器。"],
@@ -40,7 +50,7 @@ export const PAGES = {
     title: ["React Three Fiber", "React Three Fiber"],
     lead: ["Components and hooks from `canopyforge/r3f`. Use them inside `<Canvas>`.", "来自 `canopyforge/r3f` 的组件和 Hook，在 `<Canvas>` 内使用。"],
     entry: "canopyforge/r3f",
-    names: ["Tree", "TreeProps", "useTree", "UseTreeOptions", "Forest", "ForestProps", "useForest", "UseForestOptions", "Weather", "WeatherProps", "useWeather", "Ground", "ClimateProps", "PlacementProps", "Refable"],
+    names: ["Tree", "TreeProps", "useTree", "UseTreeOptions", "Forest", "ForestProps", "useForest", "UseForestOptions", "Weather", "WeatherProps", "useWeather", "useWind", "Collider", "ColliderProps", "Ground", "ClimateProps", "PlacementProps", "Refable"],
   },
 };
 

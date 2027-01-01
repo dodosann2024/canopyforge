@@ -1,5 +1,5 @@
 /**
- * Rebuild everything in docs/preview.
+ * Rebuild everything in docs/preview, except godot.jpg, which is a picture from Godot.
  *
  *   npm i --no-save playwright-core
  *   node scripts/previews.mjs [work dir]
