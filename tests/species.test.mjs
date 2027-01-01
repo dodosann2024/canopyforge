@@ -183,3 +183,16 @@ test("changing the species uses its own age unless one was chosen", () => {
   assert.equal(core.applySpecies(shrub, "oak").age, 40);
   assert.equal(core.applySpecies({ ...from, age: 22 }, "cherry").age, 22);
 });
+
+test("painted bark is exported as images, with dark twigs", async () => {
+  const { buildExportScene } = await server.ssrLoadModule("/src/io/glb.ts");
+  const { speciesBark } = await server.ssrLoadModule("/src/three/textures.ts");
+  for (const id of ["cherry", "silverBirch", "palm"]) {
+    const wood = buildExportScene(grown[id], speciesBark(id)).getObjectByName("Wood");
+    const { normalMap } = wood.material;
+    assert.ok(normalMap && !normalMap.isDataTexture, `${id} has a normal map the exporter cannot draw`);
+    const { color } = wood.geometry.attributes;
+    assert.ok(color.array.every((v) => v >= 0 && v <= 1), id);
+    if (id === "silverBirch") assert.ok(color.getX(0) > 0.95 && color.array.some((v) => v < 0.4), "white trunk, dark twigs");
+  }
+});
