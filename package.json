@@ -60,6 +60,9 @@
     "preview": "vite preview --mode pages",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "pack:check": "node scripts/check-consumer.mjs",
+    "examples:check": "node scripts/check-examples.mjs",
+    "docs:dev": "npm --prefix website run dev",
+    "docs:build": "npm --prefix website run build",
     "prepare": "npm run build:lib",
     "prepublishOnly": "npm run build:lib"
   },
