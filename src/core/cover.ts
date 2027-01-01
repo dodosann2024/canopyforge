@@ -14,6 +14,7 @@ const FILL = 24;
 
 /** Snow that has just slid off a branch. */
 export interface SnowSlide {
+  /** Joint of the wind rig that lost its snow. */
   joint: number;
   /** Share of a full load that came off, 0..1. */
   amount: number;
@@ -34,6 +35,7 @@ export class BranchCover {
   readonly snow: Float32Array;
   /** Droop per joint, handed to the solver and the shader. */
   readonly droop: Float32Array;
+  /** Extra weight per joint in newtons, for `SwaySolver.weight`. */
   readonly weight: Float32Array;
   /** Filled by `step`, for whoever draws the falling snow. */
   readonly slides: SnowSlide[] = [];
@@ -72,6 +74,7 @@ export class BranchCover {
     this.total = total;
   }
 
+  /** Take all snow and water off. */
   clear(): void {
     this.snow.fill(0);
     this.droop.fill(0);
@@ -88,6 +91,7 @@ export class BranchCover {
   }
 
   /**
+   * Gather, melt and shed snow for `dt` seconds.
    * @param foliage share of leaves on the tree; leaves carry rain water
    */
   step(dt: number, weather: WeatherState, sway: SwaySolver, foliage: number, pace = 1): void {

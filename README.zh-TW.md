@@ -8,7 +8,7 @@
 
 ![同一棵樹的春、夏、秋、冬](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/hero.jpg)
 
-**[開啟線上展示](https://dodosann2024.github.io/canopyforge/)**
+**[開啟線上展示](https://dodosann2024.github.io/canopyforge/)** · **[文件（簡體中文）](https://dodosann2024.github.io/canopyforge/docs/zh/)**
 
 CanopyForge 是採用 MIT 授權的 JavaScript 函式庫。它會先模擬樹木的生長過程，再將結果繪製成一般的 Three.js 物件，讓你加入自己的場景。生長模擬也能脫離算繪器獨立執行，例如在 Worker 或 Node.js 中。本儲存庫裡的編輯器是以這個函式庫製作的展示程式。
 
@@ -23,6 +23,7 @@ CanopyForge 是採用 MIT 授權的 JavaScript 函式庫。它會先模擬樹木
 - **森林。** 用少數幾棵長成的樹，在同一場景中繪製數百棵樹。近處的樹是具有多級細節的網格，遠處的樹是平面影像，風、四季和天氣對它們全部有效。
 - **畫質等級。** `mobile`、`low`、`medium`、`high` 只改變繪製的精細程度，不會改變樹的形狀。
 - **行動裝置。** `mobile` 等級專為手機設計；展示頁面也為手機與平板提供專屬的觸控版面。
+- **TypeScript 與 React。** 所有型別與選項都有宣告和說明。React Three Fiber 元件可視需要匯入。
 
 ## 效果展示
 
@@ -186,6 +187,39 @@ forest.update(dt, camera, time);
 
 細節隨距離降低，並保持在三角形預算之內，因此繪製 1,000 棵樹的開銷與 200 棵相近。生成樹木需要幾秒鐘。若不想讓頁面卡住，可以在 Worker 中生成 `forestTrees(options, quality)` 列出的樹，再依相同順序透過 `results` 傳給 `createForest`。
 
+### React Three Fiber
+
+`canopyforge/r3f` 為 React Three Fiber 8 與 9 提供元件，更新與清理都會自動完成：
+
+```jsx
+import { Canvas } from "@react-three/fiber";
+import { Forest, Tree, Weather } from "canopyforge/r3f";
+
+<Canvas shadows camera={{ position: [0, 4, 25] }}>
+  <hemisphereLight intensity={2} />
+  <directionalLight position={[15, 30, 20]} intensity={3} castShadow />
+  <Weather snow={0.6} temperature={-3}>
+    <Tree species="maple" wind={6} />
+    <Forest species={["spruce", "silverBirch"]} count={200} clearings={[{ x: 0, z: 0, radius: 15 }]} />
+  </Weather>
+</Canvas>
+```
+
+React 與 Fiber 是選用的對等相依套件，核心函式庫不使用它們。另有 `useTree`、`useForest` 與 `useWeather` 三個 Hook。詳見 [React 指南](https://dodosann2024.github.io/canopyforge/docs/zh/guide/react)（簡體中文）。此入口在 0.1.1 版之後才加入。下個版本發布之前，請依上文的方法從 GitHub 安裝。
+
+### 範例
+
+可以直接在瀏覽器中執行的小專案，修改程式碼即可看到效果：
+
+| 範例 | 內容 | 開啟 |
+| --- | --- | --- |
+| 單棵樹 | 樹種、風、生長重播 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/basic-tree?file=main.js) · [原始碼](examples/basic-tree) |
+| 森林 | 混合樹種、一年中的時間、陰影 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/forest?file=main.js) · [原始碼](examples/forest) |
+| 四季與天氣 | 播放一年、雨、水窪、雪 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/weather-seasons?file=main.js) · [原始碼](examples/weather-seasons) |
+| React Three Fiber | 以元件形式使用樹、森林與天氣 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/react-three-fiber?file=App.jsx) · [原始碼](examples/react-three-fiber) |
+
+如果 StackBlitz 停在「Cloning repo from GitHub」，請重新整理頁面。
+
 ### 只執行模擬
 
 ```js
@@ -198,6 +232,8 @@ console.log(result.height, result.nodeCount);
 `canopyforge/core` 不會匯入 Three.js。
 
 ## API
+
+[API 參考](https://dodosann2024.github.io/canopyforge/docs/zh/api/tree)（簡體中文）列出了全部型別、選項與方法，下面是最常用的呼叫。
 
 ### 生長
 
@@ -245,7 +281,7 @@ console.log(result.height, result.nodeCount);
 | --- | --- |
 | `createWeather({ quality, rain, snow, temperature, pace })` | 傳回 `Weather`。請將 `weather.object` 加入場景。 |
 | `weather.add(tree)`<br>`weather.remove(tree)` | 讓天氣作用於某棵樹，或取消作用。 |
-| `weather.addGround(material)` | 讓標準的 Three.js 材質可以變濕、積水與積雪。地面應為水平，且高度為 0。 |
+| `weather.addGround(material)`<br>`weather.removeGround(material)` | 讓標準的 Three.js 材質可以變濕、積水與積雪。地面應為水平，且高度為 0。`weather.removeGround(material)` 可恢復乾燥的外觀。 |
 | `weather.set({ rain, snow, temperature, pace })` | 雨與雪的值介於 0 到 1。`temperature`（°C）控制融雪速度，`pace` 可加快整體變化。 |
 | `weather.update(dt, camera)` | 推進天氣變化。請在 `tree.update` 之前呼叫。 |
 | `weather.renderReflections(renderer, scene, camera)` | 繪製水窪中的倒影，請在繪製場景之前呼叫。若不呼叫，水窪只會顯示天空與樹木的大致輪廓。 |
@@ -311,9 +347,11 @@ npm run dev        # 在本機啟動展示
 npm test           # 執行測試
 npm run build      # 建置函式庫與展示
 npm run pack:check # 將打包後的函式庫安裝到空專案中驗證
+npm run examples:check # 用目前的函式庫建置各個範例
+npm --prefix website ci && npm run docs:dev # 在本機啟動文件網站
 ```
 
-請使用 Node.js 22 或更新版本。每次推送到 `main` 分支，展示都會自動部署到 GitHub Pages。
+請使用 Node.js 22 或更新版本。每次推送到 `main` 分支，展示與文件都會自動部署到 GitHub Pages。
 
 `node scripts/previews.mjs` 會重新產生 `docs/preview` 中的圖片，需要 Chrome、ffmpeg 與 `playwright-core`。發布步驟請見 [docs/publishing.md](docs/publishing.md)（英文）。
 

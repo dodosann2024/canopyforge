@@ -367,6 +367,7 @@ export interface LookUniforms {
 
 /** Camera data for screen-space velocity. Shared with whatever blurs the frame. */
 export interface VelocityUniforms {
+  /** View-projection matrix of the previous frame. */
   cfViewBefore: THREE.IUniform<THREE.Matrix4>;
 }
 

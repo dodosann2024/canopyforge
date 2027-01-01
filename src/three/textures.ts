@@ -48,7 +48,9 @@ function fbm(x: number, y: number, s: number): number {
 
 /** Textures for the bark material. Any map can be replaced or left out. */
 export interface BarkTextures {
+  /** Colour texture. It should tile in both directions. */
   map: THREE.Texture;
+  /** Normal map that matches it. */
   normalMap?: THREE.Texture;
   /** Resolves once the images are usable. */
   ready?: Promise<void>;
@@ -404,6 +406,7 @@ export function makeGroundTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+/** Silhouette of a person, to show scale. Draw it on a plane of 0.85 × 1.7 m. */
 export function makeHumanTexture(): THREE.CanvasTexture {
   const c = document.createElement("canvas");
   c.width = 128;

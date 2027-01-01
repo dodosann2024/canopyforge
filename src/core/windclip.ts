@@ -14,6 +14,7 @@ export function defaultWindClip(): WindClip {
   };
 }
 
+/** Copy a clip, including its gusts. */
 export function cloneWind(clip: WindClip): WindClip {
   return {
     duration: clip.duration,
@@ -41,6 +42,7 @@ export function gustEnvelope(g: WindKeyframe, t: number): number {
   return w * w * (3 - 2 * w);
 }
 
+/** Wind speed in m/s at a time in seconds, with turbulence. Looping clips repeat. */
 export function windSpeedAt(clip: WindClip, t: number): number {
   const time = clip.loop ? ((t % clip.duration) + clip.duration) % clip.duration : Math.min(clip.duration, Math.max(0, t));
   let mean = clip.base;
@@ -50,6 +52,7 @@ export function windSpeedAt(clip: WindClip, t: number): number {
   return Math.max(0, speed);
 }
 
+/** Wind speeds at evenly spaced times over the whole clip, for drawing a curve. */
 export function sampleWindCurve(clip: WindClip, samples = 240): Float32Array {
   const out = new Float32Array(samples);
   for (let i = 0; i < samples; i++) {
@@ -58,6 +61,7 @@ export function sampleWindCurve(clip: WindClip, samples = 240): Float32Array {
   return out;
 }
 
+/** An unused id for a new gust. */
 export function nextGustId(clip: WindClip): string {
   return `g${Date.now().toString(36)}${clip.gusts.length}`;
 }

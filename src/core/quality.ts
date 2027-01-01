@@ -1,10 +1,12 @@
 import type { Quality } from "./types";
 
+/** What a quality level spends on a single tree. */
 export interface QualityBudget {
   /** Branch joints simulated on the CPU. */
   joints: number;
   /** Leaves drawn on each shoot. Fewer leaves are drawn larger so the crown keeps its density. */
   leavesPerShoot: number;
+  /** Size of the drawn leaves relative to real ones. */
   leafScale: number;
   /** Fold leaves along the midrib (4 triangles instead of 2). */
   foldedLeaves: boolean;
@@ -28,18 +30,23 @@ export const QUALITY_BUDGET: Record<Quality, QualityBudget> = {
   high: { joints: 8000, leavesPerShoot: 18, leafScale: 1, foldedLeaves: true, stalks: true, twigStep: 1, radial: [64, 28, 12, 6, 4], shadowShare: 1, shadowMap: 4096 },
 };
 
+/** What a quality level spends on loose leaves, snow and rain. */
 export interface EffectBudget {
-  /** Loose leaves in the air, and lying on the ground. */
+  /** Loose leaves in the air at most. */
   airLeaves: number;
+  /** Leaves lying on the ground at most. */
   groundLeaves: number;
-  /** Snowflakes and raindrops drawn at full intensity. */
+  /** Snowflakes drawn at full intensity. */
   flakes: number;
+  /** Raindrops drawn at full intensity. */
   drops: number;
   /** Splashes on the ground at full rain. */
   splashes: number;
-  /** Lumps of snow, clouds of snow dust, and drips in the air. */
+  /** Lumps of snow in the air at most. */
   clumps: number;
+  /** Clouds of snow dust in the air at most. */
   puffs: number;
+  /** Drips falling from wet branches at most. */
   drips: number;
   /** Longest side of the picture that puddles reflect, in pixels. */
   mirror: number;

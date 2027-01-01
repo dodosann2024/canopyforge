@@ -28,15 +28,18 @@ const SUBSTEP = 1 / 60;
  * already swung downwind is loaded less, the way real crowns streamline.
  */
 export class SwaySolver {
+  /** The rig it was built for. */
   readonly rig: WindRig;
   /**
    * 8 floats per joint: rotation quaternion xyzw, translation xyz, local wind speed.
    * A rest-space point p moves to rotate(q, p) + t.
    */
   readonly current: Float32Array;
+  /** `current` as it was before the last step. */
   readonly previous: Float32Array;
   /** Distance-like phase that runs faster in stronger wind. Drives flutter. */
   flow = 0;
+  /** `flow` as it was before the last step. */
   previousFlow = 0;
   /** Extra weight hanging on each joint in newtons, such as snow or rain water. Unset means none. */
   weight: Float32Array | null = null;
@@ -90,6 +93,7 @@ export class SwaySolver {
     this.reset();
   }
 
+  /** Back to the rest pose. */
   reset(): void {
     this.theta.fill(0);
     this.omega.fill(0);
@@ -105,6 +109,7 @@ export class SwaySolver {
     return Math.hypot(this.omega[joint * 3], this.omega[joint * 3 + 1], this.omega[joint * 3 + 2]);
   }
 
+  /** Set the horizontal wind direction. It does not have to be a unit vector. */
   setDirection(x: number, z: number): void {
     const l = Math.hypot(x, z) || 1;
     this.direction[0] = x / l;

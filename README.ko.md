@@ -8,7 +8,7 @@
 
 ![한 그루 나무의 봄, 여름, 가을, 겨울](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/hero.jpg)
 
-**[라이브 데모 열기](https://dodosann2024.github.io/canopyforge/)**
+**[라이브 데모 열기](https://dodosann2024.github.io/canopyforge/)** · **[문서(영어)](https://dodosann2024.github.io/canopyforge/docs/)**
 
 CanopyForge는 MIT 라이선스로 배포되는 JavaScript 라이브러리입니다. 나무가 자라는 과정을 시뮬레이션한 뒤 그 결과를 일반 Three.js 객체로 그려 주므로, 여러분의 장면에 바로 추가할 수 있습니다. 성장 시뮬레이션은 Worker나 Node.js처럼 렌더러가 없는 환경에서도 따로 실행할 수 있습니다. 이 저장소에 있는 편집기는 라이브러리로 만든 데모입니다.
 
@@ -23,6 +23,7 @@ CanopyForge는 MIT 라이선스로 배포되는 JavaScript 라이브러리입니
 - **숲.** 자라난 나무 몇 그루를 바탕으로 한 장면에 수백 그루를 그립니다. 가까운 나무는 여러 단계의 디테일을 가진 메시이고 먼 나무는 평면 이미지이며, 바람과 계절, 날씨가 모든 나무에 적용됩니다.
 - **품질 단계.** `mobile`, `low`, `medium`, `high`는 그리는 세밀함만 바꾸며 나무의 모양은 바꾸지 않습니다.
 - **모바일.** `mobile` 단계는 휴대전화용입니다. 데모에는 휴대전화와 태블릿 전용 터치 레이아웃이 있습니다.
+- **TypeScript와 React.** 모든 타입과 옵션에 선언과 설명이 있습니다. React Three Fiber 컴포넌트는 필요할 때만 가져오면 됩니다.
 
 ## 갤러리
 
@@ -186,6 +187,39 @@ forest.update(dt, camera, time);
 
 디테일은 거리에 따라 줄어들고 삼각형 예산에 맞춰지므로, 1,000그루를 그리는 비용은 200그루와 비슷합니다. 나무를 키우는 데는 몇 초가 걸립니다. 페이지가 멈추지 않게 하려면 `forestTrees(options, quality)`가 돌려주는 나무를 워커에서 키운 다음, 같은 순서로 `results`에 담아 `createForest`에 전달하세요.
 
+### React Three Fiber
+
+`canopyforge/r3f`에는 React Three Fiber 8과 9용 컴포넌트가 있습니다. 업데이트와 정리는 자동으로 이루어집니다.
+
+```jsx
+import { Canvas } from "@react-three/fiber";
+import { Forest, Tree, Weather } from "canopyforge/r3f";
+
+<Canvas shadows camera={{ position: [0, 4, 25] }}>
+  <hemisphereLight intensity={2} />
+  <directionalLight position={[15, 30, 20]} intensity={3} castShadow />
+  <Weather snow={0.6} temperature={-3}>
+    <Tree species="maple" wind={6} />
+    <Forest species={["spruce", "silverBirch"]} count={200} clearings={[{ x: 0, z: 0, radius: 15 }]} />
+  </Weather>
+</Canvas>
+```
+
+React와 Fiber는 선택적 피어 의존성이며 코어 라이브러리는 이를 사용하지 않습니다. `useTree`, `useForest`, `useWeather` 훅도 있습니다. 자세한 내용은 [React 가이드](https://dodosann2024.github.io/canopyforge/docs/guide/react)(영어)를 참고하세요. 이 엔트리는 0.1.1 이후에 추가되었습니다. 다음 릴리스 전까지는 위에 나온 방법으로 GitHub에서 설치하세요.
+
+### 예제
+
+브라우저에서 바로 실행되는 작은 프로젝트입니다. 코드를 고치고 결과를 확인해 보세요.
+
+| 예제 | 내용 | 열기 |
+| --- | --- | --- |
+| 나무 한 그루 | 수종, 바람, 성장 재생 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/basic-tree?file=main.js) · [소스](examples/basic-tree) |
+| 숲 | 섞인 수종, 시기, 그림자 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/forest?file=main.js) · [소스](examples/forest) |
+| 사계절과 날씨 | 한 해 재생, 비, 물웅덩이, 눈 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/weather-seasons?file=main.js) · [소스](examples/weather-seasons) |
+| React Three Fiber | 나무, 숲, 날씨를 컴포넌트로 사용 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/react-three-fiber?file=App.jsx) · [소스](examples/react-three-fiber) |
+
+StackBlitz가 "Cloning repo from GitHub"에서 멈추면 페이지를 새로 고치세요.
+
 ### 시뮬레이션만 실행
 
 ```js
@@ -198,6 +232,8 @@ console.log(result.height, result.nodeCount);
 `canopyforge/core`는 Three.js를 가져오지 않습니다.
 
 ## API
+
+모든 타입, 옵션, 메서드는 [API 레퍼런스](https://dodosann2024.github.io/canopyforge/docs/api/tree)(영어)에 있습니다. 아래는 가장 자주 쓰는 호출입니다.
 
 ### 성장
 
@@ -245,7 +281,7 @@ console.log(result.height, result.nodeCount);
 | --- | --- |
 | `createWeather({ quality, rain, snow, temperature, pace })` | `Weather`를 반환합니다. `weather.object`를 장면에 추가하세요. |
 | `weather.add(tree)`<br>`weather.remove(tree)` | 나무에 날씨를 적용하거나 적용을 해제합니다. |
-| `weather.addGround(material)` | 표준 Three.js 머티리얼이 젖고, 물이 고이고, 눈이 쌓이게 합니다. 땅은 평평하고 높이가 0이어야 합니다. |
+| `weather.addGround(material)`<br>`weather.removeGround(material)` | 표준 Three.js 머티리얼이 젖고, 물이 고이고, 눈이 쌓이게 합니다. 땅은 평평하고 높이가 0이어야 합니다. `weather.removeGround(material)`는 마른 모습으로 되돌립니다. |
 | `weather.set({ rain, snow, temperature, pace })` | 비와 눈은 0부터 1까지입니다. `temperature`(°C)는 눈 녹는 속도를 정하고, `pace`는 전체 변화를 빠르게 합니다. |
 | `weather.update(dt, camera)` | 날씨를 진행합니다. `tree.update`보다 먼저 호출하세요. |
 | `weather.renderReflections(renderer, scene, camera)` | 물웅덩이에 비친 모습을 그립니다. 장면을 그리기 직전에 호출하세요. 호출하지 않으면 하늘과 나무의 대략적인 윤곽만 비칩니다. |
@@ -311,9 +347,11 @@ npm run dev        # 로컬에서 데모 실행
 npm test           # 테스트 실행
 npm run build      # 라이브러리와 데모 빌드
 npm run pack:check # 패키지를 빈 프로젝트에 설치해 확인
+npm run examples:check # 현재 라이브러리로 예제 빌드
+npm --prefix website ci && npm run docs:dev # 로컬에서 문서 사이트 실행
 ```
 
-Node.js 22 이상을 사용하세요. `main`에 푸시할 때마다 데모가 GitHub Pages에 배포됩니다.
+Node.js 22 이상을 사용하세요. `main`에 푸시할 때마다 데모와 문서가 GitHub Pages에 배포됩니다.
 
 `node scripts/previews.mjs`를 실행하면 `docs/preview`의 이미지를 다시 만듭니다. Chrome, ffmpeg, `playwright-core`가 필요합니다. 릴리스 절차는 [docs/publishing.md](docs/publishing.md)(영어)에 있습니다.
 

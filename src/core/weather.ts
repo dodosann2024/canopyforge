@@ -1,3 +1,4 @@
+/** What should fall, and how fast things change. */
 export interface WeatherOptions {
   /** 0 dry, 0.2 drizzle, 1 downpour. */
   rain: number;
@@ -11,8 +12,9 @@ export interface WeatherOptions {
 
 /** What the weather currently looks like. Everything is 0..1 except the temperature. */
 export interface WeatherState {
-  /** Precipitation falling right now. Eases toward the requested value. */
+  /** Rain falling right now. Eases toward the requested value. */
   rain: number;
+  /** Snow falling right now. */
   snow: number;
   /** Water film on leaves, bark and ground. */
   wet: number;
@@ -22,20 +24,25 @@ export interface WeatherState {
   snowCover: number;
   /** Cloud cover. */
   overcast: number;
+  /** Air temperature in °C. */
   temperature: number;
   /** Rate at which lying snow disappears, per second. */
   melt: number;
 }
 
+/** Dry and clear, 4 °C. */
 export const CALM_WEATHER: WeatherOptions = { rain: 0, snow: 0, temperature: 4, pace: 1 };
 
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 
 /** Slow side of the weather: it takes a while to get wet, to dry, to build up snow and to melt it. */
 export class WeatherModel {
+  /** What was asked for. */
   readonly options: WeatherOptions = { ...CALM_WEATHER };
+  /** What the weather looks like now. Updated in place. */
   readonly state: WeatherState = { rain: 0, snow: 0, wet: 0, puddles: 0, snowCover: 0, overcast: 0, temperature: CALM_WEATHER.temperature, melt: 0 };
 
+  /** Change what falls. The state follows gradually. */
   set(options: Partial<WeatherOptions>): void {
     const o = this.options;
     if (options.rain !== undefined) o.rain = clamp01(options.rain);
@@ -55,6 +62,7 @@ export class WeatherModel {
     Object.assign(this.state, { rain: 0, snow: 0, wet: 0, puddles: 0, snowCover: 0, overcast: 0, melt: 0 }, state);
   }
 
+  /** Advance by `dt` seconds and return the state. */
   step(dt: number): WeatherState {
     const { options: o, state: s } = this;
     const real = Math.min(Math.max(dt, 0), 0.25);

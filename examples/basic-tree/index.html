@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>One tree · CanopyForge</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <form class="panel">
+      <label>Species <select name="species"></select></label>
+      <label>Wind <input type="range" name="wind" min="0" max="25" step="0.5" value="5" /> <output name="speed"></output></label>
+      <button type="button" name="grow">Play growth</button>
+    </form>
+    <p class="busy">Growing…</p>
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>

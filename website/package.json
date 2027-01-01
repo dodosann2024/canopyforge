@@ -1,0 +1,13 @@
+{
+  "name": "canopyforge-docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node api.mjs && vitepress dev",
+    "build": "node api.mjs && vitepress build",
+    "preview": "vitepress preview"
+  },
+  "devDependencies": {
+    "vitepress": "1.6.4"
+  }
+}

@@ -8,7 +8,7 @@ Three.js 向けのプロシージャルな樹木。年ごとに成長し、風�
 
 ![1 本の木の春、夏、秋、冬](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/hero.jpg)
 
-**[ライブデモを開く](https://dodosann2024.github.io/canopyforge/)**
+**[ライブデモを開く](https://dodosann2024.github.io/canopyforge/)** · **[ドキュメント（英語）](https://dodosann2024.github.io/canopyforge/docs/)**
 
 CanopyForge は MIT ライセンスの JavaScript ライブラリです。樹木の成長をシミュレーションし、その結果を通常の Three.js オブジェクトとして描画するので、自分のシーンにそのまま追加できます。成長シミュレーションは、Worker や Node.js など、レンダラーのない環境でも単独で動作します。このリポジトリのエディターは、ライブラリを使って作られたデモです。
 
@@ -23,6 +23,7 @@ CanopyForge は MIT ライセンスの JavaScript ライブラリです。樹木
 - **森。** 育てた数本の木をもとに、1 つのシーンに数百本を描画します。近くの木は複数の詳細度を持つメッシュ、遠くの木は平面の画像で、風・四季・天気はすべての木に作用します。
 - **品質レベル。** `mobile`、`low`、`medium`、`high` で変わるのは描画の細かさだけで、木の形は変わりません。
 - **モバイル。** `mobile` レベルはスマートフォン向けです。デモには、スマートフォンとタブレット専用のタッチ操作レイアウトがあります。
+- **TypeScript と React。** すべての型とオプションに定義と説明があります。React Three Fiber 用コンポーネントは、必要なときだけインポートできます。
 
 ## ギャラリー
 
@@ -186,6 +187,39 @@ forest.update(dt, camera, time);
 
 詳細度は距離に応じて下がり、三角形の予算内に収まるよう調整されます。そのため 1,000 本でも描画の負荷は 200 本とほぼ同じです。木を育てるには数秒かかります。ページを止めたくない場合は、`forestTrees(options, quality)` が返す木を Worker で育て、結果を同じ順序で `results` として `createForest` に渡してください。
 
+### React Three Fiber
+
+`canopyforge/r3f` には React Three Fiber 8 と 9 用のコンポーネントがあります。更新と後片付けは自動で行われます。
+
+```jsx
+import { Canvas } from "@react-three/fiber";
+import { Forest, Tree, Weather } from "canopyforge/r3f";
+
+<Canvas shadows camera={{ position: [0, 4, 25] }}>
+  <hemisphereLight intensity={2} />
+  <directionalLight position={[15, 30, 20]} intensity={3} castShadow />
+  <Weather snow={0.6} temperature={-3}>
+    <Tree species="maple" wind={6} />
+    <Forest species={["spruce", "silverBirch"]} count={200} clearings={[{ x: 0, z: 0, radius: 15 }]} />
+  </Weather>
+</Canvas>
+```
+
+React と Fiber は任意の peer dependency で、コアライブラリでは使用しません。フックの `useTree`、`useForest`、`useWeather` もあります。詳しくは [React ガイド](https://dodosann2024.github.io/canopyforge/docs/guide/react)（英語）をご覧ください。このエントリーは 0.1.1 より後に追加されました。次のリリースまでは、上記の方法で GitHub からインストールしてください。
+
+### サンプル
+
+ブラウザーでそのまま動く小さなプロジェクトです。コードを書き換えて結果を確かめられます。
+
+| サンプル | 内容 | 開く |
+| --- | --- | --- |
+| 1 本の木 | 樹種、風、成長の再生 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/basic-tree?file=main.js) · [ソース](examples/basic-tree) |
+| 森 | 混ざった樹種、一年の時期、影 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/forest?file=main.js) · [ソース](examples/forest) |
+| 四季と天気 | 一年の再生、雨、水たまり、雪 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/weather-seasons?file=main.js) · [ソース](examples/weather-seasons) |
+| React Three Fiber | 木、森、天気をコンポーネントで使用 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/react-three-fiber?file=App.jsx) · [ソース](examples/react-three-fiber) |
+
+StackBlitz が「Cloning repo from GitHub」のまま進まない場合は、ページを再読み込みしてください。
+
 ### シミュレーションのみ
 
 ```js
@@ -198,6 +232,8 @@ console.log(result.height, result.nodeCount);
 `canopyforge/core` は Three.js をインポートしません。
 
 ## API
+
+すべての型、オプション、メソッドは [API リファレンス](https://dodosann2024.github.io/canopyforge/docs/api/tree)（英語）にあります。ここではよく使うものを紹介します。
 
 ### 成長
 
@@ -245,7 +281,7 @@ console.log(result.height, result.nodeCount);
 | --- | --- |
 | `createWeather({ quality, rain, snow, temperature, pace })` | `Weather` を返します。`weather.object` をシーンに追加してください。 |
 | `weather.add(tree)`<br>`weather.remove(tree)` | 木を天気の影響下に置くか、対象から外します。 |
-| `weather.addGround(material)` | 標準の Three.js マテリアルに、濡れ、水たまり、積雪を加えます。地面は水平で、高さが 0 である必要があります。 |
+| `weather.addGround(material)`<br>`weather.removeGround(material)` | 標準の Three.js マテリアルに、濡れ、水たまり、積雪を加えます。地面は水平で、高さが 0 である必要があります。`weather.removeGround(material)` で乾いた見た目に戻ります。 |
 | `weather.set({ rain, snow, temperature, pace })` | 雨と雪は 0 から 1 で指定します。`temperature`（°C）は雪解けの速さを決め、`pace` は全体の変化を速めます。 |
 | `weather.update(dt, camera)` | 天気を進めます。`tree.update` より先に呼び出してください。 |
 | `weather.renderReflections(renderer, scene, camera)` | 水たまりの映り込みを描画します。シーンを描画する直前に呼び出してください。呼び出さない場合は、空と木のおおまかな輪郭だけが映ります。 |
@@ -311,9 +347,11 @@ npm run dev        # デモをローカルで起動
 npm test           # テストを実行
 npm run build      # ライブラリとデモをビルド
 npm run pack:check # パッケージを空のプロジェクトに入れて確認
+npm run examples:check # 現在のライブラリでサンプルをビルド
+npm --prefix website ci && npm run docs:dev # ドキュメントサイトをローカルで起動
 ```
 
-Node.js 22 以降を使用してください。`main` にプッシュするたびに、デモが GitHub Pages へデプロイされます。
+Node.js 22 以降を使用してください。`main` にプッシュするたびに、デモとドキュメントが GitHub Pages へデプロイされます。
 
 `node scripts/previews.mjs` を実行すると、`docs/preview` の画像を再生成できます。Chrome、ffmpeg、`playwright-core` が必要です。リリース手順は [docs/publishing.md](docs/publishing.md)（英語）を参照してください。
 

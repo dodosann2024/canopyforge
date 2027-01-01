@@ -15,3 +15,15 @@ The package is [`canopyforge`](https://www.npmjs.com/package/canopyforge) and th
 The workflow runs on GitHub-hosted runners with Node 22.14 and npm 11.6.2. It requests `id-token: write`, packs the library, uploads `canopyforge-*.tgz`, and publishes that tarball.
 
 `npm pack` and `npm publish` build the library first. The tarball contains `dist`, the README files, `LICENSE`, and `THIRD_PARTY_NOTICES.md`.
+
+## The examples and StackBlitz
+
+The projects in `examples/` run on StackBlitz, which installs their dependencies from the web. As long as npm does not have everything they use (`createForest`, the newer species, `canopyforge/r3f`), they install a packed copy of the library from the branch `cursor/examples-package-37ed`, pinned to a commit and served by jsDelivr. GitHub Pages and raw.githubusercontent.com cannot serve that file, because they reject the preflight requests that npm sends on StackBlitz.
+
+After the next release:
+
+1. In each `examples/*/package.json`, replace the jsDelivr address with the released version, for example `"canopyforge": "^0.2.0"`.
+2. Delete the branch `cursor/examples-package-37ed`.
+3. Remove the notes about version 0.1.1 from the README files and from `website/guide` and `website/zh/guide`.
+
+`npm run examples:check` builds the examples against the library as it is in the working tree.

@@ -8,7 +8,7 @@ Des arbres procéduraux pour Three.js, qui poussent année après année, plient
 
 ![Un même arbre au printemps, en été, en automne et en hiver](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/hero.jpg)
 
-**[Ouvrir la démo en ligne](https://dodosann2024.github.io/canopyforge/)**
+**[Ouvrir la démo en ligne](https://dodosann2024.github.io/canopyforge/)** · **[Documentation (en anglais)](https://dodosann2024.github.io/canopyforge/docs/)**
 
 CanopyForge est une bibliothèque JavaScript sous licence MIT. Elle simule la croissance d’un arbre, puis l’affiche sous la forme d’un objet Three.js ordinaire que vous ajoutez à votre propre scène. La simulation de croissance fonctionne aussi sans moteur de rendu, par exemple dans un worker ou dans Node.js. L’éditeur présent dans ce dépôt est une démo construite avec la bibliothèque.
 
@@ -23,6 +23,7 @@ CanopyForge est une bibliothèque JavaScript sous licence MIT. Elle simule la cr
 - **Forêts.** Des centaines d’arbres dans une même scène, dessinés à partir de quelques arbres simulés. Les arbres proches sont des maillages à plusieurs niveaux de détail, les plus lointains de simples images, et le vent, les saisons et la météo agissent sur tous.
 - **Niveaux de qualité.** `mobile`, `low`, `medium` et `high` modifient la finesse du rendu, jamais la forme de l’arbre.
 - **Mobile.** Le niveau `mobile` est destiné aux téléphones, et la démo dispose d’une interface tactile dédiée aux téléphones et aux tablettes.
+- **TypeScript et React.** Tous les types et toutes les options sont déclarés et documentés. Les composants React Three Fiber s’importent à part, si vous en avez besoin.
 
 ## Galerie
 
@@ -186,6 +187,39 @@ forest.update(dt, camera, time);
 
 Le détail diminue avec la distance et respecte un budget de triangles : dessiner 1 000 arbres coûte donc à peu près autant que 200. La simulation des arbres prend quelques secondes. Pour que la page reste réactive, faites pousser dans des workers les arbres que renvoie `forestTrees(options, quality)`, puis passez les résultats à `createForest` dans `results`, dans le même ordre.
 
+### React Three Fiber
+
+`canopyforge/r3f` fournit des composants pour React Three Fiber 8 et 9. Mises à jour et nettoyage sont automatiques :
+
+```jsx
+import { Canvas } from "@react-three/fiber";
+import { Forest, Tree, Weather } from "canopyforge/r3f";
+
+<Canvas shadows camera={{ position: [0, 4, 25] }}>
+  <hemisphereLight intensity={2} />
+  <directionalLight position={[15, 30, 20]} intensity={3} castShadow />
+  <Weather snow={0.6} temperature={-3}>
+    <Tree species="maple" wind={6} />
+    <Forest species={["spruce", "silverBirch"]} count={200} clearings={[{ x: 0, z: 0, radius: 15 }]} />
+  </Weather>
+</Canvas>
+```
+
+React et Fiber sont des dépendances homologues facultatives, et la bibliothèque principale ne les utilise pas. Les hooks `useTree`, `useForest` et `useWeather` sont également disponibles. Le [guide React](https://dodosann2024.github.io/canopyforge/docs/guide/react) (en anglais) donne les détails. Cette entrée est postérieure à la version 0.1.1. En attendant la prochaine version, installez la bibliothèque depuis GitHub comme indiqué plus haut.
+
+### Exemples
+
+De petits projets qui s’exécutent dans le navigateur. Modifiez le code et observez le résultat :
+
+| Exemple | Contenu | Ouvrir |
+| --- | --- | --- |
+| Un arbre | Espèces, vent, lecture de la croissance | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/basic-tree?file=main.js) · [Code source](examples/basic-tree) |
+| Forêt | Espèces mélangées, moment de l’année, ombres | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/forest?file=main.js) · [Code source](examples/forest) |
+| Saisons et météo | Une année qui défile, pluie, flaques, neige | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/weather-seasons?file=main.js) · [Code source](examples/weather-seasons) |
+| React Three Fiber | Arbre, forêt et météo sous forme de composants | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/react-three-fiber?file=App.jsx) · [Code source](examples/react-three-fiber) |
+
+Si StackBlitz reste bloqué sur « Cloning repo from GitHub », rechargez la page.
+
 ### Simulation seule
 
 ```js
@@ -198,6 +232,8 @@ console.log(result.height, result.nodeCount);
 `canopyforge/core` n’importe pas Three.js.
 
 ## API
+
+La [référence de l’API](https://dodosann2024.github.io/canopyforge/docs/api/tree) (en anglais) détaille tous les types, options et méthodes. Voici les appels les plus utiles.
 
 ### Croissance
 
@@ -245,7 +281,7 @@ Tant qu’un moment de l’année est défini, `setSeason` et `setLeafFall` n’
 | --- | --- |
 | `createWeather({ quality, rain, snow, temperature, pace })` | Renvoie un `Weather`. Ajoutez `weather.object` à la scène. |
 | `weather.add(tree)`<br>`weather.remove(tree)` | Applique la météo à un arbre, ou cesse de l’appliquer. |
-| `weather.addGround(material)` | Permet à un matériau Three.js standard d’être mouillé, de former des flaques et de se couvrir de neige. Le sol doit être plat et à la hauteur 0. |
+| `weather.addGround(material)`<br>`weather.removeGround(material)` | Permet à un matériau Three.js standard d’être mouillé, de former des flaques et de se couvrir de neige. Le sol doit être plat et à la hauteur 0. `weather.removeGround(material)` lui rend son aspect sec. |
 | `weather.set({ rain, snow, temperature, pace })` | Pluie et neige de 0 à 1. `temperature`, en °C, règle la fonte ; `pace` accélère l’ensemble. |
 | `weather.update(dt, camera)` | Fait avancer la météo. À appeler avant `tree.update`. |
 | `weather.renderReflections(renderer, scene, camera)` | Dessine les reflets dans les flaques. À appeler juste avant le rendu de la scène. Sans cet appel, les flaques montrent le ciel et une silhouette approximative des arbres. |
@@ -311,9 +347,11 @@ npm run dev        # lancer la démo en local
 npm test           # lancer les tests
 npm run build      # compiler la bibliothèque et la démo
 npm run pack:check # installer le paquet dans un projet vide
+npm run examples:check # compiler les exemples avec la bibliothèque actuelle
+npm --prefix website ci && npm run docs:dev # lancer le site de documentation en local
 ```
 
-Utilisez Node.js 22 ou une version ultérieure. Chaque envoi sur `main` déploie la démo sur GitHub Pages.
+Utilisez Node.js 22 ou une version ultérieure. Chaque envoi sur `main` déploie la démo et la documentation sur GitHub Pages.
 
 `node scripts/previews.mjs` régénère les images de `docs/preview`. Chrome, ffmpeg et `playwright-core` sont nécessaires. Les étapes de publication sont décrites dans [docs/publishing.md](docs/publishing.md) (en anglais).
 

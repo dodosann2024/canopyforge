@@ -71,6 +71,10 @@ export type {
   ForestSpecies,
   ForestTree,
   ScatterOptions,
+  GrowthSample,
+  SpeciesDef,
+  SpeciesLook,
+  SprayLook,
 } from "./core/index";
 
 export { Tree, createTree } from "./three/Tree";
@@ -80,5 +84,6 @@ export { Forest, createForest } from "./three/Forest";
 export type { ForestOptions, ForestStats } from "./three/Forest";
 export type { TreeOptions, TreeRenderOptions, TreeStats, WindControl } from "./three/Tree";
 export type { VelocityUniforms } from "./three/shaders";
+export type { Shelter } from "./three/precipitation";
 export type { BarkTextures } from "./three/textures";
 export { loadBarkTextures, makeLeafTexture, makeGroundTexture, makeHumanTexture } from "./three/textures";

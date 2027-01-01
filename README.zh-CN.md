@@ -8,7 +8,7 @@
 
 ![同一棵树的春、夏、秋、冬](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/hero.jpg)
 
-**[打开在线演示](https://dodosann2024.github.io/canopyforge/)**
+**[打开在线演示](https://dodosann2024.github.io/canopyforge/)** · **[文档](https://dodosann2024.github.io/canopyforge/docs/zh/)**
 
 CanopyForge 是一个采用 MIT 许可证的 JavaScript 库。它先模拟树木的生长过程，再把结果绘制成普通的 Three.js 对象，供你加入自己的场景。生长模拟也可以脱离渲染器单独运行，例如在 Worker 或 Node.js 中。本仓库里的编辑器是基于该库制作的演示。
 
@@ -23,6 +23,7 @@ CanopyForge 是一个采用 MIT 许可证的 JavaScript 库。它先模拟树木
 - **森林。** 用少数几棵长成的树，在同一场景中绘制数百棵树。近处的树是带多级细节的网格，远处的树是平面图像，风、四季和天气对它们全部有效。
 - **画质等级。** `mobile`、`low`、`medium`、`high` 只改变绘制的精细程度，不改变树的形状。
 - **移动端。** `mobile` 等级面向手机；演示页面为手机和平板提供了专门的触控布局。
+- **TypeScript 与 React。** 所有类型和选项都有声明和说明。React Three Fiber 组件可按需导入。
 
 ## 效果展示
 
@@ -186,6 +187,39 @@ forest.update(dt, camera, time);
 
 细节随距离降低，并保持在三角形预算之内，因此绘制 1,000 棵树的开销与 200 棵相近。生成树木需要几秒钟。若不想让页面卡住，可以在 Worker 中生成 `forestTrees(options, quality)` 列出的树，再按相同顺序通过 `results` 传给 `createForest`。
 
+### React Three Fiber
+
+`canopyforge/r3f` 为 React Three Fiber 8 和 9 提供组件，更新和清理都会自动完成：
+
+```jsx
+import { Canvas } from "@react-three/fiber";
+import { Forest, Tree, Weather } from "canopyforge/r3f";
+
+<Canvas shadows camera={{ position: [0, 4, 25] }}>
+  <hemisphereLight intensity={2} />
+  <directionalLight position={[15, 30, 20]} intensity={3} castShadow />
+  <Weather snow={0.6} temperature={-3}>
+    <Tree species="maple" wind={6} />
+    <Forest species={["spruce", "silverBirch"]} count={200} clearings={[{ x: 0, z: 0, radius: 15 }]} />
+  </Weather>
+</Canvas>
+```
+
+React 和 Fiber 是可选的对等依赖，核心库不使用它们。另有 `useTree`、`useForest` 和 `useWeather` 三个 Hook。详见 [React 指南](https://dodosann2024.github.io/canopyforge/docs/zh/guide/react)。此入口在 0.1.1 版之后才加入。下个版本发布之前，请按上文的方法从 GitHub 安装。
+
+### 示例
+
+可以直接在浏览器中运行的小项目，修改代码即可看到效果：
+
+| 示例 | 内容 | 打开 |
+| --- | --- | --- |
+| 单棵树 | 树种、风、生长回放 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/basic-tree?file=main.js) · [源码](examples/basic-tree) |
+| 森林 | 混合树种、一年中的时间、阴影 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/forest?file=main.js) · [源码](examples/forest) |
+| 四季与天气 | 播放一年、雨、水洼、雪 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/weather-seasons?file=main.js) · [源码](examples/weather-seasons) |
+| React Three Fiber | 以组件形式使用树、森林和天气 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/react-three-fiber?file=App.jsx) · [源码](examples/react-three-fiber) |
+
+如果 StackBlitz 停在 “Cloning repo from GitHub”，请刷新页面。
+
 ### 仅运行模拟
 
 ```js
@@ -198,6 +232,8 @@ console.log(result.height, result.nodeCount);
 `canopyforge/core` 不会导入 Three.js。
 
 ## API
+
+[API 参考](https://dodosann2024.github.io/canopyforge/docs/zh/api/tree)列出了全部类型、选项和方法，下面是最常用的调用。
 
 ### 生长
 
@@ -245,7 +281,7 @@ console.log(result.height, result.nodeCount);
 | --- | --- |
 | `createWeather({ quality, rain, snow, temperature, pace })` | 返回 `Weather`。请把 `weather.object` 加入场景。 |
 | `weather.add(tree)`<br>`weather.remove(tree)` | 让天气作用于某棵树，或取消作用。 |
-| `weather.addGround(material)` | 让标准的 Three.js 材质可以变湿、积水和积雪。地面应水平且高度为 0。 |
+| `weather.addGround(material)`<br>`weather.removeGround(material)` | 让标准的 Three.js 材质可以变湿、积水和积雪。地面应水平且高度为 0。`weather.removeGround(material)` 可恢复干燥的外观。 |
 | `weather.set({ rain, snow, temperature, pace })` | 雨和雪的取值为 0 到 1。`temperature`（°C）控制融雪速度，`pace` 加快整体变化。 |
 | `weather.update(dt, camera)` | 推进天气变化。请在 `tree.update` 之前调用。 |
 | `weather.renderReflections(renderer, scene, camera)` | 绘制水洼中的倒影，请在绘制场景之前调用。不调用时，水洼只显示天空和树木的大致轮廓。 |
@@ -311,9 +347,11 @@ npm run dev        # 在本地启动演示
 npm test           # 运行测试
 npm run build      # 构建库和演示
 npm run pack:check # 把打包后的库安装到空项目中验证
+npm run examples:check # 用当前的库构建各个示例
+npm --prefix website ci && npm run docs:dev # 在本地启动文档站点
 ```
 
-请使用 Node.js 22 或更高版本。每次推送到 `main` 分支，演示都会自动部署到 GitHub Pages。
+请使用 Node.js 22 或更高版本。每次推送到 `main` 分支，演示和文档都会自动部署到 GitHub Pages。
 
 `node scripts/previews.mjs` 会重新生成 `docs/preview` 中的图片，需要 Chrome、ffmpeg 和 `playwright-core`。发布步骤见 [docs/publishing.md](docs/publishing.md)（英文）。
 

@@ -2,9 +2,13 @@ import type { Habit } from "./habit";
 import type { Rgb } from "./season";
 import type { SpeciesId, SpeciesLook, TreeParams } from "./types";
 
+/** Everything that defines a species. */
 export interface SpeciesDef {
+  /** Name of the preset. */
   id: SpeciesId;
+  /** Default growth parameters. */
   params: TreeParams;
+  /** Leaves, bark and colours. */
   look: SpeciesLook;
   /** How it grows, where that differs from plain competition for light. */
   habit?: Habit;
@@ -53,6 +57,7 @@ const sycamore: TreeParams = {
   shadeAreaReduce: 0,
 };
 
+/** All species presets by name. Treat them as read-only. */
 export const SPECIES: Record<SpeciesId, SpeciesDef> = {
   sycamore: {
     id: "sycamore",
@@ -524,6 +529,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
   },
 };
 
+/** Names of all species presets. */
 export const SPECIES_IDS: SpeciesId[] = [
   "sycamore",
   "oak",

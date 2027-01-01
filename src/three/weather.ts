@@ -7,8 +7,9 @@ import { GroundMirror } from "./mirror";
 import { Precipitation, precipitationUniforms, setShelters, Splashes, type Shelter } from "./precipitation";
 import { makeRelief } from "./relief";
 import type { VelocityUniforms } from "./shaders";
-import { dressGround, makeSnowBlanket, type GroundUniforms } from "./weatherGround";
+import { dressGround, makeSnowBlanket, undressGround, type GroundUniforms } from "./weatherGround";
 
+/** Options of `createWeather`. */
 export interface WeatherSceneOptions extends Partial<WeatherOptions> {
   /** Sets how many flakes and drops are drawn. */
   quality?: Quality;
@@ -18,8 +19,9 @@ export interface WeatherSceneOptions extends Partial<WeatherOptions> {
 
 /** Colours the weather borrows from the scene around it, in linear light. */
 export interface WeatherLight {
-  /** Sky just above the horizon, and overhead. */
+  /** Sky just above the horizon. */
   low: THREE.Color;
+  /** Sky overhead. */
   high: THREE.Color;
   /** Light that falls on flakes, drops and clumps. */
   ambient: THREE.Color;
@@ -27,11 +29,17 @@ export interface WeatherLight {
 
 /** What the weather needs from whatever it acts on. `Tree` and `Forest` both provide it. */
 export interface WeatherSubject {
+  /** Horizontal unit vector the wind blows toward. */
   readonly windDirection: Readonly<THREE.Vector3>;
+  /** Wind speed in m/s. */
   currentWindSpeed(): number;
+  /** Called with the current state while there is any weather, and with null once it is over. */
   setWeather(state: WeatherState | null, options?: { pace?: number; sky?: THREE.Color; light?: THREE.Color }): void;
+  /** Mean snow load on the branches, 0..1. */
   readonly snowLoad: number;
+  /** Put a snow load on every branch at once. */
   setSnowLoad(load: number): void;
+  /** Draw less detail while `on`, for reflections. */
   setCoarse(on: boolean): void;
   /** Extent of the crown. The ground below it stays drier and holds less snow. */
   crown?(): Shelter;
@@ -44,7 +52,9 @@ export interface WeatherSubject {
  * trees or forests, and call `update` once per frame before updating the trees.
  */
 export class Weather {
+  /** Add this to your scene. */
   readonly object = new THREE.Group();
+  /** Colours borrowed from your scene. Change them in place when your sky changes. */
   readonly light: WeatherLight = { low: new THREE.Color(0.55, 0.6, 0.66), high: new THREE.Color(0.38, 0.43, 0.5), ambient: new THREE.Color(0.8, 0.84, 0.9) };
   private readonly model = new WeatherModel();
   private readonly trees = new Set<WeatherSubject>();
@@ -115,6 +125,7 @@ export class Weather {
     if (!this.model.idle) this.asleep = false;
   }
 
+  /** What was asked for. */
   get options(): Readonly<WeatherOptions> {
     return this.model.options;
   }
@@ -135,6 +146,7 @@ export class Weather {
     if (!this.asleep) this.dress(tree);
   }
 
+  /** Stop acting on a tree or a forest, and clear it. */
   remove(tree: WeatherSubject): void {
     if (this.trees.delete(tree)) tree.setWeather(null);
   }
@@ -143,6 +155,11 @@ export class Weather {
   addGround(material: THREE.Material): void {
     dressGround(material, this.ground);
     this.grounds.add(material);
+  }
+
+  /** Give a ground material its dry look back. Afterwards it can be added to another `Weather`. */
+  removeGround(material: THREE.Material): void {
+    if (this.grounds.delete(material)) undressGround(material);
   }
 
   /**
@@ -185,6 +202,7 @@ export class Weather {
     }
   }
 
+  /** Advance the weather by `dt` seconds. Call it once per frame before updating trees and forests. */
   update(dt: number, camera: THREE.Camera): void {
     if (this.asleep) return;
     const h = Math.min(Math.max(dt, 0), 0.25);
@@ -231,7 +249,9 @@ export class Weather {
     for (const tree of this.trees) this.dress(tree);
   }
 
+  /** Free everything, and clear all trees and ground materials. */
   dispose(): void {
+    for (const material of [...this.grounds]) this.removeGround(material);
     for (const tree of this.trees) tree.setWeather(null);
     this.trees.clear();
     this.object.removeFromParent();
@@ -284,6 +304,7 @@ export class Weather {
   }
 }
 
+/** Create rain and snow for a scene. Nothing is drawn until you ask for some. */
 export function createWeather(options: WeatherSceneOptions = {}): Weather {
   return new Weather(options);
 }

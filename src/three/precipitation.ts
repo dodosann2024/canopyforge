@@ -3,7 +3,9 @@ import { Rng, hashSeed } from "../core/rng";
 
 /** Crown that keeps rain and snow off the ground. */
 export interface Shelter {
+  /** Middle of the crown in world space. */
   centre: THREE.Vector3;
+  /** Radius of the crown in metres. */
   radius: number;
   /** Half its height. */
   half: number;

@@ -8,7 +8,7 @@ Procedural trees for Three.js that grow year by year, bend in the wind, and live
 
 ![One tree in spring, summer, autumn, and winter](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/hero.jpg)
 
-**[Open the live demo](https://dodosann2024.github.io/canopyforge/)**
+**[Open the live demo](https://dodosann2024.github.io/canopyforge/)** · **[Documentation](https://dodosann2024.github.io/canopyforge/docs/)**
 
 CanopyForge is an MIT-licensed JavaScript library. It simulates how a tree grows, then draws the result as a regular Three.js object that you add to your own scene. The growth simulation also runs without a renderer, for example in a worker or in Node.js. The editor in this repository is a demo built on top of the library.
 
@@ -23,6 +23,7 @@ CanopyForge is an MIT-licensed JavaScript library. It simulates how a tree grows
 - **Forests.** Hundreds of trees in one scene, drawn from a few grown ones. Near trees are meshes with several levels of detail, far ones are flat pictures, and wind, seasons, and weather reach all of them.
 - **Quality levels.** `mobile`, `low`, `medium`, and `high` change how much detail is drawn, never the shape of the tree.
 - **Mobile.** The `mobile` level is meant for phones, and the demo has its own touch layout for phones and tablets.
+- **TypeScript and React.** Every type and option is declared and documented. React Three Fiber components are an optional extra import.
 
 ## Gallery
 
@@ -186,6 +187,39 @@ forest.update(dt, camera, time);
 
 Detail falls with distance and keeps to a triangle budget, so 1,000 trees cost about as much to draw as 200. Growing the trees takes a few seconds. To keep the page responsive, grow the list from `forestTrees(options, quality)` in workers and pass the results to `createForest` as `results`, in the same order.
 
+### React Three Fiber
+
+`canopyforge/r3f` has components for React Three Fiber 8 and 9. They update and clean up by themselves:
+
+```jsx
+import { Canvas } from "@react-three/fiber";
+import { Forest, Tree, Weather } from "canopyforge/r3f";
+
+<Canvas shadows camera={{ position: [0, 4, 25] }}>
+  <hemisphereLight intensity={2} />
+  <directionalLight position={[15, 30, 20]} intensity={3} castShadow />
+  <Weather snow={0.6} temperature={-3}>
+    <Tree species="maple" wind={6} />
+    <Forest species={["spruce", "silverBirch"]} count={200} clearings={[{ x: 0, z: 0, radius: 15 }]} />
+  </Weather>
+</Canvas>
+```
+
+React and Fiber are optional peer dependencies, and the core library does not use them. There are also the hooks `useTree`, `useForest`, and `useWeather`. The [React guide](https://dodosann2024.github.io/canopyforge/docs/guide/react) has the details. This entry is newer than version 0.1.1. Until the next release, install from GitHub as shown above.
+
+### Examples
+
+Small projects that run in the browser. Change the code and see the result:
+
+| Example | Shows | Open |
+| --- | --- | --- |
+| One tree | Species, wind, growth playback | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/basic-tree?file=main.js) · [Source](examples/basic-tree) |
+| Forest | Mixed species, time of year, shadows | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/forest?file=main.js) · [Source](examples/forest) |
+| Seasons and weather | A playing year, rain, puddles, snow | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/weather-seasons?file=main.js) · [Source](examples/weather-seasons) |
+| React Three Fiber | Tree, forest, and weather as components | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/react-three-fiber?file=App.jsx) · [Source](examples/react-three-fiber) |
+
+If StackBlitz stays at "Cloning repo from GitHub", reload the page.
+
 ### Simulation only
 
 ```js
@@ -198,6 +232,8 @@ console.log(result.height, result.nodeCount);
 `canopyforge/core` does not import Three.js.
 
 ## API
+
+The [API reference](https://dodosann2024.github.io/canopyforge/docs/api/tree) lists every type, option, and method. These are the calls you need most.
 
 ### Growth
 
@@ -245,7 +281,7 @@ While a time of year is set, `setSeason` and `setLeafFall` have no effect.
 | --- | --- |
 | `createWeather({ quality, rain, snow, temperature, pace })` | Returns a `Weather`. Add `weather.object` to the scene. |
 | `weather.add(tree)`<br>`weather.remove(tree)` | Lets the weather act on a tree, or stops it. |
-| `weather.addGround(material)` | Lets a standard Three.js material get wet, hold puddles, and gather snow. The ground should be level and at height 0. |
+| `weather.addGround(material)`<br>`weather.removeGround(material)` | Lets a standard Three.js material get wet, hold puddles, and gather snow. The ground should be level and at height 0. `weather.removeGround(material)` gives it its dry look back. |
 | `weather.set({ rain, snow, temperature, pace })` | Rain and snow from 0 to 1. `temperature` in °C controls melting; `pace` speeds everything up. |
 | `weather.update(dt, camera)` | Advances the weather. Call it before `tree.update`. |
 | `weather.renderReflections(renderer, scene, camera)` | Draws the reflections in the puddles. Call it just before you draw the scene. Without it, puddles show the sky and a rough outline of the trees. |
@@ -311,9 +347,11 @@ npm run dev        # start the demo locally
 npm test           # run the tests
 npm run build      # build the library and the demo
 npm run pack:check # install the packed library into an empty project
+npm run examples:check # build the examples with the current library
+npm --prefix website ci && npm run docs:dev # start the documentation site
 ```
 
-Use Node.js 22 or newer. Every push to `main` deploys the demo to GitHub Pages.
+Use Node.js 22 or newer. Every push to `main` deploys the demo and the documentation to GitHub Pages.
 
 `node scripts/previews.mjs` redraws the images in `docs/preview`. It needs Chrome, ffmpeg, and `playwright-core`. Release steps are in [docs/publishing.md](docs/publishing.md).
 

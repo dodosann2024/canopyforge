@@ -19,7 +19,7 @@ export {
 } from "./leaffall";
 export { defaultWindClip, cloneWind, windSpeedAt, sampleWindCurve, nextGustId } from "./windclip";
 export { defaultParams, cloneParams, applySpecies, clampParam, PARAM_LIMITS, GROWTH_KEYS, paramApplies } from "./params";
-export { SPECIES, SPECIES_IDS } from "./species";
+export { SPECIES, SPECIES_IDS, type SpeciesDef } from "./species";
 export type {
   TreeParams,
   Skeleton,
@@ -31,6 +31,8 @@ export type {
   WindClip,
   WindKeyframe,
   Quality,
+  SpeciesLook,
+  SprayLook,
 } from "./types";
 export type { GrowthSample } from "./grow";
 export { FOREST_BUDGET, forestTrees, scatterForest } from "./forest";

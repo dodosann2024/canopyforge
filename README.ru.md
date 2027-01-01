@@ -8,7 +8,7 @@
 
 ![Одно дерево весной, летом, осенью и зимой](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/hero.jpg)
 
-**[Открыть онлайн-демо](https://dodosann2024.github.io/canopyforge/)**
+**[Открыть онлайн-демо](https://dodosann2024.github.io/canopyforge/)** · **[Документация (на английском)](https://dodosann2024.github.io/canopyforge/docs/)**
 
 CanopyForge — это библиотека JavaScript с лицензией MIT. Она моделирует рост дерева и выводит результат как обычный объект Three.js, который можно добавить в свою сцену. Моделирование роста работает и без рендерера, например в воркере или в Node.js. Редактор в этом репозитории — демо, построенное на основе библиотеки.
 
@@ -23,6 +23,7 @@ CanopyForge — это библиотека JavaScript с лицензией MIT
 - **Леса.** Сотни деревьев в одной сцене, нарисованные на основе нескольких выращенных. Ближние деревья — это сетки с несколькими уровнями детализации, дальние — плоские изображения, а ветер, времена года и погода действуют на все.
 - **Уровни качества.** `mobile`, `low`, `medium` и `high` меняют детальность отрисовки, но не форму дерева.
 - **Мобильные устройства.** Уровень `mobile` рассчитан на телефоны, а у демо есть отдельный сенсорный интерфейс для телефонов и планшетов.
+- **TypeScript и React.** Все типы и параметры объявлены и описаны. Компоненты для React Three Fiber подключаются отдельно, если они нужны.
 
 ## Галерея
 
@@ -186,6 +187,39 @@ forest.update(dt, camera, time);
 
 Детализация падает с расстоянием и подстраивается под лимит треугольников, поэтому 1000 деревьев рисуются примерно с теми же затратами, что и 200. Выращивание занимает несколько секунд. Чтобы страница не зависала, вырастите в воркерах деревья из списка `forestTrees(options, quality)` и передайте результаты в `createForest` через `results` в том же порядке.
 
+### React Three Fiber
+
+В `canopyforge/r3f` есть компоненты для React Three Fiber 8 и 9. Они сами обновляются и освобождают ресурсы:
+
+```jsx
+import { Canvas } from "@react-three/fiber";
+import { Forest, Tree, Weather } from "canopyforge/r3f";
+
+<Canvas shadows camera={{ position: [0, 4, 25] }}>
+  <hemisphereLight intensity={2} />
+  <directionalLight position={[15, 30, 20]} intensity={3} castShadow />
+  <Weather snow={0.6} temperature={-3}>
+    <Tree species="maple" wind={6} />
+    <Forest species={["spruce", "silverBirch"]} count={200} clearings={[{ x: 0, z: 0, radius: 15 }]} />
+  </Weather>
+</Canvas>
+```
+
+React и Fiber — необязательные одноранговые зависимости, основная библиотека их не использует. Есть и хуки `useTree`, `useForest` и `useWeather`. Подробности — в [руководстве по React](https://dodosann2024.github.io/canopyforge/docs/guide/react) (на английском). Этот модуль появился после версии 0.1.1. До следующего выпуска устанавливайте библиотеку с GitHub, как показано выше.
+
+### Примеры
+
+Небольшие проекты, которые запускаются прямо в браузере. Измените код и посмотрите на результат:
+
+| Пример | Что показывает | Открыть |
+| --- | --- | --- |
+| Одно дерево | Виды, ветер, воспроизведение роста | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/basic-tree?file=main.js) · [Исходный код](examples/basic-tree) |
+| Лес | Смешанные виды, момент года, тени | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/forest?file=main.js) · [Исходный код](examples/forest) |
+| Времена года и погода | Смена времён года, дождь, лужи, снег | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/weather-seasons?file=main.js) · [Исходный код](examples/weather-seasons) |
+| React Three Fiber | Дерево, лес и погода в виде компонентов | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/react-three-fiber?file=App.jsx) · [Исходный код](examples/react-three-fiber) |
+
+Если StackBlitz завис на «Cloning repo from GitHub», перезагрузите страницу.
+
 ### Только моделирование
 
 ```js
@@ -198,6 +232,8 @@ console.log(result.height, result.nodeCount);
 `canopyforge/core` не импортирует Three.js.
 
 ## API
+
+В [справочнике API](https://dodosann2024.github.io/canopyforge/docs/api/tree) (на английском) описаны все типы, параметры и методы. Ниже — самые нужные вызовы.
 
 ### Рост
 
@@ -245,7 +281,7 @@ console.log(result.height, result.nodeCount);
 | --- | --- |
 | `createWeather({ quality, rain, snow, temperature, pace })` | Возвращает `Weather`. Добавьте `weather.object` в сцену. |
 | `weather.add(tree)`<br>`weather.remove(tree)` | Включает действие погоды на дерево или отключает его. |
-| `weather.addGround(material)` | Позволяет стандартному материалу Three.js намокать, собирать лужи и покрываться снегом. Земля должна быть ровной и лежать на высоте 0. |
+| `weather.addGround(material)`<br>`weather.removeGround(material)` | Позволяет стандартному материалу Three.js намокать, собирать лужи и покрываться снегом. Земля должна быть ровной и лежать на высоте 0. `weather.removeGround(material)` возвращает ему сухой вид. |
 | `weather.set({ rain, snow, temperature, pace })` | Дождь и снег от 0 до 1. `temperature` в °C управляет таянием, `pace` ускоряет все изменения. |
 | `weather.update(dt, camera)` | Продвигает погоду. Вызывайте до `tree.update`. |
 | `weather.renderReflections(renderer, scene, camera)` | Рисует отражения в лужах. Вызывайте непосредственно перед отрисовкой сцены. Без этого в лужах видны небо и приблизительные силуэты деревьев. |
@@ -311,9 +347,11 @@ npm run dev        # запустить демо локально
 npm test           # запустить тесты
 npm run build      # собрать библиотеку и демо
 npm run pack:check # установить собранный пакет в пустой проект
+npm run examples:check # собрать примеры с текущей библиотекой
+npm --prefix website ci && npm run docs:dev # запустить сайт документации локально
 ```
 
-Используйте Node.js 22 или новее. При каждом push в `main` демо разворачивается на GitHub Pages.
+Используйте Node.js 22 или новее. При каждом push в `main` демо и документация разворачиваются на GitHub Pages.
 
 `node scripts/previews.mjs` заново создаёт изображения в `docs/preview`. Нужны Chrome, ffmpeg и `playwright-core`. Порядок выпуска описан в [docs/publishing.md](docs/publishing.md) (на английском).
 
