@@ -8,6 +8,7 @@ export type ForestArea = number | [number, number] | { radius: number };
 
 /** One kind of tree in a forest. */
 export interface ForestSpecies {
+  /** Species preset. */
   species: SpeciesId;
   /** Share of the trees, relative to the other kinds. */
   weight?: number;
@@ -23,22 +24,29 @@ export interface ForestSpecies {
 
 /** A tree put down by hand. */
 export interface ForestPlacement {
+  /** Position x in metres. */
   x: number;
+  /** Position z in metres. */
   z: number;
   /** Ground height. Defaults to `height(x, z)`. */
   y?: number;
+  /** Heading in radians. Random by default. */
   yaw?: number;
+  /** Size factor. Random within the range of the forest by default. */
   scale?: number;
   /** Index into the grown trees, see `forestTrees`. */
   tree?: number;
 }
 
+/** Where the trees of a forest stand. */
 export interface ScatterOptions {
   /** Number of trees. Fewer are placed if `spacing` or `keep` leave no room. */
   count?: number;
+  /** Size of the forest. The default side is worked out from `count`. */
   area?: ForestArea;
   /** Shortest distance between two trunks in metres. By default trees spread evenly over the area. */
   spacing?: number;
+  /** Smallest and largest size factor. Defaults to 0.8 and 1.15. */
   scale?: [number, number];
   /** Ground height at a point. */
   height?: (x: number, z: number) => number;
@@ -50,28 +58,35 @@ export interface ScatterOptions {
   placements?: ForestPlacement[];
 }
 
+/** Which trees to grow for a forest, and where they stand. */
 export interface ForestPlan extends ScatterOptions {
   /** Kinds of trees. Defaults to sycamores. */
   species?: SpeciesId | (SpeciesId | ForestSpecies)[];
   /** Different trees to grow in total. More look less repetitive but take longer to grow and use more memory. */
   variants?: number;
+  /** Same seed and options, same forest. */
   seed?: number;
 }
 
 /** A tree to grow and how it is used. */
 export interface ForestTree {
+  /** Parameters for `growTree`. */
   params: TreeParams;
   /** Share of the placed trees, all shares add up to 1. */
   weight: number;
+  /** Size range of this kind, if it has its own. */
   scale?: [number, number];
 }
 
 /** Where every tree stands, as flat arrays. */
 export interface ForestLayout {
+  /** Number of trees. */
   count: number;
   /** xyz of the foot of each tree. */
   position: Float32Array;
+  /** Heading per tree in radians. */
   yaw: Float32Array;
+  /** Size factor per tree. */
   scale: Float32Array;
   /** Which of the grown trees it is. */
   tree: Uint16Array;
@@ -89,7 +104,7 @@ export interface ForestBudget {
   variants: number;
   /** Leaf cards of a tree seen from close by. */
   cards: number;
-  /** Triangles of its wood, near and far. */
+  /** Triangles of the wood of one tree, near and far. */
   wood: [number, number];
   /** Ceiling for the triangles of all tree meshes in view. Detail drops everywhere before it is exceeded. */
   triangles: number;
@@ -97,18 +112,21 @@ export interface ForestBudget {
   fullPixels: number;
   /** Height in pixels below which a tree is drawn from its impostor. */
   impostorPixels: number;
-  /** Views along each side of an impostor atlas, and pixels per view. */
+  /** Views along each side of an impostor atlas. */
   views: number;
+  /** Pixels along each side of one view in an impostor atlas. */
   tile: number;
   /** Pixels along each side of the leaf card texture. */
   cardTexture: number;
   /** Trees this close to the camera's focus cast real shadows, in metres. */
   shadowRange: number;
+  /** Size of the shadow map that `aimShadow` sets. */
   shadowMap: number;
   /** Leaves in the air in autumn. */
   leaves: number;
 }
 
+/** Limits of every quality level for a whole forest. */
 export const FOREST_BUDGET: Record<Quality, ForestBudget> = {
   mobile: { variants: 3, cards: 4200, wood: [4200, 1000], triangles: 170_000, fullPixels: 900, impostorPixels: 170, views: 8, tile: 80, cardTexture: 512, shadowRange: 26, shadowMap: 1024, leaves: 260 },
   low: { variants: 4, cards: 8000, wood: [8000, 1800], triangles: 420_000, fullPixels: 900, impostorPixels: 160, views: 8, tile: 104, cardTexture: 512, shadowRange: 36, shadowMap: 1536, leaves: 600 },

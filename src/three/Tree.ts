@@ -38,6 +38,7 @@ import { makeBlossomTexture, makeLeafTexture, speciesBark, type BarkTextures } f
 import { TreeCover } from "./treeCover";
 import { buildWood, woodLight } from "./wood";
 
+/** Wind for a tree or a forest. Fields that are left out stay as they are. */
 export interface WindControl {
   /** Horizontal wind direction in world space. Y is ignored. */
   direction?: THREE.Vector3 | [number, number, number];
@@ -47,10 +48,13 @@ export interface WindControl {
   curve?: WindClip | null;
   /** Curve time in seconds. If omitted, the tree advances the curve itself. */
   time?: number;
+  /** Switches the wind off and on without losing the other settings. */
   enabled?: boolean;
 }
 
+/** How a tree is drawn. */
 export interface TreeRenderOptions {
+  /** Level of detail. Defaults to `medium`. */
   quality?: Quality;
   /** Replace the bundled bark. The caller keeps ownership of textures passed here. */
   bark?: BarkTextures;
@@ -58,19 +62,31 @@ export interface TreeRenderOptions {
   velocity?: VelocityUniforms;
 }
 
+/** Options of `createTree`: a species, any growth parameter, and how to draw it. */
 export interface TreeOptions extends Partial<TreeParams>, TreeRenderOptions {
+  /** Species preset. Defaults to `sycamore`. */
   species?: SpeciesId;
 }
 
+/** Numbers about a tree, for display. */
 export interface TreeStats {
+  /** Age in years. */
   age: number;
+  /** Height in metres. */
   height: number;
+  /** Living nodes of the skeleton. */
   nodes: number;
+  /** Living branch segments. */
   units: number;
+  /** Triangles of trunk, branches and twigs. */
   woodTriangles: number;
+  /** Triangles of the leaves. */
   leafTriangles: number;
+  /** Leaves on the tree. */
   attachedLeaves: number;
+  /** Leaves and petals in the air. */
   fallingLeaves: number;
+  /** Time the growth simulation took in milliseconds. */
   growMs: number;
 }
 
@@ -84,8 +100,11 @@ const PAST_FADE = 0.6;
  * Growth simulation data stays on `result` and does not depend on rendering.
  */
 export class Tree {
+  /** Add this to your scene. Move, turn or scale it as you like. */
   readonly object = new THREE.Group();
+  /** The grown tree it draws. */
   readonly result: GrowResult;
+  /** Level of detail it was built with. */
   readonly quality: Quality;
   /** Resolves once the bark images are decoded. The tree can be drawn before that. */
   readonly ready: Promise<void>;
@@ -296,6 +315,7 @@ export class Tree {
     this.setDisplay("leafy");
   }
 
+  /** Same as `createTree`. */
   static create(options: TreeOptions = {}): Tree {
     const { quality, bark, velocity, ...params } = options;
     const species = options.species ?? "sycamore";
@@ -307,6 +327,7 @@ export class Tree {
     return new Tree(result, typeof options === "string" ? { quality: options } : options);
   }
 
+  /** Age, height, and numbers of triangles and leaves. */
   getStats(): TreeStats {
     let leafTriangles = 0;
     if (this.display === "leafy") {
@@ -327,6 +348,7 @@ export class Tree {
     };
   }
 
+  /** Show the tree with its leaves or as a bare skeleton. */
   setDisplay(mode: "leafy" | "skeleton"): void {
     this.display = mode;
     const leafy = mode === "leafy";
@@ -341,11 +363,13 @@ export class Tree {
     else mesh.geometry.setDrawRange(QUALITY_BUDGET[this.quality].stalks || (this.leafYear && this.leafYear.share < 0.6) ? 0 : template.stalkIndices, Infinity);
   }
 
+  /** Show the tree at an age in years. Fractions are fine. */
   setGrowthTime(year: number): void {
     this.growthPlaying = false;
     this.applyGrowth(year);
   }
 
+  /** Play growth from a seedling to the full age. */
   playGrowth(yearsPerSecond = 8): void {
     this.growthSpeed = yearsPerSecond;
     this.growthPlaying = true;
@@ -369,14 +393,17 @@ export class Tree {
     this.leafParts.length = this.foliage.length;
   }
 
+  /** Age that is shown right now, in years. */
   get growthProgress(): number {
     return this.growthYear;
   }
 
+  /** Whether growth is playing. */
   get isGrowing(): boolean {
     return this.growthPlaying;
   }
 
+  /** Set direction and speed of the wind, or a gust curve. */
   setWind(control: WindControl): void {
     if (control.enabled !== undefined) this.windEnabled = control.enabled;
     if (control.direction) {
@@ -399,10 +426,12 @@ export class Tree {
     this.look.cfSeason.value = this.hardy ? 0 : this.season;
   }
 
+  /** The value last given to `setSeason`. */
   getSeason(): number {
     return this.season;
   }
 
+  /** Change how leaves come off while no time of year is set. */
   setLeafFall(options: Partial<LeafFallOptions>): void {
     this.fall.options = { ...this.fall.options, ...options, maxAirborne: this.fall.options.maxAirborne };
   }
@@ -460,6 +489,7 @@ export class Tree {
     this.yearSpeed = 0;
   }
 
+  /** Whether the year runs by itself. */
   get isYearPlaying(): boolean {
     return this.yearSpeed > 0;
   }
@@ -545,6 +575,11 @@ export class Tree {
     this.rig.cfRain.value.set(this.clock, before, weather.rain, weather.wet);
   }
 
+  /**
+   * Advance growth, wind, leaves and seasons. Call it once per frame.
+   * @param dt seconds since the last frame
+   * @param time running clock in seconds; by default the tree keeps its own
+   */
   update(dt: number, time = this.clock + dt): void {
     if (this.disposed) return;
     const step = Math.min(Math.max(dt, 0), 0.25);
@@ -570,6 +605,7 @@ export class Tree {
     else this.updateLeafFall(step, speed);
   }
 
+  /** Wind speed right now in m/s. */
   currentWindSpeed(): number {
     if (!this.windEnabled) return 0;
     if (this.windCurve) return windSpeedAt(this.windCurve, this.windTime);
@@ -609,6 +645,7 @@ export class Tree {
     return out;
   }
 
+  /** Free geometry, materials and textures, and take the tree out of the scene. */
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
@@ -741,6 +778,7 @@ export class Tree {
   }
 }
 
+/** Grow a tree and make it ready to draw. Takes up to a few seconds; see `Tree.fromResult` to grow it in a worker. */
 export function createTree(options: TreeOptions = {}): Tree {
   return Tree.create(options);
 }

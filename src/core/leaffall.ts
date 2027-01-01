@@ -1,5 +1,6 @@
 import { Rng, hashSeed } from "./rng";
 
+/** How leaves fall while no time of year is set. */
 export interface LeafFallOptions {
   /** Master switch. */
   enabled: boolean;
@@ -11,31 +12,51 @@ export interface LeafFallOptions {
   gustThreshold: number;
   /** Hard cap on airborne plus settled leaves kept in the simulation. */
   maxAirborne: number;
+  /** Seed for the random part of the flight. */
   seed: number;
 }
 
+/** One leaf on its way down or lying on the ground. Positions are in metres in tree space. */
 export interface FallingLeaf {
+  /** Position x. */
   x: number;
+  /** Position y. */
   y: number;
+  /** Position z. */
   z: number;
+  /** Velocity x in m/s. */
   vx: number;
+  /** Velocity y in m/s. */
   vy: number;
+  /** Velocity z in m/s. */
   vz: number;
-  /** Orientation, radians. */
+  /** Heading in radians. */
   yaw: number;
+  /** Pitch in radians. */
   pitch: number;
+  /** Roll in radians. */
   roll: number;
+  /** Turning speed in radians per second. */
   spin: number;
+  /** Length of the leaf in metres. */
   scale: number;
+  /** Random number that sets its flutter apart from that of other leaves. */
   phase: number;
+  /** Seconds since it came off. */
   age: number;
+  /** Lies still on the ground. */
   settled: boolean;
+  /** Autumn colour it had when it came off, 0 green to 1 brown. */
   tint: number;
 }
 
+/** Leaves that have come off, and what is needed to move them. */
 export interface LeafFallState {
+  /** Settings in use. */
   options: LeafFallOptions;
+  /** All loose leaves. */
   leaves: FallingLeaf[];
+  /** Random number generator of this simulation. */
   rng: Rng;
   /** Leaves detached since the last reset, for stats. */
   detached: number;
@@ -50,6 +71,7 @@ export const DEFAULT_LEAF_FALL: LeafFallOptions = {
   seed: 1,
 };
 
+/** Start an empty leaf fall simulation. */
 export function createLeafFall(options: Partial<LeafFallOptions> = {}): LeafFallState {
   const merged = { ...DEFAULT_LEAF_FALL, ...options };
   return {
@@ -97,6 +119,7 @@ export function detachChance(options: LeafFallOptions, windSpeed: number, season
   return Math.min(0.35, (breeze + gustRate + autumn) * options.rate * dt);
 }
 
+/** Let one leaf go at a position in tree space. The oldest settled leaf makes room if there are too many. */
 export function spawnFallingLeaf(
   state: LeafFallState,
   x: number,
@@ -134,6 +157,7 @@ export function spawnFallingLeaf(
   state.detached++;
 }
 
+/** Move all loose leaves by `dt` seconds. The wind direction is a horizontal unit vector, the speed in m/s. */
 export function stepLeafFall(
   state: LeafFallState,
   dt: number,

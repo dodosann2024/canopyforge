@@ -15,22 +15,29 @@ export const LEAF_FREE = 0;
 export const LEAF_AIR = 1;
 export const LEAF_GROUND = 2;
 
+/** Limits of a `LeafFlight`. */
 export interface FlightOptions {
   /** Leaves in the air at most. */
   air: number;
   /** Leaves lying on the ground at most. */
   ground: number;
+  /** Seed for all random choices. */
   seed: number;
 }
 
+/** A leaf to hand over to a `LeafFlight`. */
 export interface LooseLeaf {
+  /** Position x in metres. */
   x: number;
+  /** Position y in metres. */
   y: number;
+  /** Position z in metres. */
   z: number;
   /** Blade length in metres. */
   size: number;
   /** 0 flat, 1 curled up. */
   curl: number;
+  /** Linear RGB colour. */
   colour: readonly [number, number, number];
 }
 
@@ -43,19 +50,27 @@ export interface LooseLeaf {
  * leaves already there until a gust picks it up again.
  */
 export class LeafFlight {
+  /** Most leaves it can hold, in the air and on the ground. */
   readonly capacity: number;
+  /** Per leaf: 0 free slot, 1 in the air, 2 on the ground. */
   readonly state: Uint8Array;
   /** xyz per leaf, tree space. */
   readonly position: Float32Array;
+  /** xyz per leaf in m/s. */
   readonly velocity: Float32Array;
   /** Orientation quaternion xyzw. +Y is the midrib, +Z the upper face. */
   readonly turn: Float32Array;
+  /** Blade length per leaf in metres. */
   readonly size: Float32Array;
+  /** Curl per leaf, 0 flat to 1 curled up. */
   readonly curl: Float32Array;
+  /** Linear RGB per leaf. */
   readonly colour: Float32Array;
   /** Leaves whose resting place changed since the list was last emptied. */
   readonly touched = new Set<number>();
+  /** Leaves in the air right now. */
   airborne = 0;
+  /** Leaves on the ground right now. */
   settled = 0;
 
   private readonly options: FlightOptions;
@@ -98,6 +113,7 @@ export class LeafFlight {
     return Math.max(0, this.options.air - this.airborne);
   }
 
+  /** Remove every leaf. */
   clear(): void {
     this.state.fill(LEAF_FREE);
     this.free.length = 0;
@@ -140,6 +156,8 @@ export class LeafFlight {
   }
 
   /**
+   * Move the leaves in the air, and let gusts pick up some from the ground.
+   * @param dt seconds since the last call
    * @param x wind direction, horizontal unit vector
    * @param speed wind speed in m/s at crown height
    * @param hold 0..1, how firmly wet or snow-covered leaves stick to the ground

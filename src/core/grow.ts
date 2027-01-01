@@ -530,13 +530,17 @@ function collectShoots(nodes: NodeStore, field: LightField, age: number, cell: n
   return { shoots: pack(now, true), pastShoots: pack(kept, false) };
 }
 
+/** The skeleton at one moment of its growth. */
 export interface GrowthSample {
+  /** Age in years, after clamping to the age of the tree. */
   year: number;
   /** Nodes that exist at this age. */
   count: number;
+  /** Height at this age in metres. */
   height: number;
   /** xyz for every node of the skeleton. Unborn nodes sit on their parent. */
   positions: Float32Array;
+  /** Radius per node in metres, 0 for nodes that do not exist yet. */
   radii: Float32Array;
 }
 

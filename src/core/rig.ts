@@ -13,6 +13,7 @@ import type { GrowResult } from "./types";
  * and twig, so they receive exactly the same transform and cannot separate.
  */
 export interface WindRig {
+  /** Number of joints. Joint 0 is the root and never moves. */
   jointCount: number;
   /** Parent joint, always a smaller index. -1 for the root. */
   parent: Int32Array;
@@ -20,6 +21,7 @@ export interface WindRig {
   rest: Float32Array;
   /** Skeleton node behind each joint. */
   node: Int32Array;
+  /** Branch radius at each joint in metres. */
   radius: Float32Array;
   /** Leaf area carried above the joint, m². */
   sail: Float32Array;
@@ -27,6 +29,7 @@ export interface WindRig {
   lever: Float32Array;
   /** Joints between this one and the tip of its axis. */
   chain: Float32Array;
+  /** Number of twigs. */
   twigCount: number;
   /** Pivot xyz and length per twig. Twig 0 is rigid. */
   twigPivot: Float32Array;
@@ -49,6 +52,7 @@ function sprayArea(result: GrowResult): number {
   return area * (look.sail ?? 1);
 }
 
+/** Split a grown tree into joints and twigs for `SwaySolver`. More joints move in more detail and cost more CPU time. */
 export function buildWindRig(result: GrowResult, maxJoints: number): WindRig {
   const s = result.skeleton;
   const n = s.count;

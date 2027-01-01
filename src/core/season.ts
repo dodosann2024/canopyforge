@@ -42,6 +42,7 @@ export const BLOSSOM = {
 /** Time of year by which every leaf of a deciduous tree is down. */
 export const BARE_FROM = LEAF_YEAR.turn + LEAF_YEAR.turnSpread + LEAF_YEAR.fall + LEAF_YEAR.fallSpread;
 
+/** What sets one leaf apart from the others on the same tree. */
 export interface LeafTraits {
   /** 0..1, place in the order of turning. */
   early: number;
@@ -53,6 +54,7 @@ export interface LeafTraits {
   tone: number;
 }
 
+/** Where a leaf is in its life at a time of year. */
 export interface LeafStage {
   /** Bud size, 0 in winter, 1 just before it breaks. */
   bud: number;
@@ -66,6 +68,7 @@ export interface LeafStage {
   blossom?: number;
 }
 
+/** Linear red, green and blue, 0..1. */
 export type Rgb = [number, number, number];
 
 const fract = (v: number): number => v - Math.floor(v);
@@ -86,6 +89,7 @@ export function isEvergreen(species: SpeciesId): boolean {
 }
 
 /**
+ * Traits of one leaf. The same input always gives the same leaf.
  * @param phase random number of the shoot, 0..1
  * @param id index of the leaf on its shoot
  * @param light skylight on the shoot, 0..1
@@ -132,10 +136,15 @@ export function leafDropTime(traits: LeafTraits, evergreen = false): number {
   return Y.turn + Y.turnSpread * traits.early + Y.fall + Y.fallSpread * traits.late;
 }
 
+/** Autumn colours of a species, linear RGB. */
 export interface AutumnPalette {
+  /** First colour after green. */
   yellow: Rgb;
+  /** Middle of the range. */
   orange: Rgb;
+  /** Far end of the range. */
   red: Rgb;
+  /** Colour of a dry leaf. */
   brown: Rgb;
 }
 
@@ -153,6 +162,7 @@ export function autumnLean(species: SpeciesId): number {
   return SPECIES[species].autumn?.lean ?? AUTUMN_LEAN[species] ?? 0;
 }
 
+/** Autumn colours of a species. */
 export function autumnPalette(species: SpeciesId): AutumnPalette {
   return { ...AUTUMN, ...SPECIES[species].autumn };
 }

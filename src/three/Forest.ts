@@ -16,6 +16,7 @@ import { barkMean, paintBark } from "./bark";
 import { loadBarkTextures, type BarkTextures } from "./textures";
 import type { TreeRenderOptions, WindControl } from "./Tree";
 
+/** Options of `createForest`. */
 export interface ForestOptions extends ForestPlan, TreeRenderOptions {
   /** Trees grown elsewhere, for example in workers, in the order of `forestTrees(plan, quality)`. */
   results?: GrowResult[];
@@ -23,17 +24,23 @@ export interface ForestOptions extends ForestPlan, TreeRenderOptions {
   floor?: boolean;
 }
 
+/** What a forest draws, for display. */
 export interface ForestStats {
-  /** Trees in the forest, and those inside the view. */
+  /** Trees in the forest. */
   trees: number;
+  /** Trees inside the view. */
   visible: number;
   /** Trees per mesh level, near to far. */
   meshes: number[];
+  /** Trees drawn as flat pictures. */
   impostors: number;
-  /** What the last `update` asked for, without shadows and other objects. */
+  /** Triangles that the last `update` asked for, without shadows and other objects. */
   triangles: number;
+  /** Draw calls without shadows. */
   drawCalls: number;
+  /** Triangles drawn into the shadow map. */
   shadowTriangles: number;
+  /** Draw calls for the shadow map. */
   shadowDrawCalls: number;
   /** Different trees that were grown. */
   variants: number;
@@ -122,8 +129,11 @@ interface Form {
  * Add `object` to the scene and call `update` with the camera once per frame.
  */
 export class Forest {
+  /** Add this to your scene. */
   readonly object = new THREE.Group();
+  /** Level of detail it was built with. */
   readonly quality: Quality;
+  /** Limits of that level. */
   readonly budget: Readonly<ForestBudget>;
   /** Resolves once the bark images are decoded. The forest can be drawn before that. */
   readonly ready: Promise<void>;
@@ -365,6 +375,7 @@ export class Forest {
     this.stats.memory = this.measure();
   }
 
+  /** Set direction and speed of the wind, or a gust curve. Gusts travel through the forest. */
   setWind(control: WindControl): void {
     if (control.enabled !== undefined) this.windEnabled = control.enabled;
     if (control.direction) {
@@ -400,6 +411,7 @@ export class Forest {
     this.applyYear();
   }
 
+  /** The value last given to `setSeason`. */
   getSeason(): number {
     return this.season;
   }
@@ -414,6 +426,7 @@ export class Forest {
     this.applyYear();
   }
 
+  /** Current time of year, or null when none is set. */
   getYear(): number | null {
     return this.year;
   }
@@ -425,10 +438,12 @@ export class Forest {
     this.yearLoop = loop;
   }
 
+  /** Hold the current time of year. */
   pauseYear(): void {
     this.yearSpeed = 0;
   }
 
+  /** Whether the year runs by itself. */
   get isYearPlaying(): boolean {
     return this.yearSpeed > 0;
   }
@@ -761,6 +776,7 @@ export class Forest {
     stats.drawCalls += (this.floor?.mesh.visible ? 1 : 0) + (this.loose.mesh.visible ? 1 : 0);
   }
 
+  /** Trees in view, triangles and draw calls of the last `update`. */
   getStats(): ForestStats {
     return { ...this.stats, meshes: [...this.stats.meshes], drawCalls: this.stats.drawCalls };
   }
@@ -777,6 +793,7 @@ export class Forest {
     return bytes + this.kinds.size * ((this.budget.cardTexture ** 2 * 4 * 4) / 3);
   }
 
+  /** Free everything, and take the forest out of the scene. */
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;

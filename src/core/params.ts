@@ -1,6 +1,7 @@
 import type { LeafForm, SpeciesId, TreeParams } from "./types";
 import { SPECIES, SPECIES_IDS } from "./species";
 
+/** Sensible range and step of every numeric growth parameter, for sliders and for `clampParam`. */
 export const PARAM_LIMITS: Record<string, { min: number; max: number; step: number }> = {
   age: { min: 1, max: 80, step: 1 },
   seed: { min: 0, max: 99999, step: 1 },
@@ -36,6 +37,7 @@ export const PARAM_LIMITS: Record<string, { min: number; max: number; step: numb
   shadeAreaReduce: { min: 0, max: 1, step: 0.001 },
 };
 
+/** Round a value to the step of a parameter and keep it within its limits. */
 export function clampParam(key: keyof TreeParams, value: number): number {
   const lim = PARAM_LIMITS[key as string];
   if (!lim) return value;
@@ -43,10 +45,12 @@ export function clampParam(key: keyof TreeParams, value: number): number {
   return Math.min(lim.max, Math.max(lim.min, Number(stepped.toFixed(6))));
 }
 
+/** A fresh copy of the preset of a species. */
 export function defaultParams(species: SpeciesId = "sycamore"): TreeParams {
   return { ...SPECIES[species].params };
 }
 
+/** Copy a set of parameters. */
 export function cloneParams(p: TreeParams): TreeParams {
   return { ...p };
 }
@@ -80,6 +84,7 @@ export function paramApplies(species: SpeciesId, key: keyof TreeParams): boolean
   return (kind !== "palm" && BRANCH_KEYS.includes(key)) || (kind === "stem" && key === "thickenDeadwood");
 }
 
+/** Names of all growth parameters, in the order a user interface might show them. */
 export const GROWTH_KEYS: (keyof TreeParams)[] = [
   "species",
   "leafForm",
