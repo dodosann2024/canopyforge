@@ -1,6 +1,6 @@
 # 导出到 Unity、Godot 和 Blender
 
-`canopyforge/glb` 把一棵树保存为单个 `.glb` 文件，其中包含骨架和风循环，还可以加入生长过程和四季。
+`canopyforge/glb` 把一棵树保存为单个 `.glb` 文件，其中包含骨架和风动循环，还可以加入生长过程和四季。
 
 ![同一棵枫树按季节各导出一次，显示在 Godot 中](../../../docs/preview/godot.jpg)
 
@@ -31,7 +31,7 @@ link.click();
 | 片段 | `Grow` | 从幼苗长到完整大小，仅在设置 `growth` 时包含 |
 | 变形目标 | `FlutterA`、`FlutterB` | 颤动的叶子，由 `Sway` 驱动 |
 
-叶子是带有小枝图片的卡片，因此文件比实时的树轻得多：
+叶子是印有细枝图片的卡片，因此文件比实时的树轻得多：
 
 | 画质 | 三角形，最多约 | 骨骼 |
 | --- | --- | --- |
@@ -52,7 +52,7 @@ await exportTreeGlb(maple, {
 
 ## 季节 {#seasons}
 
-文件可以只呈现一个年内时刻，也可以用材质变体（`KHR_materials_variants`）携带多个时刻：
+文件可以只呈现一年中的一个时刻，也可以用材质变体（`KHR_materials_variants`）携带多个时刻：
 
 ```js
 import { exportTreeGlb, SEASONS } from "canopyforge/glb";
@@ -83,7 +83,7 @@ await tree.MaterialsVariantsControl.ApplyMaterialsVariantAsync(2); // 秋
 ```
 
 ::: info 尚未在 Unity 中实际测试
-以上步骤依据 glTFast 6.20 的文档和源代码编写。导出的文件通过了 Khronos 验证器，并在 Three.js、Godot 4.8 和 Blender 5.2 中试用过，但没有在 Unity 编辑器中试用。如有出入，请[提交 issue](https://github.com/dodosann2024/canopyforge/issues)。
+以上步骤依据 glTFast 6.20 的文档和源代码编写。导出的文件通过了 Khronos 验证器，并在 Three.js、Godot 4.8 和 Blender 5.2 中实际测试过，但没有在 Unity 编辑器中测试。如有出入，请[提交 issue](https://github.com/dodosann2024/canopyforge/issues)。
 :::
 
 ## Godot

@@ -51,20 +51,20 @@ export default function App() {
 
 组件会自动调用 `update` 和 `dispose`，在严格模式下同样如此。
 
-## 更改属性的代价
+## 更改属性的开销
 
 | 更改 | 效果 |
 | --- | --- |
 | `wind`、`year`、`playYear`、`season`、`leafFall`、`display`、`position` | 立即生效 |
-| `count`、`area`、`clearings` 等森林的位置设置 | 很快，不重新生长 |
-| `quality`、`bark` | 重新构建网格。单棵树不会重新生长；森林在该级别所需的树数不同时会重新生长。 |
-| `species`、`age`、`seed` 及其他生长参数 | 重新生长，可能短暂阻塞页面 |
+| `count`、`area`、`clearings` 等森林的位置设置 | 很快，不会重新生成树 |
+| `quality`、`bark` | 重新构建网格。单棵树不会重新生成；如果新的画质等级需要生成不同数量的树，森林会重新生成。 |
+| `species`、`age`、`seed` 及其他生长参数 | 重新生成，可能短暂阻塞页面 |
 
 传给 `height`、`keep`、`bark` 和 `results` 的值应在各次渲染之间保持不变：在组件外定义，或使用 `useMemo` 和 `useCallback`。
 
 ## 接触与风 {#touch-and-wind}
 
-`<Collider>` 会推开场景中每个 `<Tree>` 和 `<Forest>` 的枝叶。把它放进会移动的对象即可。设置 `height` 时为胶囊体，否则为球。`useWind` 创建[整个场景共用的风](./interaction#one-wind)：
+`<Collider>` 会推开场景中每个 `<Tree>` 和 `<Forest>` 的枝叶。把它放进会移动的对象即可。设置 `height` 时为胶囊体，否则为球。`useWind` 创建[整个场景共用的风场](./interaction#one-wind)：
 
 ```jsx
 import { Collider, Forest, useWind } from "canopyforge/r3f";
@@ -121,13 +121,13 @@ function Sky() {
 
 ## 一帧内的顺序
 
-共用的风的优先级为 -0.35，天气为 -0.3，碰撞体为 -0.25，植物为 -0.2，倒影为 -0.1。移动相机或角色的代码应在它们之前运行，因此请给对应的 `useFrame` 设置优先级 -1。Drei 的控制器已经如此。
+共用风场的优先级为 -0.35，天气为 -0.3，碰撞体为 -0.25，植物为 -0.2，倒影为 -0.1。移动相机或角色的代码应在它们之前运行，因此请给对应的 `useFrame` 设置优先级 -1。Drei 的控制器已经这样做了。
 
 使用 `frameloop="demand"` 时，更改属性会绘制一帧，但风、天气和远处树木的图片都需要持续的帧。只要画面需要运动，请保留默认的 `always`。
 
-## 在 Worker 中生长
+## 在 Worker 中生成
 
-把生长好的树作为 `result` 传入，或把数组作为 `results` 传给 `<Forest>`。Worker 的写法见[性能指南](./performance#grow-in-a-worker)。
+把长成的树作为 `result` 传入，或把数组作为 `results` 传给 `<Forest>`。Worker 的写法见[性能指南](./performance#grow-in-a-worker)。
 
 ```jsx
 {result && <Tree result={result} quality="medium" />}

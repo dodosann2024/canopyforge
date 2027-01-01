@@ -1,6 +1,6 @@
-# 角色互动与游戏风
+# 角色互动与风场
 
-枝叶会避开移动的物体，然后弹回。整个场景可以共用一个风，从树木到空中的尘埃都由它驱动。
+枝叶会避开移动的物体，然后弹回。整个场景可以共用一个风场，从树木到空中的尘埃都由它驱动。
 
 ![一个球滚过灌木，枝叶在它身后合拢](../../../docs/preview/contact.webp)
 
@@ -29,7 +29,7 @@ body.end.copy(player.position).setY(1.45);
 `THREE.Sphere` 和 `three/addons/math/Capsule.js` 的 `Capsule` 可以直接传入。`removeColliders(list)` 移除其中一些，`removeColliders()` 移除全部。
 
 - 灌木和细枝会立刻让开。粗枝能顶住最大 `force` 牛顿的推力（默认 250），树干几乎不动。
-- 这里不会阻挡你的角色，请用物理引擎处理；`forest.placement` 中有每根树干的位置。
+- 本库不会阻挡你的角色，碰撞请交给物理引擎处理；`forest.placement` 中有每根树干的位置。
 - 在森林中，只有近到以网格绘制的树才有反应，远处的树是平面图片。
 - 一棵树的叶子同一时刻最多被 8 个物体拨开，枝条则会感受到全部物体。
 - 第一个碰撞体需要短暂的准备时间。可以在加载画面期间调用 `addColliders([])` 提前完成。
@@ -43,7 +43,7 @@ forest.push([12, 1, 5], [60, 0, 0], 1.5);
 
 冲量的单位是牛顿·秒：抛出的球约为 10，冲撞约为 300。最后一个值是作用范围，即到该点的距离，单位为米。范围内的一切会被撞开一次，然后弹回。
 
-## 整个场景共用一个风 {#one-wind}
+## 整个场景共用一个风场 {#one-wind}
 
 ```js
 import { createWind } from "canopyforge";
@@ -53,7 +53,7 @@ tree.setWind(wind);
 forest.setWind(wind);
 
 wind.set({ strength: 12 }); // 随时可以更改
-wind.gust({ peak: 20, length: 3 }); // 一阵穿过场景的阵风
+wind.gust({ peak: 20, length: 3 }); // 触发一次穿过场景的阵风
 
 // 在动画循环中：
 wind.update(dt); // 在树之前
@@ -65,7 +65,7 @@ forest.update(dt, camera);
 
 ## 查询任意位置的风 {#sample}
 
-`wind.sample(position, time)` 返回世界空间中某处的风的速度向量，单位为米/秒。它与吹弯该处树木的风完全相同，包括阵风和涡流：
+`wind.sample(position, time)` 返回世界空间中某处的风速向量，单位为米/秒。它与吹弯该处树木的风完全相同，包括阵风和涡流：
 
 ```js
 const air = new THREE.Vector3();
@@ -78,11 +78,11 @@ for (const leaf of leaves) {
 const soon = wind.sample(flag.position, wind.time + 2); // 预测
 ```
 
-时间以 `wind.time` 的秒数表示，范围从 30 秒之前到 20 秒之后。只要没有人更改风，预测就成立。其中不使用随机数，因此在多人游戏中，只要各客户端在相同的 `wind.time` 设置相同的选项和阵风，就会得到相同的风。
+时间以 `wind.time` 的秒数表示，范围从 30 秒之前到 20 秒之后。只要风场的设置不变，预测就成立。其中不使用随机数，因此在多人游戏中，只要各客户端在相同的 `wind.time` 设置相同的选项和阵风，就会得到相同的风。
 
-没有共用的风时，`tree.sampleWind(position)` 和 `forest.sampleWind(position)` 会给出它们自己的风此刻的状态。
+没有共用风场时，`tree.sampleWind(position)` 和 `forest.sampleWind(position)` 会给出它们自己的风此刻的状态。
 
-## 在着色器中使用同一个风 {#shader}
+## 在着色器中使用同一个风场 {#shader}
 
 对于成千上万的草叶，可以交给显卡计算：
 
@@ -108,4 +108,4 @@ breeze.update(); // 每帧一次，在 wind.update 之后
 
 ## 在 React 中
 
-把 `<Collider>` 放进会移动的对象，用 `useWind` 创建共用的风。参见 [React 指南](./react#touch-and-wind)。
+把 `<Collider>` 放进会移动的对象，用 `useWind` 创建共用风场。参见 [React 指南](./react#touch-and-wind)。

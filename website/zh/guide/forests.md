@@ -2,7 +2,7 @@
 
 ![500 棵树的森林](../../../docs/preview/forest.jpg)
 
-`createForest` 生长少数几棵不同的树，再把每棵绘制很多次，每个副本有自己的大小、朝向、色调和摆动。
+`createForest` 先生成几棵不同的树，再把每棵重复绘制多次，每一份都有自己的大小、朝向、色调和摆动。
 
 ```js
 import { createForest } from "canopyforge";
@@ -35,14 +35,14 @@ const forest = createForest({
   clearings: [{ x: 20, z: 30, radius: 12 }],
 });
 
-forest.scatter({ count: 600 }); // 很快：不需要重新生长
+forest.scatter({ count: 600 }); // 很快：不会重新生成树
 ```
 
 如需精确位置而不是随机分布，请使用 `placements`。
 
-## 生长时不阻塞页面
+## 生成时不阻塞页面
 
-在主线程上生长这些树需要几秒。`forestTrees` 会列出需要生长的树，可以交给 [Worker](./performance#grow-in-a-worker)：
+在主线程上生成这些树需要几秒钟。`forestTrees` 会列出需要生成的树，可以交给 [Worker](./performance#grow-in-a-worker)：
 
 ```js
 import { createForest, forestTrees } from "canopyforge";
@@ -56,7 +56,7 @@ const forest = createForest({ ...plan, quality: "medium", results });
 
 ## 为什么能保持流畅
 
-- 近处的树是三级细节的网格，远处的树是从相应方向拍摄的平面图片。
-- 在超出画质级别的三角形上限之前，各处细节会先降低，因此绘制 1000 棵树的开销与 200 棵相近。
-- 图片在开始时每帧拍摄一张。可以在加载画面后面调用 `forest.prepare(renderer)` 一次拍完。
+- 近处的树是带三个细节层级的网格，远处的树是从相应方向拍摄的平面图片。
+- 三角形数量接近画质等级的上限时，所有树的细节会一起降低，因此绘制 1,000 棵树的开销与 200 棵相近。
+- 图片在开始时每帧拍摄一张。可以在显示加载画面时调用 `forest.prepare(renderer)`，一次拍完。
 - `forest.getStats()` 返回上一帧绘制的内容。

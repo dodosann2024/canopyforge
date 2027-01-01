@@ -5,9 +5,9 @@
 | 示例 | 内容 | |
 | --- | --- | --- |
 | 单棵树 | 树种、风、播放生长过程 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/basic-tree?file=main.js) · [源码](https://github.com/dodosann2024/canopyforge/tree/main/examples/basic-tree) |
-| 森林 | 混合树种、树的数量、年内时刻、阴影 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/forest?file=main.js) · [源码](https://github.com/dodosann2024/canopyforge/tree/main/examples/forest) |
-| 季节与天气 | 播放一年、雨、积水、雪 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/weather-seasons?file=main.js) · [源码](https://github.com/dodosann2024/canopyforge/tree/main/examples/weather-seasons) |
-| 角色与风 | 角色穿过灌木，草和种子随同一个风摆动，阵风 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/interaction?file=main.js) · [源码](https://github.com/dodosann2024/canopyforge/tree/main/examples/interaction) |
+| 森林 | 混合树种、树的数量、一年中的时刻、阴影 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/forest?file=main.js) · [源码](https://github.com/dodosann2024/canopyforge/tree/main/examples/forest) |
+| 四季与天气 | 播放一年、雨、水洼、雪 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/weather-seasons?file=main.js) · [源码](https://github.com/dodosann2024/canopyforge/tree/main/examples/weather-seasons) |
+| 角色与风 | 角色穿过灌木，由同一个风场吹动的草和飘飞的种子，阵风 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/interaction?file=main.js) · [源码](https://github.com/dodosann2024/canopyforge/tree/main/examples/interaction) |
 | 动画 GLB | 导出、重新加载文件、四季、生长、下载 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/animated-glb?file=main.js) · [源码](https://github.com/dodosann2024/canopyforge/tree/main/examples/animated-glb) |
 | React Three Fiber | `<Tree>`、`<Forest>` 和 `<Weather>` | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/react-three-fiber?file=App.jsx) · [源码](https://github.com/dodosann2024/canopyforge/tree/main/examples/react-three-fiber) |
 
