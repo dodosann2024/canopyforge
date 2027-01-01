@@ -61,7 +61,7 @@ function leafAt(species: SpeciesId, year: number | null, own: number, mid: numbe
     grown = flower > 0 ? flower : smooth(falls, falls + BLOSSOM.leaf, year);
   }
   if (mid < 1 - grown * 1.1 || year > turns + Y.fall + Y.fallSpread * own) return null;
-  if (flower > 0) return times(mix([0.66, 0.26, 0.42], [0.95, 0.72, 0.83], smooth(0.75, 0.1, mid)), 0.8 + 0.3 * own);
+  if (flower > 0) return times(times3(mix([0.66, 0.26, 0.42], [0.95, 0.72, 0.83], smooth(0.75, 0.1, mid)), look.flower?.tint ?? [1, 1, 1]), 0.8 + 0.3 * own);
 
   const turned = smooth(turns, turns + Y.colour, year);
   const dried = smooth(turns + Y.dry, turns + Y.dry + Y.dryTime, year);

@@ -1,3 +1,4 @@
+import { HOLD } from "../core/monument";
 import type { GrowResult } from "../core/types";
 
 /** Most bones one file may have. Vertices name their bones in a single byte. */
@@ -6,6 +7,8 @@ export const MAX_BONES = 255;
 const ALONG = { trunk: 7, branch: 4 };
 /** Share of a bone's length over which a branch goes from following its parent to following the bone. */
 const BLEND = 0.5;
+/** Share of the bones for vines. The longest ones get them, the others move with their bough. */
+const VINES = 0.4;
 
 /** A small skeleton that stands in for thousands of branches. Bone 0 is the root and never turns. */
 export interface TreeBones {
@@ -37,15 +40,20 @@ export function buildBones(result: GrowResult, limit: number): TreeBones {
     score: number;
   }
   const candidates: Candidate[] = [];
+  const vines: Candidate[] = [];
   const piece = Math.max(0.12, result.height * 0.11);
   for (let first = 1; first < n; first++) {
     const from = s.parent[first];
-    if (!alive(first) || (from !== 0 && s.next[from] === first)) continue;
+    if (!alive(first) || (from !== 0 && s.next[from] === first) || s.hold?.[first] === HOLD.cling) continue;
     const chain = [from];
     for (let i = first; i !== -1 && alive(i); i = s.next[i]) chain.push(i);
     const along = [0];
     for (let i = 1; i < chain.length; i++) along.push(along[i - 1] + length(chain[i], chain[i - 1]));
     const whole = along[along.length - 1];
+    if (s.hold?.[first] === HOLD.hang) {
+      if (s.hold[from] === HOLD.wood) vines.push({ lead: first, score: whole });
+      continue;
+    }
     const trunk = s.order[first] === 0;
     // Short twigs are not worth a bone of their own.
     if (!trunk && whole < piece * 0.5) continue;
@@ -58,7 +66,10 @@ export function buildBones(result: GrowResult, limit: number): TreeBones {
     }
   }
   // Nodes count from the ground up, so sorting by them puts parents first.
-  const chosen = candidates.sort((a, b) => b.score - a.score || a.lead - b.lead).slice(0, Math.max(1, Math.min(MAX_BONES, Math.round(limit)) - 1)).map((c) => c.lead).sort((a, b) => a - b);
+  const most = Math.max(1, Math.min(MAX_BONES, Math.round(limit)) - 1);
+  const best = (list: Candidate[], count: number): Candidate[] => list.sort((a, b) => b.score - a.score || a.lead - b.lead).slice(0, count);
+  const swinging = best(vines, Math.floor(most * VINES));
+  const chosen = [...best(candidates, most - swinging.length), ...swinging].map((c) => c.lead).sort((a, b) => a - b);
 
   const count = chosen.length + 1;
   const bones: TreeBones = { count, parent: [-1], pivot: [0], lead: [0], end: [0], name: ["Root"], joints: new Uint8Array(n * 4), weights: new Float32Array(n * 4) };
@@ -93,10 +104,10 @@ export function buildBones(result: GrowResult, limit: number): TreeBones {
     const start = starts.get(i);
     if (start !== undefined) {
       bones.parent[start] = holder[p];
-      const order = s.order[i];
+      const order = s.hold?.[i] === HOLD.hang ? -1 : s.order[i];
       const nth = (counter.get(order) ?? 0) + 1;
       counter.set(order, nth);
-      bones.name[start] = `${order === 0 ? "Trunk" : order === 1 ? "Limb" : "Branch"}${nth}`;
+      bones.name[start] = `${order < 0 ? "Vine" : order === 0 ? "Trunk" : order === 1 ? "Limb" : "Branch"}${nth}`;
       own[i] = start;
       far[i] = length(i, p);
       holder[i] = start;
