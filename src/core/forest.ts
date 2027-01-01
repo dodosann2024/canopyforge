@@ -162,10 +162,10 @@ export function forestTrees(plan: ForestPlan = {}, quality: Quality = "medium"):
   });
 }
 
-/** Trees with a habit stand at their best around the age of their preset: a shrub at 8, a maple at 35. The sycamore is broad at any age. */
+/** Trees of the newer presets stand at their best around the age of the preset: a shrub at 8, a maple at 35. */
 function usualAge(species: SpeciesId): [number, number] {
   const { habit, params } = SPECIES[species];
-  return habit && species !== "sycamore" ? [Math.round(params.age * 0.72), Math.round(params.age * 1.15)] : DEFAULT_AGE;
+  return habit ? [Math.round(params.age * 0.72), Math.round(params.age * 1.15)] : DEFAULT_AGE;
 }
 
 /** Split `total` by weight with at least one each. */

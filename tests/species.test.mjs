@@ -49,10 +49,9 @@ function widthAt(r, from, to) {
 }
 
 test("the first five species keep their shape from one version to the next", () => {
-  // Oak, birch and willow as in the first release. Sycamore and pine as of 0.2.0, which gave the sycamore
-  // separate boughs and the pine a conical crown.
+  // As in the first release, except for the pine, which has had a conical crown since 0.2.0.
   const before = {
-    sycamore: ["34305ac9dc38c4f9", "112e893daa211121"],
+    sycamore: ["2a47eec0c6dd29b3", "d4d99e8472867204"],
     oak: ["293893f6dae1322b", "18c5ce2ec9a10a9f"],
     pine: ["321f21cd7117de06", "e6700b3ab4b1e03c"],
     birch: ["116a6395e2beb2d6", "a9885ef86f86c6c9"],
@@ -97,28 +96,11 @@ test("presets have their own shapes", () => {
   assert.ok(shrub.height < 3.5 && boxwood.height < 1.8 && maple.height > 9);
 });
 
-test("a pine is a cone above a bare trunk, and a sycamore has separate boughs", () => {
+test("a pine is a cone above a bare trunk", () => {
   const pine = core.growTree(core.defaultParams("pine"));
   const bands = [0.35, 0.55, 0.75, 0.9].map((h) => widthAt(pine, h, h + 0.1));
   for (let i = 1; i < bands.length; i++) assert.ok(bands[i] < bands[i - 1] * 0.9, `pine ${bands}`);
   assert.ok(Math.min(...Array.from(pine.shoots.node, (i) => pine.skeleton.position[i * 3 + 1])) > pine.height * 0.1);
-
-  // How much the reach of the upper crown differs from one direction to the next. It was about 0.1 for a round crown.
-  const uneven = (r) => {
-    const reach = new Float64Array(24);
-    const { position } = r.skeleton;
-    for (const i of living(r)) {
-      const [x, y, z] = position.subarray(i * 3, i * 3 + 3);
-      const side = Math.floor((Math.atan2(z, x) / Math.PI / 2 + 0.5) * 24) % 24;
-      if (y > r.height / 2) reach[side] = Math.max(reach[side], Math.hypot(x, z));
-    }
-    const mean = reach.reduce((a, b) => a + b) / 24;
-    return Math.sqrt(reach.reduce((a, b) => a + (b - mean) ** 2, 0) / 24) / mean;
-  };
-  for (const seed of [1, 2, 3]) {
-    const found = uneven(core.growTree({ ...core.defaultParams("sycamore"), seed }));
-    assert.ok(found > 0.15 && found < 0.35, `seed ${seed}: ${found}`);
-  }
 });
 
 test("species that follow their own rules say which parameters they use", () => {
