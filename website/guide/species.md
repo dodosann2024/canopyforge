@@ -20,7 +20,7 @@ const cherry = createTree({ species: "cherry", seed: 4, age: 20 });
 | `"palm"` | Palm | One bare trunk with fronds. Evergreen. |
 | `"shrub"` | Shrub | Loose bush with red stems, about 2 m tall. |
 | `"boxwood"` | Boxwood | Dense bush, about 1 m tall. Evergreen. |
-| `"grandSakura"` | Grand sakura | Monumental old cherry, 18 m tall and 36 m wide. Long, dark boughs sweep low over the ground below an even dome of blossom. |
+| `"grandSakura"` | Grand sakura | Monumental old cherry, 18 m tall and 37 m wide. Long, dark boughs sweep low over the ground below an even dome of blossom. |
 | `"ancientSakura"` | Ancient sakura | Old cherry, asymmetric on purpose: a high, round dome toward −x and a long, low wing toward +x. |
 | `"worldTree"` | World tree | 44 m tall and 90 m wide, with a fluted trunk, buttress roots, vines and aerial roots. Evergreen. |
 
@@ -40,7 +40,7 @@ camera.lookAt(0, tree.result.height * 0.45, 0);
 - Both cherries bloom at `setYear(0.28)`, drop their petals in the two weeks after that, are green in summer and orange in autumn, and show their dark boughs in winter.
 - The vines of the world tree swing like pendulums. Colliders and `push` move them too, and an animated GLB gives the longest ones bones named `Vine1`, `Vine2` and so on.
 - `ancientSakura` looks best from +z, the side of the photo it was modelled on. Turn it with `tree.object.rotation.y`. Its crown leans the same way with every seed.
-- They have several times more triangles than other trees: the world tree has about 0.5 million at `mobile` and 1.7 million at `medium`. Use one or two in a scene. For more, use [`createForest`](./forests), which spaces them by the width of their crowns.
+- The world tree has about 0.5 million triangles at `mobile` and 1.8 million at `medium`, fewer than a sycamore of the same quality. To show many giants, use [`createForest`](./forests), which spaces them by the width of their crowns.
 
 ## Shape a tree
 

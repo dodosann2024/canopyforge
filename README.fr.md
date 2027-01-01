@@ -159,14 +159,14 @@ cherry.setYear(0.28); // en pleine floraison, vers le 13 avril
 | `"palm"` | Palmier | Un seul tronc nu coiffé de grandes palmes. Feuillage persistant. |
 | `"shrub"` | Arbuste | Buisson peu dense d’environ 2 m de haut. Perd ses feuilles en hiver. |
 | `"boxwood"` | Buis | Buisson bas et dense d’environ 1 m de haut. Feuillage persistant. |
-| `"grandSakura"` | Grand cerisier | Vieux cerisier monumental, 18 m de haut et 36 m de large. De longues branches sombres s’étendent au ras du sol sous un dôme de fleurs régulier. |
+| `"grandSakura"` | Grand cerisier | Vieux cerisier monumental, 18 m de haut et 37 m de large. De longues branches sombres s’étendent au ras du sol sous un dôme de fleurs régulier. |
 | `"ancientSakura"` | Cerisier ancien | Vieux cerisier volontairement asymétrique : un dôme haut et rond d’un côté, une longue aile de fleurs basse de l’autre. |
 | `"worldTree"` | Arbre-monde | Géant de 44 m de haut et 90 m de large, au tronc cannelé, aux racines en contreforts et aux lianes qui se balancent au vent. Feuillage persistant. |
 | `"sycamore"`, `"oak"`, `"pine"`, `"birch"`, `"willow"` | Platane, chêne, pin, bouleau, saule | Les cinq premiers préréglages. Ce bouleau et ce saule ont une couronne large ; pour les silhouettes classiques, élancée et pleureuse, utilisez `silverBirch` et `weepingWillow`. |
 
 Certains préréglages, comme l’épicéa et le palmier, suivent leurs propres règles de croissance et ignorent une partie des paramètres. `paramApplies(species, key)` indique lesquels ont un effet.
 
-Les trois géants ont plusieurs fois plus de branches que les autres espèces. Commencez avec `quality: "medium"` ou moins, et placez la caméra assez loin.
+Les trois géants ont besoin de place : éloignez suffisamment la caméra et, pour l’arbre-monde, réglez `camera.far` sur plusieurs centaines de mètres. À qualité égale, ils ont moins de triangles qu’un platane.
 
 ### Forêts
 
@@ -385,7 +385,7 @@ Les forêts ont leurs propres limites, dans `FOREST_BUDGET`. Les triangles compt
 | Qualité | Triangles | Arbres différents | Portée des ombres nettes |
 | --- | --- | --- | --- |
 | `mobile` | 170 k | 3 | 26 m |
-| `low` | 420 k | 4 | 36 m |
+| `low` | 420 k | 4 | 37 m |
 | `medium` | 1,2 M | 5 | 48 m |
 | `high` | 3 M | 6 | 64 m |
 

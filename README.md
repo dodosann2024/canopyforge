@@ -159,14 +159,14 @@ cherry.setYear(0.28); // in full bloom, about 13 April
 | `"palm"` | Palm | One bare trunk with a crown of fronds. Evergreen. |
 | `"shrub"` | Shrub | Loose bush, about 2 m tall. Loses its leaves in winter. |
 | `"boxwood"` | Boxwood | Low, dense bush, about 1 m tall. Evergreen. |
-| `"grandSakura"` | Grand sakura | A monumental old cherry, 18 m tall and 36 m wide. Long dark boughs sweep low over the ground below an even dome of blossom. |
+| `"grandSakura"` | Grand sakura | A monumental old cherry, 18 m tall and 37 m wide. Long dark boughs sweep low over the ground below an even dome of blossom. |
 | `"ancientSakura"` | Ancient sakura | A lopsided old cherry on purpose: a high, round dome on one side and a long, low wing of blossom on the other. |
 | `"worldTree"` | World tree | A giant, 44 m tall and 90 m wide, with a fluted trunk, buttress roots, and vines that swing in the wind. Evergreen. |
 | `"sycamore"`, `"oak"`, `"pine"`, `"birch"`, `"willow"` | Sycamore, oak, pine, birch, willow | The first five presets. This birch and willow have broad crowns, so for the classic slender and weeping shapes use `silverBirch` and `weepingWillow`. |
 
 Some presets, such as spruce and palm, follow growth rules of their own and ignore some parameters. `paramApplies(species, key)` tells which ones have an effect.
 
-The three giants have several times more branches than other species. Start with `quality: "medium"` or lower, and place the camera far enough away.
+The three giants need room: place the camera far enough away, and set `camera.far` to several hundred metres for the world tree. They have fewer triangles than a sycamore of the same quality.
 
 ### Forests
 

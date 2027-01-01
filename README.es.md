@@ -159,14 +159,14 @@ cherry.setYear(0.28); // en plena floración, hacia el 13 de abril
 | `"palm"` | Palmera | Un solo tronco desnudo con una corona de grandes hojas. De hoja perenne. |
 | `"shrub"` | Arbusto | Mata poco densa de unos 2 m de altura. Pierde la hoja en invierno. |
 | `"boxwood"` | Boj | Mata baja y densa de alrededor de 1 m de altura. De hoja perenne. |
-| `"grandSakura"` | Gran cerezo | Viejo cerezo monumental, de 18 m de altura y 36 m de anchura. Largas ramas oscuras se extienden a poca altura bajo una cúpula uniforme de flores. |
+| `"grandSakura"` | Gran cerezo | Viejo cerezo monumental, de 18 m de altura y 37 m de anchura. Largas ramas oscuras se extienden a poca altura bajo una cúpula uniforme de flores. |
 | `"ancientSakura"` | Cerezo antiguo | Viejo cerezo asimétrico a propósito: una cúpula alta y redonda a un lado y un ala de flores larga y baja al otro. |
 | `"worldTree"` | Árbol del mundo | Gigante de 44 m de altura y 90 m de anchura, con tronco acanalado, raíces tabulares y lianas que se mecen con el viento. De hoja perenne. |
 | `"sycamore"`, `"oak"`, `"pine"`, `"birch"`, `"willow"` | Plátano de sombra, roble, pino, abedul, sauce | Los cinco primeros ajustes. Este abedul y este sauce tienen la copa ancha; para las formas clásicas, esbelta y llorona, usa `silverBirch` y `weepingWillow`. |
 
 Algunas especies, como la pícea y la palmera, siguen sus propias reglas de crecimiento e ignoran algunos parámetros. `paramApplies(species, key)` indica cuáles tienen efecto.
 
-Los tres gigantes tienen varias veces más ramas que las demás especies. Empieza con `quality: "medium"` o menos y coloca la cámara lo bastante lejos.
+Los tres gigantes necesitan espacio: aleja bastante la cámara y, para el árbol del mundo, ajusta `camera.far` a varios cientos de metros. Con la misma calidad tienen menos triángulos que un plátano de sombra.
 
 ### Bosques
 
@@ -385,7 +385,7 @@ Los bosques tienen sus propios límites, en `FOREST_BUDGET`. Los triángulos son
 | Calidad | Triángulos | Árboles distintos | Alcance de las sombras nítidas |
 | --- | --- | --- | --- |
 | `mobile` | 170 mil | 3 | 26 m |
-| `low` | 420 mil | 4 | 36 m |
+| `low` | 420 mil | 4 | 37 m |
 | `medium` | 1,2 M | 5 | 48 m |
 | `high` | 3 M | 6 | 64 m |
 
