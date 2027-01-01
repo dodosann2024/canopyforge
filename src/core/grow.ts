@@ -1,5 +1,6 @@
 import { hangWhips, plant } from "./habit";
 import { LightField } from "./light";
+import { monumentReach, monumentSize, plantMonument, type Monument } from "./monument";
 import { NodeStore } from "./nodes";
 import { Rng, hashSeed } from "./rng";
 import { SPECIES } from "./species";
@@ -76,11 +77,13 @@ export function growTree(params: TreeParams, onYear?: (year: number, age: number
   const leafYears = habit.leafYears ?? LEAF_YEARS;
 
   const internode = p.growLength / Math.max(1, p.growNodes);
-  const reach = Math.min(22, 3 + age * p.growLength * 0.62);
-  const cell = Math.max(0.28, internode * 1.9);
-  const field = new LightField(reach, Math.min(42, 4 + age * p.growLength * 1.25), cell);
+  const giant = habit.form?.kind === "monument" ? habit.form : null;
+  const giantSize = giant ? Math.max(0.1, monumentSize(giant, age) * (p.growLength / preset.growLength)) : 0;
+  const reach = giant ? monumentReach(giant) * giantSize * 1.15 + 2 : Math.min(22, 3 + age * p.growLength * 0.62);
+  const cell = giant ? Math.max(0.28, giant.light.cell * Math.sqrt(giantSize)) : Math.max(0.28, internode * 1.9);
+  const field = new LightField(reach, giant ? giant.outline[0].top[0][1] * giantSize * 1.2 + 3 : Math.min(42, 4 + age * p.growLength * 1.25), cell);
   // Leaf area per node, normalised so that parameters keep their meaning at any grid size.
-  const leafShade = (p.shadeArea / 8) * SHADE * (internode / 0.15) / (cell * cell);
+  const leafShade = (p.shadeArea / 8) * SHADE * (giant ? giant.light.shade : internode / 0.15) / (cell * cell);
   const keep = Math.exp(-cell * SHADE_DECAY / Math.max(0.05, p.shadeAreaDepth));
 
   const evenness = habit.evenness ?? 0;
@@ -150,8 +153,10 @@ export function growTree(params: TreeParams, onYear?: (year: number, age: number
   }
 
   let radius: Float32Array | null = null;
+  let monument: Monument | null = null;
   if (habit.form) {
-    radius = plant(nodes, p, habit.form, preset, age);
+    if (giant) radius = (monument = plantMonument(nodes, p, giant, preset, age)).radius;
+    else if (habit.form.kind !== "monument") radius = plant(nodes, p, habit.form, preset, age);
     for (let year = 1; year < age; year++) {
       measure(year, (i) => nodes.birth[i] <= year && nodes.death[i] > year);
       onYear?.(year, age);
@@ -411,7 +416,7 @@ export function growTree(params: TreeParams, onYear?: (year: number, age: number
 
   field.clear();
   for (let i = 1; i < nodes.count; i++) {
-    if (nodes.death[i] !== Infinity || nodes.leaf[i] <= 0 || age - nodes.birth[i] >= leafYears + 1) continue;
+    if (nodes.death[i] !== Infinity || nodes.leaf[i] <= 0 || (!giant && age - nodes.birth[i] >= leafYears + 1)) continue;
     field.add(nodes.pos[i * 3], nodes.pos[i * 3 + 1], nodes.pos[i * 3 + 2], leafShade);
   }
   field.sweep(keep, SHADE_SPREAD);
@@ -425,6 +430,7 @@ export function growTree(params: TreeParams, onYear?: (year: number, age: number
     radius,
     birth: nodes.birth.slice(0, nodes.count),
     death: nodes.death.slice(0, nodes.count),
+    ...(giant?.vines && monument ? { hold: monument.hold } : {}),
   };
   const { shoots, pastShoots } = collectShoots(nodes, field, age, cell, p, leafYears, habit.crownYears ?? CROWN_YEARS, habit.form !== undefined, habit.form?.kind === "palm");
 

@@ -1,3 +1,4 @@
+import { ANCIENT_SAKURA, GRAND_SAKURA, WORLD_TREE } from "./giants";
 import type { Habit } from "./habit";
 import type { Rgb } from "./season";
 import type { SpeciesId, SpeciesLook, TreeParams } from "./types";
@@ -549,6 +550,87 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
       crownBase: 0.03,
     },
   },
+  grandSakura: {
+    id: "grandSakura",
+    blossom: true,
+    autumn: { yellow: [0.6, 0.3, 0.03], orange: [0.56, 0.15, 0.022], red: [0.4, 0.05, 0.02], lean: 0.16 },
+    params: {
+      ...sycamore,
+      species: "grandSakura",
+      age: 60,
+      addAngle: 64,
+      growLength: 0.5,
+      thickenTips: 0.009,
+      shadeArea: 6.4,
+    },
+    look: {
+      bark: [0.25, 0.215, 0.2],
+      leaf: [0.07, 0.125, 0.034],
+      leafThrough: [0.18, 0.25, 0.035],
+      leafSize: 0.145,
+      leafAspect: 1.75,
+      sail: 0.4,
+      needle: false,
+      shape: "ovate",
+      twig: [0.06, 0.036, 0.03],
+      twigSize: 0.05,
+      flower: { tint: [1, 0.75, 0.79], petal: 0.07 },
+    },
+    habit: { form: GRAND_SAKURA, leafYears: 3, crownBase: 0.16 },
+  },
+  ancientSakura: {
+    id: "ancientSakura",
+    blossom: true,
+    autumn: { yellow: [0.62, 0.29, 0.03], orange: [0.58, 0.14, 0.022], red: [0.42, 0.045, 0.02], lean: 0.24 },
+    params: {
+      ...sycamore,
+      species: "ancientSakura",
+      age: 60,
+      addAngle: 64,
+      growLength: 0.5,
+      thickenTips: 0.009,
+      shadeArea: 6.4,
+    },
+    look: {
+      bark: [0.25, 0.205, 0.185],
+      leaf: [0.074, 0.125, 0.034],
+      leafThrough: [0.19, 0.25, 0.035],
+      leafSize: 0.14,
+      leafAspect: 1.75,
+      sail: 0.4,
+      needle: false,
+      shape: "ovate",
+      twig: [0.06, 0.036, 0.03],
+      twigSize: 0.05,
+      flower: { tint: [1, 0.73, 0.71], petal: 0.06 },
+    },
+    habit: { form: ANCIENT_SAKURA, leafYears: 3, crownBase: 0.14 },
+  },
+  worldTree: {
+    id: "worldTree",
+    evergreen: true,
+    params: {
+      ...sycamore,
+      species: "worldTree",
+      age: 80,
+      addAngle: 60,
+      growLength: 0.9,
+      thickenTips: 0.024,
+      shadeArea: 8,
+    },
+    look: {
+      bark: [0.58, 0.51, 0.43],
+      leaf: [0.062, 0.116, 0.025],
+      leafThrough: [0.165, 0.26, 0.034],
+      leafSize: 0.4,
+      leafAspect: 1.6,
+      sail: 0.5,
+      needle: false,
+      shape: "ovate",
+      spray: { swing: 0.7, spread: [0.5, 1.35], lift: [-0.5, 0.55], length: 0.7 },
+    },
+    habit: { form: WORLD_TREE, leafYears: 4, crownBase: 0.36 },
+  },
 };
 
 /** Names of all species presets. */
@@ -566,4 +648,7 @@ export const SPECIES_IDS: SpeciesId[] = [
   "palm",
   "shrub",
   "boxwood",
+  "grandSakura",
+  "ancientSakura",
+  "worldTree",
 ];

@@ -1,3 +1,4 @@
+import type { MonumentForm } from "./monument";
 import type { NodeStore } from "./nodes";
 import { Rng, hashSeed } from "./rng";
 import type { TreeParams } from "./types";
@@ -10,7 +11,7 @@ import type { TreeParams } from "./types";
  */
 export interface Habit {
   /** Builds the whole plant by its own rules instead of the simulation. */
-  form?: StemForm | BushForm | PalmForm;
+  form?: StemForm | BushForm | PalmForm | MonumentForm;
   /** Hanging whips added to a simulated tree. */
   whips?: WhipForm;
   /** Height in metres that ends up clear of limbs in a simulated tree, and of foliage. */
@@ -115,7 +116,7 @@ const TAU = Math.PI * 2;
 const MAX_NODES = 420000;
 
 /** Plant a tree that follows its own rules. Returns radii if the pipe model does not apply to it. */
-export function plant(nodes: NodeStore, p: TreeParams, form: NonNullable<Habit["form"]>, base: TreeParams, age: number): Float32Array | null {
+export function plant(nodes: NodeStore, p: TreeParams, form: StemForm | BushForm | PalmForm, base: TreeParams, age: number): Float32Array | null {
   const rng = new Rng(hashSeed(p.seed, 6007));
   if (form.kind === "palm") return palm(nodes, p, form, base, age, rng);
   const grower = new Limbs(nodes, p, base, age, rng, form.levels);
