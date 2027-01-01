@@ -73,7 +73,7 @@ export class Viewport {
   private readonly velocity: VelocityUniforms | undefined;
   private readonly sky: ReturnType<typeof makeSky>;
   private readonly ground: ReturnType<typeof makeGround>;
-  private readonly human: THREE.Mesh;
+  private readonly human: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private readonly ruler: THREE.Group;
   private readonly rulerMaterial = new THREE.LineBasicMaterial({ color: 0xe7e1d4 });
   private tree: Tree | null = null;
@@ -818,12 +818,15 @@ export class Viewport {
     const crown = Math.max(result.bounds.maxX, -result.bounds.minX, result.bounds.maxZ, -result.bounds.minZ);
     this.rulerX = crown + 1.6;
     this.rebuildRuler();
-    const giant = isGiant(result.params.species);
+    const form = SPECIES[result.params.species].habit?.form;
+    const giant = form?.kind === "monument";
     // Across the view, so that it is no nearer than the crown and its foot stays in the picture.
     this.ruler.rotation.y = giant ? VIEW : 0;
+    // In the shade of such a crown a dark figure would not be seen.
+    this.human.material.color.setScalar(giant ? 7 : 1);
     if (!giant) return;
     // Out at the edge of such a crown nobody would notice the figure. It stands at the roots instead.
-    const foot = result.skeleton.radius[0] * 2.4;
+    const foot = result.skeleton.radius[0] * (1.25 + form.trunk.relief.spread);
     this.human.position.set(Math.sin(VIEW) * foot * 0.7 - Math.cos(VIEW) * foot, 0.85, Math.cos(VIEW) * foot * 0.7 + Math.sin(VIEW) * foot);
   }
 
