@@ -238,15 +238,26 @@ function buildForestWood(result: GrowResult, sway: LimbSway, light: Float32Array
   const flare = footOf(result, new Rng(hashSeed(result.params.seed, 301)));
   const ends: number[] = [];
   const order: number[] = [];
-  for (const first of [0, ...starts]) {
-    if (first !== 0 && out.index.length / 3 >= triangles) break;
+  // From below, leaves on a vine without a stem would hang in the air. The stems are the thinnest wood, so they get a share of their own, leafy ones first.
+  const hangs = (i: number): boolean => s.hold?.[i] === HOLD.hang;
+  const leafy = new Set(s.hold && kind === "fine" ? result.shoots.node : []);
+  const bears = (i: number): boolean => {
+    for (let k = i; k !== -1; k = s.next[k]) if (leafy.has(k)) return true;
+    return false;
+  };
+  const vines = kind === "fine" ? starts.filter(hangs) : [];
+  const stems = [...vines.filter(bears), ...vines.filter((i) => !bears(i))];
+  const limbs = stems.length ? starts.filter((i) => !hangs(i)) : starts;
+  const share = stems.length ? triangles * 0.8 : triangles;
+  for (const first of [0, ...limbs, ...stems]) {
+    if (first !== 0 && out.index.length / 3 >= (hangs(first) ? triangles : share)) continue;
     const rings = axis(first);
     if (rings.length < 2) continue;
     // The grooves of a giant may take a third of the triangles.
     if (first === 0 && flare.giant) budget.radial = [Math.max(3, Math.min(budget.radial[0], (triangles * 0.35) / ((2 * rings.length * flare.giant.relief.spec.strands) / 7))), ...RADIAL[kind].slice(1)] as QualityBudget["radial"];
     // `from` carries the place in the order, and is known only afterwards.
     order.push(out.size);
-    tube(out, rings, budget, first === 0 ? flare : null);
+    tube(out, rings, hangs(first) ? { ...budget, radial: [3, 3, 3, 3, 3] } : budget, first === 0 ? flare : null);
     ends.push(out.index.length);
   }
   const n = out.size;
@@ -317,7 +328,7 @@ function buildForestWood(result: GrowResult, sway: LimbSway, light: Float32Array
       let worst = 0;
       let split = -1;
       for (let k = a + 1; k < b; k++) {
-        const slack = kind === "fine" ? s.radius[chain[k]] * 0.2 + 0.015 : s.radius[chain[k]] * 0.4 + 0.07;
+        const slack = hangs(chain[k]) ? 0.25 : kind === "fine" ? s.radius[chain[k]] * 0.2 + 0.015 : s.radius[chain[k]] * 0.4 + 0.07;
         const p = at(k);
         const off = p.distanceTo(line.closestPointToPoint(p, true, new THREE.Vector3())) / slack;
         if (off > Math.max(1, worst)) [worst, split] = [off, k];

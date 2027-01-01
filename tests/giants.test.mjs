@@ -231,6 +231,20 @@ test("forests give giants room", () => {
   }
 });
 
+test("leafy vines in a forest hang on stems", () => {
+  const { skeleton: s, shoots } = grown.worldTree;
+  for (const quality of ["low", "medium", "high"]) {
+    const { node } = parts.buildTreeParts(grown.worldTree, forest.FOREST_BUDGET[quality]).wood.fine.userData;
+    const drawn = new Set(node);
+    const top = (i) => (s.hold[s.parent[i]] === 1 && s.next[s.parent[i]] === i ? top(s.parent[i]) : i);
+    const vines = new Map();
+    for (const i of shoots.node) if (s.hold[i] === 1) vines.set(top(i), false);
+    for (const i of drawn) if (s.hold[i] === 1 && vines.has(top(i))) vines.set(top(i), true);
+    const stems = [...vines.values()].filter(Boolean).length;
+    assert.ok(vines.size > 100 && stems / vines.size > (quality === "low" ? 0.3 : 0.9), `${quality}: ${stems} of ${vines.size}`);
+  }
+});
+
 test("the longest vines have bones of their own in an animated file", async () => {
   const names = async (id) => {
     const file = await glb.exportTreeGlb(grown[id], { quality: "mobile" });
