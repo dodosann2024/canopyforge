@@ -59,6 +59,7 @@ export function lookDefines(species: SpeciesId): Record<string, string> {
     out.CF_STALK = rgb(look.twig);
     out.CF_OWN_TWIGS = "";
   }
+  if (look.needle) out.CF_NEEDLE = "";
   if (look.twigSize) out.CF_TWIG_SIZE = float(look.twigSize);
   if (autumn) {
     const [gold, rust] = seasonTints(species)!;
@@ -205,8 +206,11 @@ void cfVertex(bool before, out vec3 p, out vec3 n, out vec3 o) {
   // A thick, level limb carries a rounded ridge that bulges over its sides; steep wood holds little.
   vec3 run = cfCentre.xyz - cfFrom.xyz;
   float level = 1.0 - abs(run.y) / max(length(run), 1e-3);
-  float lumps = 0.85 + 0.15 * sin(cfCentre.x * 2.9 + cfCentre.z * 2.3) + 0.06 * sin(cfCentre.x * 6.1 - cfCentre.z * 5.3);
+  // It gathers in soft pillows, not in one even strip.
+  float lumps = 0.8 + 0.3 * sin(cfCentre.x * 2.9 + cfCentre.z * 2.3) * sin(cfCentre.z * 1.7 - cfCentre.x * 1.1 + 0.8) + 0.16 * sin(cfCentre.x * 6.1 - cfCentre.z * 5.3);
   float ridge = min(0.008 + radius * 1.1, 0.2) * lumps * smoothstep(0.15, 0.75, level);
+  // The roots at the foot of a trunk stand in the snow on the ground. They carry no ridge of their own.
+  ridge *= mix(1.0, smoothstep(0.4, 0.9, cfCentre.y), smoothstep(0.04, 0.08, radius));
   float facing = smoothstep(-0.05, 0.75, n.y);
   p.y += cfSnow * thick * ridge * facing;
   p.xz += n.xz * cfSnow * thick * min(0.004 + radius * 0.18, 0.035) * smoothstep(-0.25, 0.35, n.y) * smoothstep(0.15, 0.75, level);
@@ -546,9 +550,12 @@ export const WOOD_WEATHER = /* glsl */ `
   float thin = 1.0 - smoothstep(0.004, 0.03, cfVar.y);
   // Nothing sticks to the upright trunk, however uneven its bark is.
   float edge = mix(0.42 + 0.26 * smoothstep(0.12, 0.3, cfVar.y), 0.3, thin) + (grain - 0.35) * 0.55 * (1.0 - thin);
+  // Bark shows where a root leaves the trunk, and the snow frays out there.
+  float foot = smoothstep(0.04, 0.08, cfVar.y) * smoothstep(0.03, 0.2, cfVar.z) * smoothstep(0.9, 0.5, cfVar.z);
+  edge += foot * (0.34 + (grain - 0.35) * 0.9);
   cfWhite = smoothstep(edge - 0.12, edge + 0.14, up + (cfSnow - 0.6) * 0.5) * smoothstep(0.02, 0.3, cfSnow);
-  // Roots that run out along the ground end up under the snow.
-  cfWhite = max(cfWhite, smoothstep(0.05, 0.35, cfSnow) * smoothstep(0.2, 0.09, cfVar.y) * smoothstep(0.3, 0.14, cfVar.z));
+  // Where a root dips into the snow on the ground, both run into each other.
+  cfWhite = max(cfWhite, smoothstep(0.05, 0.35, cfSnow) * smoothstep(0.2, 0.09, cfVar.y) * smoothstep(0.15, 0.03, cfVar.z + (grain - 0.35) * 0.12));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.85, 0.93), cfWhite);
   roughnessFactor = mix(roughnessFactor, 0.75, cfWhite);
   normal = normalize(mix(normal, nonPerturbedNormal, cfWhite * 0.85));
@@ -640,9 +647,16 @@ if (cfVar.z > 0.5) diffuseColor.a *= cfTexel.a;
 const LEAF_COLOR = /* glsl */ `
 if (cfVar.z > 0.5) {
   // Every leaf gets its own age and tone; the crown reads as many leaves, not one surface.
+#ifdef CF_NEEDLE
+  // Needles of one twig are alike. Their own pattern tells them apart.
+  float tone = 0.86 + 0.28 * cfVar.y;
+  vec3 green = cfLeafColor * tone;
+  green = mix(green, green * vec3(1.35, 1.12, 0.7), smoothstep(0.72, 1.0, cfVar.w) * 0.4);
+#else
   float tone = 0.72 + 0.56 * cfVar.y;
   vec3 green = cfLeafColor * tone;
   green = mix(green, green * vec3(1.55, 1.18, 0.62), smoothstep(0.72, 1.0, cfVar.w) * 0.75);
+#endif
   green = mix(green, green * vec3(0.72, 0.92, 1.12), smoothstep(0.35, 0.0, cfVar.w) * 0.55);
 #ifdef CF_YEAR
   {
@@ -680,10 +694,12 @@ if (cfVar.z > 0.5) {
   cfThrough = mix(cfLeafThrough * tone, autumn * 1.5, change) * cfTexel.rgb;
 #endif
   // Undersides are paler, which is what flashes when wind turns the crown.
+#ifndef CF_NEEDLE
 #if defined(CF_BLOSSOM) && defined(CF_YEAR)
   if (cfLife.y >= 0.0)
 #endif
   if (!gl_FrontFacing) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))) * vec3(1.5, 1.8, 1.3), 0.45);
+#endif
 } else {
   diffuseColor.rgb = mix(CF_STALK, vec3(0.042, 0.045, 0.052), cfPlain);
 }
@@ -707,6 +723,10 @@ normal = normalize(mix(normal, normalize(cfOut), 0.42));
 #ifdef CF_WEATHER
 {
   float up = cfSkyward(cfFlat);
+#ifdef CF_NEEDLE
+  // Snow lies on a twig of needles as a whole, on both of its crossing pictures. The tips of the needles stay free.
+  up = mix(up, cfSkyward(normalize(cfOut)), 0.75) + 0.3 - 0.9 * smoothstep(0.12, 0.5, abs(vMapUv.x - 0.5));
+#endif
   float wetLeaf = cfRain.w * mix(0.55, 1.0, cfVar.x);
   diffuseColor.rgb *= mix(vec3(1.0), vec3(0.70, 0.76, 0.64), wetLeaf);
   cfThrough *= mix(1.0, 0.7, wetLeaf);

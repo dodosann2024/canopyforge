@@ -197,12 +197,12 @@ export interface SpeciesLook {
   /** Draws needles instead of leaf blades. */
   needle: boolean;
   /** Outline of the leaf. Species without one use their own or the lobed default. */
-  shape?: "maple" | "ovate" | "round" | "lance" | "leaflet" | "sprig" | "triangle";
+  shape?: "maple" | "ovate" | "round" | "lance" | "leaflet" | "sprig" | "tuft" | "triangle";
   /** Colour of young wood and twigs, linear. */
   twig?: [number, number, number];
   /** Wood thinner than this, in metres of radius, starts to take the colour of twigs. */
   twigSize?: number;
-  /** How much wind a shoot catches next to its leaves alone, default 1. Stiff crowns use less. */
+  /** How much wind a shoot catches next to its leaves alone, default 1. Stiff or dense crowns use less. */
   sail?: number;
   /** Bark drawn in code instead of the bundled one. */
   barkPattern?: "birch" | "cherry" | "palm";
@@ -222,6 +222,8 @@ export interface SprayLook {
   length: number;
   /** Leaves in opposite pairs, as on a feather. Holds the number of pairs per quality level's leaf count. */
   paired?: boolean;
+  /** Leaves all round the shoot, as on a bottle brush. */
+  around?: boolean;
 }
 
 /** One gust on the timeline of a `WindClip`. */

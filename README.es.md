@@ -159,7 +159,7 @@ cherry.setYear(0.28); // en plena floración, hacia el 13 de abril
 | `"palm"` | Palmera | Un solo tronco desnudo con una corona de grandes hojas. De hoja perenne. |
 | `"shrub"` | Arbusto | Mata poco densa de unos 2 m de altura. Pierde la hoja en invierno. |
 | `"boxwood"` | Boj | Mata baja y densa de alrededor de 1 m de altura. De hoja perenne. |
-| `"sycamore"`, `"oak"`, `"pine"`, `"birch"`, `"willow"` | Plátano de sombra, roble, pino, abedul, sauce | Los cinco primeros ajustes. Este abedul y este sauce tienen la copa rala; para las formas clásicas usa `silverBirch` y `weepingWillow`. |
+| `"sycamore"`, `"oak"`, `"pine"`, `"birch"`, `"willow"` | Plátano de sombra, roble, pino, abedul, sauce | Los cinco primeros ajustes. Este abedul y este sauce tienen la copa ancha; para las formas clásicas, esbelta y llorona, usa `silverBirch` y `weepingWillow`. |
 
 Algunas especies, como la pícea y la palmera, siguen sus propias reglas de crecimiento e ignoran algunos parámetros. `paramApplies(species, key)` indica cuáles tienen efecto.
 

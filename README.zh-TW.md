@@ -159,7 +159,7 @@ cherry.setYear(0.28); // 盛開期，約 4 月 13 日
 | `"palm"` | 棕櫚 | 一根光禿的樹幹，頂端長著羽狀大葉。四季常綠。 |
 | `"shrub"` | 灌木 | 鬆散的灌叢，高約 2 公尺。冬季落葉。 |
 | `"boxwood"` | 黃楊 | 低矮濃密的灌叢，高約 1 公尺。四季常綠。 |
-| `"sycamore"`, `"oak"`, `"pine"`, `"birch"`, `"willow"` | 懸鈴木、橡樹、松樹、樺樹、柳樹 | 最早的五種預設集。其中樺樹和柳樹的樹冠較稀疏；想要經典樹形，請用 `silverBirch` 和 `weepingWillow`。 |
+| `"sycamore"`, `"oak"`, `"pine"`, `"birch"`, `"willow"` | 懸鈴木、橡樹、松樹、樺樹、柳樹 | 最早的五種預設集。其中樺樹和柳樹的樹冠較寬；想要修長或垂枝的經典樹形，請用 `silverBirch` 和 `weepingWillow`。 |
 
 雲杉、棕櫚等部分樹種有自己的生長規則，會忽略部分參數。可以用 `paramApplies(species, key)` 查詢某個參數是否有效。
 

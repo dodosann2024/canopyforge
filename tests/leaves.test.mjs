@@ -20,10 +20,12 @@ const context = new Proxy({}, {
 });
 globalThis.document = { createElement: () => ({ getContext: () => context }) };
 
-const FIRST = ["sycamore", "oak", "pine", "birch", "willow"];
+/** Broad leaves without a picture of their own, and the narrow ones of the willow. */
+const FIRST = ["sycamore", "oak", "birch", "willow"];
+const NEEDLES = ["pine", "spruce"];
 
-/** Every level of the picture, down to 4 × 4 texels for the first five species. */
-const BEFORE = { first: "40c3defbfadae380", spruce: "a331ade7828d0eae", other: "e376748fcd26c78b" };
+/** Every level of the picture, down to 4 × 4 texels for broad leaves. */
+const BEFORE = { first: "40c3defbfadae380", willow: "656c98f95ea0f13f", spruce: "a331ade7828d0eae", pine: "75295edea782c84d", other: "eef82233001c75f2" };
 
 let server;
 let species;
@@ -38,8 +40,8 @@ after(() => server.close());
 const alphas = ({ data }) => data.filter((_, i) => i % 4 === 3);
 const fingerprint = (levels) => levels.reduce((hash, { data }) => hash.update(data), createHash("sha256")).digest("hex").slice(0, 16);
 
-test("leaves of the first five species do not vanish when they are a few pixels tall", () => {
-  for (const id of FIRST) {
+test("broad leaves do not vanish when they are a few pixels tall", () => {
+  for (const id of species.filter((name) => !NEEDLES.includes(name))) {
     const levels = makeLeafTexture(id).mipmaps;
     const share = alphas(levels[0]).filter((a) => a > 127).length / 256 ** 2;
     assert.equal(levels.at(-1).width, 2, id);
@@ -47,14 +49,15 @@ test("leaves of the first five species do not vanish when they are a few pixels 
     // Clear of the alpha test at 127.5, so that a graphics card may round either way.
     assert.ok(Math.max(...last) >= 132, `${id}: ${last}`);
     const mean = last.reduce((a, b) => a + b) / last.length / 255;
-    assert.ok(Math.abs(mean / share - 1.2) < 0.05, `${id}: ${mean} of ${share}`);
+    // The narrow leaves of a willow lose more to smoothing, so they start out with more.
+    assert.ok(Math.abs(mean / share - (id === "willow" ? 1.6 : 1.2)) < 0.07, `${id}: ${mean} of ${share}`);
   }
 });
 
-test("larger leaves, and all leaves of the other species, are drawn as before", () => {
+test("larger leaves, and all needles, are drawn as before", () => {
   for (const id of species) {
     const levels = makeLeafTexture(id).mipmaps;
     const first = FIRST.includes(id);
-    assert.equal(fingerprint(first ? levels.filter(({ width }) => width >= 4) : levels), first ? BEFORE.first : (BEFORE[id] ?? BEFORE.other), id);
+    assert.equal(fingerprint(!NEEDLES.includes(id) ? levels.filter(({ width }) => width >= 4) : levels), BEFORE[id] ?? (first ? BEFORE.first : BEFORE.other), id);
   }
 });

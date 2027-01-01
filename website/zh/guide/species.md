@@ -9,16 +9,16 @@ const cherry = createTree({ species: "cherry", seed: 4, age: 20 });
 | `species` | 树种 | 说明 |
 | --- | --- | --- |
 | `"sycamore"` | 悬铃木 | 默认树种。树冠宽阔，大枝清晰。 |
-| `"oak"` | 橡树 | 大枝宽阔开展。 |
-| `"birch"`、`"willow"` | 桦树、柳树 | 树冠较稀疏。想要经典树形，请用 `silverBirch` 和 `weepingWillow`。 |
-| `"pine"` | 松树 | 常绿针叶树，树干下部光秃。 |
+| `"oak"` | 橡树 | 树干粗壮，树冠宽圆。 |
+| `"birch"`、`"willow"` | 桦树、柳树 | 树冠较宽。想要修长或垂枝的经典树形，请用 `silverBirch` 和 `weepingWillow`。 |
+| `"pine"` | 松树 | 圆锥形树冠，树干下部光秃，针叶较长。常绿。 |
 | `"cherry"` | 樱花树 | 四月先开粉色花，后长叶。 |
 | `"maple"` | 枫树 | 树冠浓密，十月呈浓烈的橙色和红色。 |
 | `"silverBirch"` | 白桦 | 白色树皮，秋季变黄。 |
 | `"weepingWillow"` | 垂柳 | 枝条几乎垂到地面。 |
 | `"spruce"` | 云杉 | 圆锥形树冠直达地面，常绿。 |
 | `"palm"` | 棕榈 | 单根光秃树干，顶端长着羽状大叶，常绿。 |
-| `"shrub"` | 灌木 | 松散的灌丛，高约 2 米。 |
+| `"shrub"` | 灌木 | 松散的灌丛，枝条带红色，高约 2 米。 |
 | `"boxwood"` | 黄杨 | 浓密的灌丛，高约 1 米，常绿。 |
 
 `SPECIES_IDS` 包含所有名称，可用于制作菜单等。

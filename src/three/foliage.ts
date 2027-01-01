@@ -32,6 +32,8 @@ interface Seat {
   side: number;
   spread: number;
   lift: number;
+  /** Direction round the shoot, instead of to one of its sides. */
+  azimuth?: number;
   roll: number;
   size: number;
   wide: number;
@@ -59,6 +61,7 @@ function seats(rng: Rng, spray: SprayLook, leaves: number, budget: QualityBudget
       side: i % 2 === 0 ? 1 : -1,
       spread: last ? rng.signed() * 0.2 : rng.range(...spread),
       lift: last ? 0 : rng.range(...lift),
+      azimuth: spray.around ? i * 2.39996 + rng.signed() * 0.4 : undefined,
       roll: rng.signed() * 0.5,
       size: 0.75 + rng.next() * 0.42,
       wide: 1,
@@ -75,8 +78,9 @@ function sprayTemplate(seed: number, look: SpeciesLook, budget: QualityBudget): 
   const blade: number[] = [];
   const index: number[] = [];
   const hinges: number[] = [];
-  // Needles of the original pine are fans, those of a spray are slender sprigs.
-  let leaves = look.needle ? Math.max(4, Math.round(budget.leavesPerShoot * (look.spray ? 1.2 : 0.7))) : budget.leavesPerShoot;
+  // A picture of needles is flat. Two that cross have a volume from every side, and fewer of them fill the crown.
+  const crossed = look.needle && budget.stalks;
+  let leaves = look.needle ? Math.max(4, Math.round(budget.leavesPerShoot * (look.spray?.around ? 0.5 : crossed ? 0.85 : 1.2))) : budget.leavesPerShoot;
   const layout = look.spray ? seats(rng, look.spray, leaves, budget) : null;
   if (layout) leaves = layout.length;
   const length = look.spray?.length ?? 0.27 + leaves * 0.004;
@@ -114,6 +118,7 @@ function sprayTemplate(seed: number, look: SpeciesLook, budget: QualityBudget): 
     const spread = seat ? seat.side * seat.spread : last ? rng.signed() * 0.3 : side * (0.75 + rng.next() * 0.6);
     // Leaves leave the shoot sideways, lift toward the light, and hang a little at the tip.
     const dir = new THREE.Vector3(Math.sin(spread), Math.cos(spread), seat ? seat.lift : rng.range(-0.55, 0.5)).normalize();
+    if (seat?.azimuth !== undefined) dir.set(Math.sin(seat.spread) * Math.cos(seat.azimuth), Math.cos(seat.spread), Math.sin(seat.spread) * Math.sin(seat.azimuth));
     const face = seat ? new THREE.Vector3(seat.roll, seat.roll * 0.6, 1).normalize() : new THREE.Vector3(rng.signed() * 0.55, rng.signed() * 0.45, 1).normalize();
     const across = new THREE.Vector3().crossVectors(dir, face).normalize();
     face.crossVectors(across, dir).normalize();
@@ -121,23 +126,28 @@ function sprayTemplate(seed: number, look: SpeciesLook, budget: QualityBudget): 
     const half = (size / look.leafAspect) * 0.5 * (seat?.wide ?? 1);
     const total = size / (1 - PETIOLE);
     hinges.push(at.x, at.y, at.z);
-    const base = position.length / 3;
     const columns = budget.foldedLeaves && !look.needle ? [-1, 0, 1] : [-1, 1];
     const fold = 0.24 + rng.next() * 0.22;
-    for (let row = 0; row < 2; row++) {
-      for (const c of columns) {
-        const lift = columns.length === 3 ? Math.abs(c) * fold * half : 0;
-        const p = at.clone().addScaledVector(dir, row * total).addScaledVector(across, c * half).addScaledVector(face, lift);
-        const n = face.clone().addScaledVector(across, columns.length === 3 ? -c * fold : 0).normalize();
-        position.push(p.x, p.y, p.z);
-        normal.push(n.x, n.y, n.z);
-        uv.push(c * 0.5 + 0.5, row);
-        hinge.push(at.x, at.y, at.z, i);
-        blade.push(dir.x, dir.y, dir.z);
+    for (let plane = 0; plane < (crossed ? 2 : 1); plane++) {
+      const base = position.length / 3;
+      for (let row = 0; row < 2; row++) {
+        for (const c of columns) {
+          const lift = columns.length === 3 ? Math.abs(c) * fold * half : 0;
+          const p = at.clone().addScaledVector(dir, row * total).addScaledVector(across, c * half).addScaledVector(face, lift);
+          // A leaf is folded along its midrib. Needles round a twig are lit like a cylinder.
+          const tilt = look.needle ? c * 0.9 : columns.length === 3 ? -c * fold : 0;
+          const n = face.clone().addScaledVector(across, tilt).normalize();
+          position.push(p.x, p.y, p.z);
+          normal.push(n.x, n.y, n.z);
+          uv.push(c * 0.5 + 0.5, row);
+          hinge.push(at.x, at.y, at.z, i);
+          blade.push(dir.x, dir.y, dir.z);
+        }
       }
+      const w = columns.length;
+      for (let c = 0; c < w - 1; c++) index.push(base + c, base + c + 1, base + c + w, base + c + w, base + c + 1, base + c + w + 1);
+      [across.x, across.y, across.z, face.x, face.y, face.z] = [face.x, face.y, face.z, -across.x, -across.y, -across.z];
     }
-    const w = columns.length;
-    for (let c = 0; c < w - 1; c++) index.push(base + c, base + c + 1, base + c + w, base + c + w, base + c + 1, base + c + w + 1);
   }
 
   const geometry = new THREE.BufferGeometry();

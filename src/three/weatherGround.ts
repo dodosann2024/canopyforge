@@ -17,6 +17,9 @@ export interface GroundUniforms extends PrecipitationUniforms {
   uMirrorMatrix: THREE.IUniform<THREE.Matrix4>;
 }
 
+/** Height of the snow banked up against a tree, in radii of its foot. */
+const BANK = "0.66";
+
 /** Shared by the ground and the snow that rises from it, so both agree where snow lies. */
 const DEPTH_GLSL = /* glsl */ `
 uniform vec4 uGround;
@@ -26,13 +29,14 @@ ${SHELTER_GLSL}
 /** Snow depth in metres. Below zero the ground is bare. */
 float cfSnowDepth(vec2 p, float drift, float exposed) {
   float amount = uGround.z * mix(0.7, 1.0, exposed);
-  // The first and the last snow lies in patches.
-  float cover = amount - 0.48 * (1.0 - drift) * (1.0 - amount) - 0.015;
-  float depth = cover * ${SNOW_DEPTH.toFixed(3)} * (0.6 + 0.8 * drift);
+  // Only the very first and the very last snow lies in patches. After that it is one cover that drifts.
+  float open = 1.0 - amount;
+  float cover = amount - 0.3 * (1.0 - drift) * open * open * open * open - 0.015;
+  float depth = cover * ${SNOW_DEPTH.toFixed(3)} * (0.45 + 1.1 * drift);
   // It banks up against the foot of a tree.
   for (int i = 0; i < CF_SHELTERS; i++) {
     float d = distance(p, uFoot[i].xy) / max(0.05, uFoot[i].z);
-    depth += max(0.0, cover) * 0.46 * uFoot[i].z * exp(-d * d * 0.16);
+    depth += max(0.0, cover) * ${BANK} * uFoot[i].z * exp(-d * d * 0.16);
   }
   return depth;
 }
@@ -116,7 +120,8 @@ const SURFACE = /* glsl */ `
   float grain = relief.g;
   float exposed = cfExposed(vec3(at.x, 0.01, at.y), uSlant);
   float depth = cfSnowDepth(at, relief.b, exposed);
-  cfLying = smoothstep(-0.008, 0.022, depth + (grain - 0.5) * 0.03) * step(1e-4, uGround.z);
+  // A thin cover lets what stands on the ground look through.
+  cfLying = smoothstep(-0.01, 0.045, depth + (grain - 0.5) * 0.05) * step(1e-4, uGround.z);
 #ifndef CF_DRIFT
   // It takes longer to get wet under the crown, and the first drops leave spots.
   float need = (1.0 - exposed) * 0.35 + grain * 0.3;
@@ -127,7 +132,7 @@ const SURFACE = /* glsl */ `
   float water = (level - hollow) * step(1e-4, uGround.y);
   float dist = length(vViewPosition);
   // Mud and pebbles stick out of the shallows, so the rim thins out instead of ending in a line.
-  cfPool = smoothstep(0.0, 0.11, water + (texture2D(uRelief, at / 3.1).g - 0.5) * 0.05) * smoothstep(0.0, 0.02, water) * (1.0 - smoothstep(35.0, 110.0, dist));
+  cfPool = smoothstep(0.0, 0.11, water + (texture2D(uRelief, at / 3.1).g - 0.5) * 0.05) * smoothstep(0.0, 0.02, water) * (1.0 - smoothstep(26.0, 85.0, dist));
   // Around a puddle the soil is soaked, dark and a little shiny.
   cfFilm = max(cfPool, smoothstep(-0.17, 0.0, water) * smoothstep(0.0, 0.12, uGround.y) * 0.9);
   diffuseColor.rgb *= mix(1.0, 0.62, wet);
@@ -135,7 +140,8 @@ const SURFACE = /* glsl */ `
   // Deep water swallows the ground below it.
   diffuseColor.rgb *= mix(1.0, 0.55, cfPool * smoothstep(0.0, 0.16, water));
 #endif
-  vec3 snow = vec3(0.80, 0.845, 0.92) * (0.95 + 0.07 * grain);
+  // Hollows between the drifts see less of the sky and are bluer.
+  vec3 snow = mix(vec3(0.56, 0.64, 0.77), vec3(0.78, 0.82, 0.885), smoothstep(0.15, 0.7, relief.b)) * (0.95 + 0.07 * grain);
   diffuseColor.rgb = mix(diffuseColor.rgb, snow, cfLying);
 }
 `;
@@ -150,11 +156,11 @@ if (cfLying > 0.0) {
   vec3 hx = cfRelief(at + vec2(e, 0.0)) - h0;
   vec3 hz = cfRelief(at + vec2(0.0, e)) - h0;
   // Drifts, then a faint crust close up.
-  vec2 slope = vec2(hx.b, hz.b) / e * 0.42 * min(1.0, uGround.z * 2.0) + vec2(hx.g, hz.g) / e * 0.028 * (1.0 - smoothstep(4.0, 22.0, dist));
+  vec2 slope = vec2(hx.b, hz.b) / e * 0.9 * min(1.0, uGround.z * 2.0) + vec2(hx.g, hz.g) / e * 0.028 * (1.0 - smoothstep(4.0, 22.0, dist));
   for (int i = 0; i < CF_SHELTERS; i++) {
     vec2 d = at - uFoot[i].xy;
     float r2 = dot(d, d) / max(0.0025, uFoot[i].z * uFoot[i].z);
-    slope -= d / max(0.05, uFoot[i].z) * 0.32 * 0.46 * exp(-r2 * 0.16) * uGround.z;
+    slope -= d / max(0.05, uFoot[i].z) * 0.32 * ${BANK} * exp(-r2 * 0.16) * uGround.z;
   }
   vec3 bumped = normalize((viewMatrix * vec4(-slope.x, 1.0, -slope.y, 0.0)).xyz);
   normal = normalize(mix(normal, bumped, cfLying));
@@ -178,7 +184,9 @@ const MIRROR = /* glsl */ `
     vec3 seen = cfMirror(slope, toEye, 0.12 + 0.5 * uGround.w * mix(1.0, 0.55, near));
     // An overcast sky is brighter overhead, so the side of a wave that leans toward the eye mirrors more light.
     seen *= clamp(1.0 + dot(slope, normalize(toEye.xz + 1e-5)) * 5.0, 0.55, 1.6);
-    outgoingLight = mix(outgoingLight, seen, cfPool * bare * min(0.85, fresnel * 0.92 + 0.03));
+    // Far off, the waves are too small to see. They mix dark water and mud into the pale horizon.
+    float far = smoothstep(10.0, 45.0, dist);
+    outgoingLight = mix(outgoingLight, seen * mix(1.0, 0.72, far), cfPool * bare * min(mix(0.85, 0.42, far), fresnel * 0.92 + 0.03));
   }
   // Damp ground only catches a dull sheen at grazing angles.
   outgoingLight += uSkyLow * (uGround.x * 0.5 + cfFilm) * (1.0 - cfPool) * bare * pow(1.0 - saturate(toEye.y), 6.0) * 0.12;

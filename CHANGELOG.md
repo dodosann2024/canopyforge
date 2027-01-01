@@ -8,6 +8,7 @@ Versions follow [semantic versioning](https://semver.org). Before 1.0, a new min
 
 - **Install `three` yourself.** It is now an optional peer dependency, so npm no longer adds it for you: `npm install canopyforge three`. ([#11](https://github.com/dodosann2024/canopyforge/pull/11))
 - **Five species look fuller.** Sycamore, oak, pine, birch and willow lost most of their leaves in small windows and at a distance. That is fixed, and oak, birch and willow are visibly fuller at full size too. ([#13](https://github.com/dodosann2024/canopyforge/pull/13))
+- **Oak, birch, willow and pine grow differently.** The same seed gives another tree than before. Oaks, birches and willows fill thin sides of their crown while they grow, so they no longer have bald or one-sided crowns. Old oaks are narrower, and their limbs no longer reach the ground. The pine has a cone-shaped crown above a bare trunk. A 40-year-old birch has about half as many leaves again as before. Sycamores grow exactly as in 0.1. ([#15](https://github.com/dodosann2024/canopyforge/pull/15))
 - **`applySpecies` can change the age.** A new species starts at its own usual age, for example 24 years for a cherry, unless the age differs from the preset of the old species. Switching between the five species of 0.1 works as before. ([#10](https://github.com/dodosann2024/canopyforge/pull/10))
 - **`weather.dispose()` restores ground materials.** They get their dry look back and can be added to another `Weather`. ([#11](https://github.com/dodosann2024/canopyforge/pull/11))
 - **`SpeciesId` has 13 members instead of 5.** TypeScript code that handles every species, such as a `Record<SpeciesId, …>`, needs the new ones.
@@ -27,6 +28,10 @@ No export of 0.1.1 was removed.
 - **Documentation site** in English and Simplified Chinese, with guides and an [API reference](https://dodosann2024.github.io/canopyforge/docs/api/tree). ([#11](https://github.com/dodosann2024/canopyforge/pull/11))
 - **Six examples** that open on StackBlitz. ([#11](https://github.com/dodosann2024/canopyforge/pull/11), [#12](https://github.com/dodosann2024/canopyforge/pull/12))
 - **Demo.** A Forest mode, the new species, a Touch mode with a ball, and the animated export.
+
+### Changed
+
+- Spruce and pine have single needles with some volume, shrubs have red stems, young silver birches have more limbs, and sycamore bark is darker. Snow covers the ground in drifts, and distant puddles are darker. ([#15](https://github.com/dodosann2024/canopyforge/pull/15))
 
 ### Fixed
 

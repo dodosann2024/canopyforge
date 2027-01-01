@@ -159,7 +159,7 @@ cherry.setYear(0.28); // in full bloom, about 13 April
 | `"palm"` | Palm | One bare trunk with a crown of fronds. Evergreen. |
 | `"shrub"` | Shrub | Loose bush, about 2 m tall. Loses its leaves in winter. |
 | `"boxwood"` | Boxwood | Low, dense bush, about 1 m tall. Evergreen. |
-| `"sycamore"`, `"oak"`, `"pine"`, `"birch"`, `"willow"` | Sycamore, oak, pine, birch, willow | The first five presets. This birch and willow have thin crowns, so for the classic shapes use `silverBirch` and `weepingWillow`. |
+| `"sycamore"`, `"oak"`, `"pine"`, `"birch"`, `"willow"` | Sycamore, oak, pine, birch, willow | The first five presets. This birch and willow have broad crowns, so for the classic slender and weeping shapes use `silverBirch` and `weepingWillow`. |
 
 Some presets, such as spruce and palm, follow growth rules of their own and ignore some parameters. `paramApplies(species, key)` tells which ones have an effect.
 

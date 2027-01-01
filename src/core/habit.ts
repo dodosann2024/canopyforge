@@ -16,6 +16,10 @@ export interface Habit {
   /** Height in metres that ends up clear of limbs in a simulated tree, and of foliage. */
   clearStem?: number;
   browseLine?: number;
+  /** How strongly a simulated tree fills the thin sides of its crown, 0 to 1. */
+  evenness?: number;
+  /** Years a shoot stays leafy in the finished crown of a simulated tree. */
+  crownYears?: number;
   /** Years a shoot carries leaves. */
   leafYears?: number;
   /** Buttresses and surface roots, 1 as usual, 0 for a plain foot. */
@@ -54,6 +58,8 @@ export interface StemForm {
   slowing: number;
   /** Limbs per year, and the share of them that starts from the top of each year's growth. */
   limbs: number;
+  /** Extra limbs on a young tree, as a share. They are lost by the time it is 12 m tall. */
+  young?: number;
   whorled: number;
   /** Height that ends up clear of limbs. */
   clear: number;
@@ -255,8 +261,9 @@ function stem(nodes: NodeStore, p: TreeParams, f: StemForm, age: number, rng: Rn
   let azimuth = rng.range(0, TAU);
   let due = 0.5;
   const steps = Math.max(1, p.growNodes);
+  const extra = 1 + (f.young ?? 0) * Math.max(0, 1 - height / 12);
   for (const { id, y, birth, last } of trunk) {
-    due += (f.limbs * (p.addSideBranches / 3)) * ((1 - f.whorled) / steps + (last ? f.whorled : 0));
+    due += (f.limbs * extra * (p.addSideBranches / 3)) * ((1 - f.whorled) / steps + (last ? f.whorled : 0));
     for (; due >= 1; due--) {
       azimuth += GOLDEN_ANGLE + rng.signed() * 0.3;
       if (age - birth < 0.4) continue;
