@@ -368,10 +368,10 @@ Les nombres de triangles et de feuilles correspondent au platane de 40 ans par d
 
 | Qualité | Triangles | Feuilles | Feuilles en l’air | Flocons | Gouttes | Taille des reflets | Usage prévu |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `mobile` | 0,76 M | 259 k | 1 000 | 2 600 | 2 200 | 320 px | Téléphones |
-| `low` | 1,5 M | 432 k | 3 500 | 6 500 | 5 500 | 448 px | Tablettes et GPU modestes |
-| `medium` | 2,8 M | 778 k | 6 800 | 13 000 | 12 000 | 640 px | Ordinateurs (par défaut) |
-| `high` | 8,5 M | 1,56 M | 12 000 | 24 000 | 22 000 | 1024 px | Images fixes, gros plans, GPU puissants |
+| `mobile` | 0,46 M | 159 k | 1 000 | 2 600 | 2 200 | 320 px | Téléphones |
+| `low` | 0,90 M | 265 k | 3 500 | 6 500 | 5 500 | 448 px | Tablettes et GPU modestes |
+| `medium` | 1,7 M | 476 k | 6 800 | 13 000 | 12 000 | 640 px | Ordinateurs (par défaut) |
+| `high` | 5,2 M | 953 k | 12 000 | 24 000 | 22 000 | 1024 px | Images fixes, gros plans, GPU puissants |
 
 `QUALITY_BUDGET[quality].shadowMap` indique une taille conseillée pour la carte d’ombres. La bibliothèque ne configure ni les lumières ni les ombres à votre place.
 

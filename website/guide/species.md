@@ -11,14 +11,14 @@ const cherry = createTree({ species: "cherry", seed: 4, age: 20 });
 | `"sycamore"` | Sycamore | The default. Broad crown with clear limbs. |
 | `"oak"` | Oak | Wide, spreading limbs. |
 | `"birch"`, `"willow"` | Birch, willow | Thin crowns. For the classic shapes use `silverBirch` and `weepingWillow`. |
-| `"pine"` | Pine | Umbrella crown. Evergreen. |
+| `"pine"` | Pine | Conical crown above a bare lower trunk, with long needles. Evergreen. |
 | `"cherry"` | Cherry | Pink blossom in April before the leaves come. |
 | `"maple"` | Maple | Dense crown, strong orange and red in October. |
 | `"silverBirch"` | Silver birch | White bark, yellow in autumn. |
 | `"weepingWillow"` | Weeping willow | Shoots hang almost to the ground. |
 | `"spruce"` | Spruce | Conical crown down to the ground. Evergreen. |
 | `"palm"` | Palm | One bare trunk with fronds. Evergreen. |
-| `"shrub"` | Shrub | Loose bush, about 2 m tall. |
+| `"shrub"` | Shrub | Loose bush with red stems, about 2 m tall. |
 | `"boxwood"` | Boxwood | Dense bush, about 1 m tall. Evergreen. |
 
 `SPECIES_IDS` holds all names, for example for a menu.
@@ -46,7 +46,7 @@ const windswept = createTree({ species: "oak", age: 45, turnRandom: 14, bendMass
 
 Sensible ranges are in `PARAM_LIMITS`. All parameters are listed in the [API reference](../api/species#TreeParams).
 
-Palms, spruces, silver birches and the two bushes follow growth rules of their own and ignore some parameters. `paramApplies(species, key)` tells which ones matter. Three entries have no effect at all in the current engine and only exist for saved files: `leafForm`, `detail` and `favorRising`.
+Palms, pines, spruces, silver birches and the two bushes follow growth rules of their own and ignore some parameters. `paramApplies(species, key)` tells which ones matter. Three entries have no effect at all in the current engine and only exist for saved files: `leafForm`, `detail` and `favorRising`.
 
 ## Your own bark
 

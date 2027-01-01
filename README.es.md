@@ -368,10 +368,10 @@ Los triángulos y las hojas corresponden al plátano de sombra de 40 años prede
 
 | Calidad | Triángulos | Hojas | Hojas en el aire | Copos | Gotas | Tamaño del reflejo | Uso previsto |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `mobile` | 0,76 M | 259 mil | 1000 | 2600 | 2200 | 320 px | Teléfonos |
-| `low` | 1,5 M | 432 mil | 3500 | 6500 | 5500 | 448 px | Tabletas y GPU modestas |
-| `medium` | 2,8 M | 778 mil | 6800 | 13 000 | 12 000 | 640 px | Ordenadores (predeterminado) |
-| `high` | 8,5 M | 1,56 M | 12 000 | 24 000 | 22 000 | 1024 px | Imágenes fijas, primeros planos, GPU potentes |
+| `mobile` | 0,46 M | 159 mil | 1000 | 2600 | 2200 | 320 px | Teléfonos |
+| `low` | 0,90 M | 265 mil | 3500 | 6500 | 5500 | 448 px | Tabletas y GPU modestas |
+| `medium` | 1,7 M | 476 mil | 6800 | 13 000 | 12 000 | 640 px | Ordenadores (predeterminado) |
+| `high` | 5,2 M | 953 mil | 12 000 | 24 000 | 22 000 | 1024 px | Imágenes fijas, primeros planos, GPU potentes |
 
 `QUALITY_BUDGET[quality].shadowMap` indica un tamaño recomendado para el mapa de sombras. La biblioteca no configura las luces ni las sombras por ti.
 
