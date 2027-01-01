@@ -89,6 +89,8 @@ interface LimbSway {
   flex: Float32Array;
   /** Shared by everything on one limb, so nothing comes apart. */
   phase: Float32Array;
+  /** Share of a touch that each node follows: 0 for thick wood, growing along thin branches to 1. */
+  give: Float32Array;
 }
 
 function limbSway(result: GrowResult): LimbSway {
@@ -96,15 +98,18 @@ function limbSway(result: GrowResult): LimbSway {
   const rng = new Rng(hashSeed(result.params.seed, 4201));
   const flex = new Float32Array(s.count);
   const phase = new Float32Array(s.count).fill(-1);
+  const give = new Float32Array(s.count);
   for (let i = 1; i < s.count; i++) {
     const p = s.parent[i];
+    const length = Math.hypot(s.position[i * 3] - s.position[p * 3], s.position[i * 3 + 1] - s.position[p * 3 + 1], s.position[i * 3 + 2] - s.position[p * 3 + 2]);
+    give[i] = Math.min(1, give[p] + length * 3 * Math.min(1, (0.012 / s.radius[i]) ** 2));
     if (s.order[i] === 0) continue;
     phase[i] = phase[p] >= 0 ? phase[p] : rng.next();
     const step = Math.hypot(s.position[i * 3] - s.position[p * 3], s.position[i * 3 + 1] - s.position[p * 3 + 1], s.position[i * 3 + 2] - s.position[p * 3 + 2]);
     flex[i] = Math.min(FLEX_RANGE * 0.98, flex[p] + step * Math.min(1, 0.028 / (s.radius[i] + 0.012)));
   }
   for (let i = 0; i < s.count; i++) phase[i] = Math.max(0, phase[i]);
-  return { flex, phase };
+  return { flex, phase, give };
 }
 
 /** Interleave three 10-bit coordinates, so that neighbours in the list are neighbours in space. */
@@ -166,6 +171,8 @@ function buildCards(result: GrowResult, sway: LimbSway, limit: number): { geomet
   const out = new Int8Array(total * 16);
   const leaf = new Uint16Array(total * 16);
   const flex = new Uint16Array(total * 8);
+  const give = new Float32Array(total * 4);
+  const from = new Uint32Array(total * 4);
   const index = new Uint32Array(total * 6);
   const rng = new Rng(hashSeed(result.params.seed, 4211));
   const q = new THREE.Quaternion();
@@ -184,6 +191,8 @@ function buildCards(result: GrowResult, sway: LimbSway, limit: number): { geomet
       out.set([...shoots.outward.subarray(k * 3, k * 3 + 3), shoots.light[k]].map((e) => Math.round(Math.min(1, Math.max(-1, e)) * 127)), v * 4);
       leaf.set([c / 3, phase, Math.min(1, size / 4), paired ? 0 : i / total].map((e) => Math.round(e * 65535)), v * 4);
       flex.set([sway.flex[node] / FLEX_RANGE, sway.phase[node]].map((e) => Math.round(e * 65535)), v * 2);
+      give[v] = sway.give[node];
+      from[v] = node;
     }
     index.set([0, 1, 2, 2, 1, 3].map((c) => i * 4 + c), i * 6);
   });
@@ -193,7 +202,9 @@ function buildCards(result: GrowResult, sway: LimbSway, limit: number): { geomet
   geometry.setAttribute("aOut", new THREE.BufferAttribute(out, 4, true));
   geometry.setAttribute("aLeaf", new THREE.BufferAttribute(leaf, 4, true));
   geometry.setAttribute("aFlex", new THREE.BufferAttribute(flex, 2, true));
+  geometry.setAttribute("aGive", new THREE.BufferAttribute(give, 1));
   geometry.setIndex(new THREE.BufferAttribute(index, 1));
+  geometry.userData.node = from;
   return { geometry, count: total, size: span * stretch * 1.5 };
 }
 
@@ -237,12 +248,16 @@ function buildForestWood(result: GrowResult, sway: LimbSway, light: Float32Array
   const all = Math.max(1, out.index.length);
   const flex = new Uint16Array(n * 2);
   const branch = new Float32Array(n * 3);
+  const give = new Float32Array(n);
+  const from = new Uint32Array(n);
   for (let a = 0, v = 0; a < order.length; a++) {
     for (; v < (order[a + 1] ?? n); v++) {
-      const [x, y, z, give] = out.centre.slice(v * 4, v * 4 + 4);
+      const [x, y, z, sways] = out.centre.slice(v * 4, v * 4 + 4);
       const radius = Math.hypot(out.position[v * 3] - x, out.position[v * 3 + 1] - y, out.position[v * 3 + 2] - z);
-      flex.set([Math.round((give / FLEX_RANGE) * 65535), Math.round(out.meta[v * 4 + 1] * 65535)], v * 2);
+      flex.set([Math.round((sways / FLEX_RANGE) * 65535), Math.round(out.meta[v * 4 + 1] * 65535)], v * 2);
       branch.set([a === 0 ? 0 : ends[a] / all, radius, out.meta[v * 4 + 3]], v * 3);
+      from[v] = out.meta[v * 4 + 2];
+      give[v] = sway.give[from[v]];
     }
   }
   const geometry = new THREE.BufferGeometry();
@@ -252,6 +267,9 @@ function buildForestWood(result: GrowResult, sway: LimbSway, light: Float32Array
   geometry.setAttribute("aFlex", new THREE.BufferAttribute(flex, 2, true));
   /** Place in the order from thick to thin, radius, light. */
   geometry.setAttribute("aBranch", new THREE.BufferAttribute(branch, 3));
+  geometry.setAttribute("aGive", new THREE.BufferAttribute(give, 1));
+  /** Skeleton node behind each vertex. */
+  geometry.userData.node = from;
   geometry.setIndex(new THREE.BufferAttribute(n > 65535 ? Uint32Array.from(out.index) : Uint16Array.from(out.index), 1));
   return geometry;
 
@@ -278,7 +296,7 @@ function buildForestWood(result: GrowResult, sway: LimbSway, light: Float32Array
 
   function ring(i: number, radius: number): Ring {
     const [x, y, z] = s.position.subarray(i * 3, i * 3 + 3);
-    return { x, y, z, radius, joint: sway.flex[i], twig: sway.phase[i], birth: 0, fx: x, fy: y, fz: z, from: 0, death: 0, light: light[i] };
+    return { x, y, z, radius, joint: sway.flex[i], twig: sway.phase[i], birth: 0, fx: x, fy: y, fz: z, from: 0, death: i, light: light[i] };
   }
 
   /** Drop nodes that a straight piece passes closely enough (Ramer, Douglas and Peucker). */

@@ -1,8 +1,10 @@
 import * as THREE from "three";
 import { AUTUMN, BLOSSOM, LEAF_YEAR, isEvergreen, type Rgb } from "../core/season";
 import { SPECIES } from "../core/species";
+import { PART } from "../core/contact";
 import { TWIG } from "../core/sway";
 import type { SpeciesId } from "../core/types";
+import { PART_PARS, type BodyUniforms } from "./touch";
 
 /** Texels per row in the joint and twig textures. */
 export const RIG_TEXTURE_WIDTH = 512;
@@ -14,7 +16,7 @@ export const rgb = (c: Rgb): string => `vec3(${c.map(float).join(", ")})`;
  * Optional features, compiled in only once they are used. Without them the
  * programs are the same as if the features did not exist.
  */
-export type ShaderFeature = "CF_YEAR" | "CF_WEATHER";
+export type ShaderFeature = "CF_YEAR" | "CF_WEATHER" | "CF_TOUCH";
 
 /**
  * Colours that a species brings along. The defaults are spelled out in the
@@ -84,7 +86,11 @@ uniform vec4 cfRain;             // time, previous time, rain, wetness
 varying float cfSnow;
 float cfHang = 0.0;
 #endif
-
+#ifdef CF_TOUCH
+uniform highp sampler2D cfTouch; // per twig: rotation by contact, now and one frame ago
+bool cfThen = false;
+#endif
+${PART_PARS}
 ivec2 cfTexel(int i) { return ivec2(i % ${RIG_TEXTURE_WIDTH}, i / ${RIG_TEXTURE_WIDTH}); }
 
 vec3 cfTurn(vec4 q, vec3 v) {
@@ -111,6 +117,9 @@ CfPose cfPoseBefore(int joint) {
  * sits, so a ring of bark or a whole leaf turns as one rigid piece.
  */
 void cfBend(CfPose pose, int twig, vec3 centre, inout vec3 p, inout vec3 n, inout vec3 o) {
+#ifdef CF_TOUCH
+  float free = 0.0;
+#endif
   if (twig > 0) {
     vec4 a = texelFetch(cfTwigs, cfTexel(twig * 2), 0);
     vec4 b = texelFetch(cfTwigs, cfTexel(twig * 2 + 1), 0);
@@ -143,8 +152,21 @@ void cfBend(CfPose pose, int twig, vec3 centre, inout vec3 p, inout vec3 n, inou
       n = cfSpin(n, over, hang);
     }
 #endif
+#ifdef CF_TOUCH
+    vec3 aside = texelFetch(cfTouch, cfTexel(twig * 2 + (cfThen ? 1 : 0)), 0).xyz;
+    float by = length(aside);
+    if (by > 1e-5) {
+      aside /= by;
+      p = a.xyz + cfSpin(p - a.xyz, aside, by * s);
+      n = cfSpin(n, aside, by * s);
+    }
+    free = min(1.0, s / ${float(PART.root)});
+#endif
   }
   p = cfTurn(pose.q, p) + pose.t.xyz;
+#ifdef CF_TOUCH
+  if (free > 0.0) cfPart(cfThen, free, p);
+#endif
   n = cfTurn(pose.q, n);
   o = cfTurn(pose.q, o);
 }
@@ -171,6 +193,9 @@ void cfVertex(bool before, out vec3 p, out vec3 n, out vec3 o) {
 #ifdef CF_WEATHER
   vec4 cover = texelFetch(cfCover, cfTexel(joint), 0);
   cfHang = cover.y;
+#endif
+#ifdef CF_TOUCH
+  cfThen = before;
 #endif
   cfBend(pose, int(cfMeta.y + 0.5), centre, p, n, o);
 #ifdef CF_WEATHER
@@ -336,12 +361,15 @@ void cfVertex(bool before, out vec3 p, out vec3 n, out vec3 o) {
     p = hinge + d;
     n = cfSpin(cfSpin(n, blade, roll), side, flap);
   }
+#ifdef CF_TOUCH
+  cfThen = before;
+#endif
   cfBend(pose, int(iRef.y + 0.5), hinge, p, n, o);
   cfVar = vec4(iRef.w, seed, leaf ? 1.0 : 0.0, fract(seed * 7.31 + iRef.z));
 }
 `;
 
-export interface RigUniforms {
+export interface RigUniforms extends BodyUniforms {
   cfJoints: THREE.IUniform<THREE.Texture>;
   cfJointsBefore: THREE.IUniform<THREE.Texture>;
   cfTwigs: THREE.IUniform<THREE.Texture>;
@@ -352,6 +380,7 @@ export interface RigUniforms {
   cfCover: THREE.IUniform<THREE.Texture | null>;
   cfRain: THREE.IUniform<THREE.Vector4>;
   cfBlossom: THREE.IUniform<THREE.Texture | null>;
+  cfTouch: THREE.IUniform<THREE.Texture | null>;
 }
 
 export interface LookUniforms {

@@ -17,6 +17,8 @@ export {
   type LeafFallState,
   type LeafFallOptions,
 } from "./leaffall";
+export { Wind, createWind, type GustOptions, type WindOptions, type WindSample } from "./wind";
+export type { CapsuleCollider, Collider, Place, SphereCollider } from "./contact";
 export { defaultWindClip, cloneWind, windSpeedAt, sampleWindCurve, nextGustId } from "./windclip";
 export { defaultParams, cloneParams, applySpecies, clampParam, PARAM_LIMITS, GROWTH_KEYS, paramApplies } from "./params";
 export { SPECIES, SPECIES_IDS, type SpeciesDef } from "./species";

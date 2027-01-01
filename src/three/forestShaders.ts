@@ -20,9 +20,10 @@ import {
   type Shader,
   type VelocityUniforms,
 } from "./shaders";
+import { FIELD_PARS, PART_PARS, type BodyUniforms, type FieldUniforms } from "./touch";
 
 /** Set once per frame for the whole forest. */
-export interface ForestUniforms {
+export interface ForestUniforms extends BodyUniforms, FieldUniforms {
   /** Flow, previous flow, time, previous time. */
   cfClock: THREE.IUniform<THREE.Vector4>;
   /** Unit wind direction in the space of the forest. */
@@ -123,6 +124,22 @@ vec3 cfSway(bool before, float scale) {
 }
 `;
 
+/** What has been touched is out of place for a while, and nothing reaches into a body. */
+const GIVE_PARS = /* glsl */ `
+#ifdef CF_TOUCH
+attribute float aGive; // share of a touch that this place follows
+#endif
+${FIELD_PARS}
+${PART_PARS}
+void cfYield(bool before, inout vec3 p) {
+#ifdef CF_TOUCH
+  if (aGive < 0.01) return;
+  p += cfFieldAt(before, p) * aGive;
+  cfPart(before, aGive, p);
+#endif
+}
+`;
+
 /**
  * Light that gets through the crown of the tree itself. The impostor holds a picture of
  * the tree from near the sun, and that picture has depth, so it serves as a shadow map.
@@ -158,6 +175,7 @@ uniform sampler2D uShape;
 const CARD_VERTEX = /* glsl */ `
 ${INSTANCE_PARS}
 ${SWAY_PARS}
+${GIVE_PARS}
 attribute vec4 aTurn; // orientation of the card
 attribute vec4 aOut;  // outward normal of the crown, light
 attribute vec4 aLeaf; // corner, random number, size, place in the order
@@ -202,6 +220,7 @@ void cfVertex(bool before, out vec3 p, out vec3 n) {
   p += cfSway(before, iPlace.w);
   cfLean(before, p, n);
   p += iPlace.xyz;
+  cfYield(before, p);
   if (!before) {
     float tile = floor(aLeaf.y * ${float(CARD_TILES * CARD_TILES)} * 0.9999);
     if (fract(aLeaf.y * 37.0) > 0.5) uv.x = 1.0 - uv.x;
@@ -215,6 +234,7 @@ void cfVertex(bool before, out vec3 p, out vec3 n) {
 const BRANCH_VERTEX = /* glsl */ `
 ${INSTANCE_PARS}
 ${SWAY_PARS}
+${GIVE_PARS}
 attribute vec3 aBranch; // place in the order from thick to thin, radius, light
 varying float cfFade;
 void cfVertex(bool before, out vec3 p, out vec3 n) {
@@ -235,6 +255,7 @@ void cfVertex(bool before, out vec3 p, out vec3 n) {
   p += cfSway(before, iPlace.w);
   cfLean(before, p, n);
   p += iPlace.xyz;
+  cfYield(before, p);
   cfFade = iFade;
 }
 `;
