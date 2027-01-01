@@ -5,3 +5,6 @@ dist
 .vite
 *.tgz
 coverage
+website/api
+website/zh/api
+website/.vitepress/cache

@@ -63,6 +63,7 @@
     "examples:check": "node scripts/check-examples.mjs",
     "docs:dev": "npm --prefix website run dev",
     "docs:build": "npm --prefix website run build",
+    "build:pages": "npm run build:demo && npm run docs:build",
     "prepare": "npm run build:lib",
     "prepublishOnly": "npm run build:lib"
   },

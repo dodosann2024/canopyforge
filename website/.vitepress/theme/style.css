@@ -1,0 +1,67 @@
+:root {
+  --vp-c-brand-1: #3f7030;
+  --vp-c-brand-2: #4d843c;
+  --vp-c-brand-3: #4a7d39;
+  --vp-c-brand-soft: rgb(90 145 70 / 14%);
+  --vp-home-hero-name-color: var(--vp-c-brand-1);
+}
+
+.dark {
+  --vp-c-brand-1: #9ccb7a;
+  --vp-c-brand-2: #86b765;
+  --vp-c-brand-3: #4f7f3b;
+  --vp-c-brand-soft: rgb(143 191 106 / 16%);
+}
+
+.vp-doc img {
+  border-radius: 12px;
+}
+
+/* Signatures wrap instead of pushing the description out of view. */
+.vp-doc table {
+  display: table;
+  width: 100%;
+}
+
+.vp-doc td code {
+  overflow-wrap: anywhere;
+}
+
+.vp-doc td:first-child {
+  width: 46%;
+}
+
+.vp-doc .api-kind {
+  margin: 4px 0 0;
+  color: var(--vp-c-text-2);
+  font-size: 13px;
+}
+
+.vp-doc .api-kind span {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1);
+  font-weight: 500;
+  line-height: 22px;
+}
+
+.vp-doc .api-note {
+  margin-top: 48px;
+  color: var(--vp-c-text-3);
+  font-size: 13px;
+}
+
+@media (max-width: 640px) {
+  .vp-doc td:first-child {
+    width: 50%;
+  }
+
+  .vp-doc th,
+  .vp-doc td {
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+}
