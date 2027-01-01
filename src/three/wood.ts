@@ -462,9 +462,13 @@ function giantRoots(out: WoodBuffer, trunk: number, foot: Foot, budget: QualityB
     const a = angle + (main ? 0 : ((i % count) / count) * (TAU / buttresses)) + rng.signed() * 0.06;
     const edge = trunk * foot.scale(a, 0);
     const thick = Math.sqrt(trunk) * (0.13 + 0.06 * spread) * (main ? 0.7 + 0.4 * strength : 0.55);
-    // It starts inside the foot. The trunk frame turns from +X toward -Z.
-    const start = edge - thick * 2 - trunk * 0.3;
-    grow(Math.cos(a) * start, -Math.sin(a) * start, -a, thick, reach * size * rng.range(0.6, 1.1) * (main ? 1 : 0.75), thick * 1.6, main ? 0 : 1);
+    // It starts inside the foot, far enough in for the sloping bark to cover its open end.
+    const usual = edge - thick * 2 - trunk * 0.3;
+    let start = usual;
+    const bare = (): boolean => [-1, 0, 1].some((k) => trunk * foot.scale(a + (k * thick) / start, thick * 3.3) < start + thick * 0.3);
+    while (start > trunk * 0.4 && bare()) start -= thick * 0.25;
+    // The trunk frame turns from +X toward -Z.
+    grow(Math.cos(a) * start, -Math.sin(a) * start, -a, thick, reach * size * rng.range(0.6, 1.1) * (main ? 1 : 0.75) + usual - start, thick * 1.6, main ? 0 : 1);
   }
 }
 
