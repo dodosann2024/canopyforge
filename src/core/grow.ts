@@ -31,6 +31,10 @@ const BROWSE_LINE = 3.2;
 const SAG = 0.02;
 /** Years a shoot stays leafy in the finished crown; a little longer than while growing, for a fuller look. */
 const CROWN_YEARS = 4;
+/** How many boughs fit round a crown with `boughs`. Higher is more and smaller ones. */
+const BOUGH_PITCH = 5.2;
+/** Share of the full effect that the best directions gain. The others lose the rest. */
+const BOUGH_GAIN = 0.34;
 const GOLDEN_ANGLE = 2.39996;
 const TAU = Math.PI * 2;
 const DEG = Math.PI / 180;
@@ -117,6 +121,9 @@ export function growTree(params: TreeParams, onYear?: (year: number, age: number
     }
     return at;
   }
+
+  const luckRng = new Rng(hashSeed(p.seed, 6043));
+  const luckSeed = [0, 1, 2].map(() => luckRng.range(0, TAU));
 
   let radius: Float32Array | null = null;
   if (habit.form) {
@@ -246,7 +253,26 @@ export function growTree(params: TreeParams, onYear?: (year: number, age: number
     return Math.exp(-field.shadeAt(x, y + cell * 0.5, z)) * browse;
   }
 
-  function growTip(i: number, v: number, light: number, year: number): void {
+  /**
+   * How well growth goes at a place in the crown, around 1. Good and bad directions last for life, as after
+   * a neighbour that stood there once or a limb lost early, so the crown grows in separate boughs.
+   */
+  function luckOf(i: number, year: number): number {
+    if (!habit.boughs) return 1;
+    const x = nodes.pos[i * 3];
+    const y = nodes.pos[i * 3 + 1];
+    const z = nodes.pos[i * 3 + 2];
+    const up = y - 0.42 * heights[year - 1];
+    const r = Math.hypot(x, up, z) + 1;
+    const [a, b, c] = [(x / r) * BOUGH_PITCH, (up / r) * BOUGH_PITCH, (z / r) * BOUGH_PITCH];
+    const wave = Math.sin(a * 1.0 + b * 0.55 + luckSeed[0]) + Math.sin(b * 0.9 - c * 0.75 + luckSeed[1]) + Math.sin(c * 1.05 + a * 0.45 + luckSeed[2]);
+    // Low limbs never gain. They would reach the ground.
+    const turn = BOUGH_GAIN * smooth((y - 4) / 5) - smooth(0.5 + wave * 0.38);
+    return 1 + habit.boughs * smooth((year - 5) / 8) * turn;
+  }
+
+  function growTip(i: number, supply: number, light: number, year: number): void {
+    const v = supply * luckOf(i, year);
     const steps = Math.min(p.growNodes + (nodes.order[i] === 0 ? 1 : 0), Math.floor(v + rng.next() * 0.6));
     if (steps < 1) return;
     const dir = [nodes.dir[i * 3], nodes.dir[i * 3 + 1], nodes.dir[i * 3 + 2]];
@@ -263,7 +289,8 @@ export function growTree(params: TreeParams, onYear?: (year: number, age: number
     extend(nodes, i, order, dir, steps, year, 0.85 + 0.15 * Math.min(1, v / p.growNodes));
   }
 
-  function growBud(i: number, v: number, light: number, year: number): void {
+  function growBud(i: number, supply: number, light: number, year: number): void {
+    const v = supply * luckOf(i, year);
     const order = nodes.order[i];
     const chance = p.addChance * Math.pow(1 - p.addChanceReduce * 0.32, Math.max(0, order - 1));
     const steps = Math.min(p.growNodes, Math.floor(v + rng.next() * 0.5));

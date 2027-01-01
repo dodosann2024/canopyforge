@@ -16,6 +16,8 @@ export interface Habit {
   /** Height in metres that ends up clear of limbs in a simulated tree, and of foliage. */
   clearStem?: number;
   browseLine?: number;
+  /** How unevenly a simulated crown grows round the trunk: 0 a dome, 1 deep gaps between its boughs. */
+  boughs?: number;
   /** Years a shoot carries leaves. */
   leafYears?: number;
   /** Buttresses and surface roots, 1 as usual, 0 for a plain foot. */
