@@ -8,5 +8,5 @@
     "noEmit": false,
     "verbatimModuleSyntax": true
   },
-  "include": ["src/index.ts", "src/core/**/*.ts", "src/three/**/*.ts", "src/r3f/**/*.ts"]
+  "include": ["src/index.ts", "src/core/**/*.ts", "src/three/**/*.ts", "src/r3f/**/*.ts", "src/glb/**/*.ts"]
 }

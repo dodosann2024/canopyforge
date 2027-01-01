@@ -23,6 +23,8 @@
     "leaves",
     "webgl",
     "forest",
+    "gltf",
+    "glb",
     "react-three-fiber",
     "r3f",
     "canopyforge"
@@ -39,6 +41,10 @@
     "./core": {
       "types": "./dist/core/index.d.ts",
       "import": "./dist/core.js"
+    },
+    "./glb": {
+      "types": "./dist/glb/index.d.ts",
+      "import": "./dist/glb.js"
     },
     "./r3f": {
       "types": "./dist/r3f/index.d.ts",
@@ -79,6 +85,7 @@
     "@react-three/fiber": "^9.8.2",
     "@types/react": "^19.3.4",
     "@types/three": "^0.188.0",
+    "gltf-validator": "2.0.0-dev.3.10",
     "react": "^19.3.1",
     "three": "^0.188.0",
     "typescript": "^5.9.0",

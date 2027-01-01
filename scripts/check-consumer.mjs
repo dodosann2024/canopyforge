@@ -20,10 +20,11 @@ try {
     `import { existsSync } from "node:fs";
 import { growTree, defaultParams, foliageRetention } from "canopyforge/core";
 import { createTree, createForest, createWeather } from "canopyforge";
+import { exportTreeGlb } from "canopyforge/glb";
 const grown = growTree(defaultParams("sycamore"));
 if (grown.shoots.count < 1000) throw new Error("core grow failed");
 if (foliageRetention(1) !== 0) throw new Error("season helper failed");
-for (const make of [createTree, createForest, createWeather]) if (typeof make !== "function") throw new Error("export missing");
+for (const make of [createTree, createForest, createWeather, exportTreeGlb]) if (typeof make !== "function") throw new Error("export missing");
 if (existsSync("node_modules/react")) throw new Error("the core package must not bring React along");
 console.log("consumer ok", grown.nodeCount, grown.shoots.count);
 `,

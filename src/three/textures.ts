@@ -7,7 +7,8 @@ import barkNormalUrl from "../assets/bark_normal.webp";
 import { PETIOLE } from "./foliage";
 
 function canvas(size: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
-  const c = document.createElement("canvas");
+  // Workers have no document, and a canvas there draws the same.
+  const c = typeof document === "undefined" ? (new OffscreenCanvas(size, size) as unknown as HTMLCanvasElement) : document.createElement("canvas");
   c.width = size;
   c.height = size;
   const ctx = c.getContext("2d");
@@ -60,6 +61,9 @@ export interface BarkTextures {
 export function speciesBark(species: SpeciesId): BarkTextures {
   return paintBark(species) ?? loadBarkTextures();
 }
+
+/** Addresses of the bundled bark scan. */
+export const BARK_SCAN = { map: barkColorUrl, normalMap: barkNormalUrl };
 
 /**
  * Default bark: "Bark Willow 02" by Charlotte Baglioni, Poly Haven, CC0.
