@@ -102,6 +102,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
       leafAspect: 1.5,
       needle: false,
     },
+    habit: { evenness: 1, crownYears: 8 },
   },
   pine: {
     id: "pine",
@@ -184,10 +185,11 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
       bark: [1.5, 1.55, 1.6],
       leaf: [0.120, 0.180, 0.035],
       leafThrough: [0.330, 0.380, 0.050],
-      leafSize: 0.07,
+      leafSize: 0.08,
       leafAspect: 1.25,
       needle: false,
     },
+    habit: { evenness: 1, crownYears: 14 },
   },
   willow: {
     id: "willow",
@@ -220,10 +222,11 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
       bark: [0.85, 0.8, 0.72],
       leaf: [0.110, 0.160, 0.045],
       leafThrough: [0.260, 0.310, 0.060],
-      leafSize: 0.11,
+      leafSize: 0.135,
       leafAspect: 2.6,
       needle: false,
     },
+    habit: { evenness: 1, crownYears: 14 },
   },
   spruce: {
     id: "spruce",
@@ -356,6 +359,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
       spray: { swing: 0.12, spread: [0.25, 0.75], lift: [-0.5, 0.5], length: 0.24 },
     },
     habit: {
+      evenness: 1,
       whips: { spacing: 0.56, longest: 6.2, step: 0.18, end: [0.5, 2.6], from: 3.4 },
       crownBase: 0.1,
     },
@@ -386,7 +390,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
       needle: false,
       shape: "maple",
     },
-    habit: { clearStem: 2.2, browseLine: 2.4 },
+    habit: { evenness: 1, clearStem: 2.2, browseLine: 2.4 },
   },
   cherry: {
     id: "cherry",
@@ -418,7 +422,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
       twig: [0.085, 0.05, 0.042],
       barkPattern: "cherry",
     },
-    habit: { clearStem: 1.7, browseLine: 1.9 },
+    habit: { evenness: 1, clearStem: 1.7, browseLine: 1.9 },
   },
   palm: {
     id: "palm",

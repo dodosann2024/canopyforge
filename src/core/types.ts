@@ -198,11 +198,6 @@ export interface SpeciesLook {
   needle: boolean;
   /** Outline of the leaf. Species without one use their own or the lobed default. */
   shape?: "maple" | "ovate" | "round" | "lance" | "leaflet" | "sprig" | "tuft" | "triangle";
-  /**
-   * Area in which a leaf of a few pixels is drawn, against its real one. Only for thin crowns, where few
-   * leaves overlap and every bit too much shows.
-   */
-  tinyArea?: number;
   /** Colour of young wood and twigs, linear. */
   twig?: [number, number, number];
   /** Wood thinner than this, in metres of radius, starts to take the colour of twigs. */

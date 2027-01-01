@@ -31,6 +31,15 @@ const BROWSE_LINE = 3.2;
 const SAG = 0.02;
 /** Years a shoot stays leafy in the finished crown; a little longer than while growing, for a fuller look. */
 const CROWN_YEARS = 4;
+/** Directions and height bands in which the sides of an even crown are compared. */
+const SIDES = 8;
+const BANDS = 3;
+/** Buds on the trunk and its limbs stay awake where a part of the crown needs this much more. */
+const WAKE = 1.3;
+/** How firmly the leader of an even crown returns above its foot. */
+const UPRIGHT = 0.12;
+/** Years in which an even crown makes more limbs than its parameters ask for. */
+const YOUNG = 20;
 const GOLDEN_ANGLE = 2.39996;
 const TAU = Math.PI * 2;
 const DEG = Math.PI / 180;
@@ -67,6 +76,12 @@ export function growTree(params: TreeParams, onYear?: (year: number, age: number
   const leafShade = (p.shadeArea / 8) * SHADE * (internode / 0.15) / (cell * cell);
   const keep = Math.exp(-cell * SHADE_DECAY / Math.max(0.05, p.shadeAreaDepth));
 
+  const evenness = habit.evenness ?? 0;
+  /** What a shoot in each part of the crown gets, relative to what its light earns. */
+  const need = new Float64Array(SIDES * BANDS).fill(1);
+  let bandFrom = 0;
+  let bandHeight = 1;
+
   let browseLine = -0.8;
   let gather = new Float32Array(0);
   let tips = gather;
@@ -100,6 +115,12 @@ export function growTree(params: TreeParams, onYear?: (year: number, age: number
       dz += gz * light + rng.signed() * random;
       dy -= dy * p.turnToHorizon * 0.18;
       if (order === 0) dy += 0.09;
+      if (order === 0 && evenness > 0) {
+        // The leader grows back over its foot, so that the whole crown stays above it.
+        const back = (UPRIGHT * evenness) / Math.max(0.4, Math.hypot(px, pz));
+        dx -= px * back;
+        dz -= pz * back;
+      }
       const n = Math.hypot(dx, dy, dz) || 1;
       dx /= n;
       dy /= n;
@@ -156,7 +177,7 @@ export function growTree(params: TreeParams, onYear?: (year: number, age: number
         if (nodes.death[i] !== Infinity) continue;
         const tip = nodes.next[i] === -1;
         const dormant = nodes.bud[i] === 1 && nodes.side[i] === -1;
-        if (dormant && year - nodes.birth[i] > p.addBudLife + 1) {
+        if (dormant && year - nodes.birth[i] > p.addBudLife + 1 && !(nodes.order[i] < 2 && needAt(i) > WAKE)) {
           // Old buds sleep. A few wake again where an opening lets light in.
           if (rng.next() > p.addRegenerate * 0.004) nodes.bud[i] = 0;
         }
@@ -173,6 +194,8 @@ export function growTree(params: TreeParams, onYear?: (year: number, age: number
         tips[parent] += tips[i];
       }
 
+      if (evenness > 0) findNeed(n0, year);
+
       // Shed branches whose shoots no longer earn their keep.
       const shedBelow = SHED * (1 - p.shadeAreaReduce * 0.7);
       for (let i = 1; i < n0; i++) {
@@ -185,7 +208,7 @@ export function growTree(params: TreeParams, onYear?: (year: number, age: number
         if (nodes.side[parent] !== i || year - nodes.birth[i] < 2) continue;
         const mean = gather[i] / Math.max(1, tips[i]);
         const low = nodes.order[i] === 1 && nodes.pos[i * 3 + 1] < clearStem(year) && year > 6;
-        if (mean < shedBelow || low) {
+        if (mean < shedBelow / Math.max(1, needAt(i)) || low) {
           nodes.death[i] = year;
           gather[parent] -= gather[i];
         }
@@ -246,7 +269,60 @@ export function growTree(params: TreeParams, onYear?: (year: number, age: number
     return Math.exp(-field.shadeAt(x, y + cell * 0.5, z)) * browse;
   }
 
+  /**
+   * Compare the foliage on every side of the crown, in each height band and overall.
+   * Competition for light makes an early lead grow: a limb that got ahead shades its neighbours, and their side of
+   * the crown stays thin for good. Here the thin side gets more, before the difference can build up.
+   */
+  function findNeed(n0: number, year: number): void {
+    const load = new Float64Array(SIDES * BANDS);
+    const all = new Float64Array(SIDES);
+    bandFrom = clearStem(year);
+    bandHeight = Math.max(0.5, (heights[year - 1] - bandFrom) / BANDS);
+    for (let i = 1; i < n0; i++) {
+      if (nodes.death[i] !== Infinity || nodes.order[i] === 0 || year - nodes.birth[i] >= LEAF_YEARS) continue;
+      const x = nodes.pos[i * 3];
+      const z = nodes.pos[i * 3 + 2];
+      // Foliage far out counts for more, as it makes the outline.
+      const weight = 0.3 + Math.hypot(x, z);
+      const band = bandOf(i);
+      between(Math.atan2(z, x), (side, share) => {
+        load[band * SIDES + side] += share * weight;
+        all[side] += share * weight;
+      });
+    }
+    const wish = (row: Float64Array, side: number): number => Math.pow((row.reduce((sum, l) => sum + l, 0) / SIDES + 0.5) / (row[side] + 0.5), evenness);
+    for (let b = 0; b < BANDS; b++) {
+      const row = load.subarray(b * SIDES, (b + 1) * SIDES);
+      let total = 0;
+      let given = 0;
+      for (let side = 0; side < SIDES; side++) {
+        const n = Math.min(2.5, Math.max(0.4, wish(row, side) * Math.sqrt(wish(all, side))));
+        need[b * SIDES + side] = n;
+        total += row[side];
+        given += row[side] * n;
+      }
+      // What the full sides give away goes to the thin ones. The crown as a whole loses nothing.
+      if (given > 0) for (let side = 0; side < SIDES; side++) need[b * SIDES + side] *= total / given;
+    }
+  }
+
+  function bandOf(i: number): number {
+    return Math.min(BANDS - 1, Math.max(0, Math.floor((nodes.pos[i * 3 + 1] - bandFrom) / bandHeight)));
+  }
+
+  function needAt(i: number): number {
+    if (evenness === 0) return 1;
+    // A bud on the trunk fills the side it points to.
+    const d = nodes.order[i] === 0 ? turned([nodes.dir[i * 3], nodes.dir[i * 3 + 1], nodes.dir[i * 3 + 2]], nodes.azimuth[i], 1) : [nodes.pos[i * 3], 0, nodes.pos[i * 3 + 2]];
+    const band = bandOf(i) * SIDES;
+    let sum = 0;
+    between(Math.atan2(d[2], d[0]), (side, share) => (sum += share * need[band + side]));
+    return sum;
+  }
+
   function growTip(i: number, v: number, light: number, year: number): void {
+    if (nodes.order[i] > 0) v *= needAt(i);
     const steps = Math.min(p.growNodes + (nodes.order[i] === 0 ? 1 : 0), Math.floor(v + rng.next() * 0.6));
     if (steps < 1) return;
     const dir = [nodes.dir[i * 3], nodes.dir[i * 3 + 1], nodes.dir[i * 3 + 2]];
@@ -265,7 +341,11 @@ export function growTree(params: TreeParams, onYear?: (year: number, age: number
 
   function growBud(i: number, v: number, light: number, year: number): void {
     const order = nodes.order[i];
-    const chance = p.addChance * Math.pow(1 - p.addChanceReduce * 0.32, Math.max(0, order - 1));
+    const boost = needAt(i);
+    v *= boost;
+    // A young crown has few limbs, and every one that is missing shows.
+    const early = evenness > 0 ? 1 + 2 * Math.max(0, 1 - year / YOUNG) : 1;
+    const chance = boost * early * p.addChance * Math.pow(1 - p.addChanceReduce * 0.32, Math.max(0, order - 1));
     const steps = Math.min(p.growNodes, Math.floor(v + rng.next() * 0.5));
     if (steps < 1 || light < BUD_LIGHT) return;
     if (rng.next() > chance * (p.addSideBranches / 3)) return;
@@ -310,7 +390,7 @@ export function growTree(params: TreeParams, onYear?: (year: number, age: number
     birth: nodes.birth.slice(0, nodes.count),
     death: nodes.death.slice(0, nodes.count),
   };
-  const { shoots, pastShoots } = collectShoots(nodes, field, age, cell, p, leafYears, habit.form !== undefined, habit.form?.kind === "palm");
+  const { shoots, pastShoots } = collectShoots(nodes, field, age, cell, p, leafYears, habit.crownYears ?? CROWN_YEARS, habit.form !== undefined, habit.form?.kind === "palm");
 
   let nodeCount = 0;
   const bounds: Bounds = { minX: 0, minY: 0, minZ: 0, maxX: 0, maxY: 0, maxZ: 0 };
@@ -373,6 +453,14 @@ function turned(dir: number[], azimuth: number, angle: number): number[] {
     y * ca + (ty * c + by * s) * sa,
     z * ca + (tz * c + bz * s) * sa,
   ];
+}
+
+/** Share out a heading between the two sides of the crown next to it. */
+function between(heading: number, give: (side: number, share: number) => void): void {
+  const at = (heading / TAU + 1) * SIDES;
+  const side = Math.floor(at);
+  give(side % SIDES, 1 - (at - side));
+  give((side + 1) % SIDES, at - side);
 }
 
 /** Pipe model: the cross-section below a fork carries what is above it. */
@@ -478,7 +566,7 @@ function rotate(qx: number, qy: number, qz: number, qw: number, x: number, y: nu
   return [x + qw * tx + qy * tz - qz * ty, y + qw * ty + qz * tx - qx * tz, z + qw * tz + qx * ty - qy * tx];
 }
 
-function collectShoots(nodes: NodeStore, field: LightField, age: number, cell: number, p: TreeParams, leafYears: number, formed: boolean, even: boolean): { shoots: Shoots; pastShoots: Shoots } {
+function collectShoots(nodes: NodeStore, field: LightField, age: number, cell: number, p: TreeParams, leafYears: number, crownYears: number, formed: boolean, even: boolean): { shoots: Shoots; pastShoots: Shoots } {
   const rng = new Rng(hashSeed(p.seed, 41));
   const now: number[] = [];
   const past: number[] = [];
@@ -486,7 +574,7 @@ function collectShoots(nodes: NodeStore, field: LightField, age: number, cell: n
     const old = age - nodes.birth[i];
     const tip = nodes.next[i] === -1;
     if (nodes.leaf[i] === 0) continue;
-    if (nodes.death[i] === Infinity && (formed ? nodes.leaf[i] > 0 : old < CROWN_YEARS || tip)) now.push(i);
+    if (nodes.death[i] === Infinity && (formed ? nodes.leaf[i] > 0 : old < crownYears || tip)) now.push(i);
     else past.push(i);
   }
   // Playback only needs enough foliage to dress the smaller crown of each year.

@@ -16,6 +16,10 @@ export interface Habit {
   /** Height in metres that ends up clear of limbs in a simulated tree, and of foliage. */
   clearStem?: number;
   browseLine?: number;
+  /** How strongly a simulated tree fills the thin sides of its crown, 0 to 1. */
+  evenness?: number;
+  /** Years a shoot stays leafy in the finished crown of a simulated tree. */
+  crownYears?: number;
   /** Years a shoot carries leaves. */
   leafYears?: number;
   /** Buttresses and surface roots, 1 as usual, 0 for a plain foot. */
