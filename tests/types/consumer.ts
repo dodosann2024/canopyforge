@@ -1,0 +1,118 @@
+// Compiled by types.test.mjs against the published declarations. Nothing in here runs.
+import * as THREE from "three";
+import {
+  createForest,
+  createTree,
+  createWeather,
+  defaultParams,
+  forestTrees,
+  growTree,
+  PARAM_LIMITS,
+  QUALITY_BUDGET,
+  SPECIES,
+  SPECIES_IDS,
+  Tree,
+  type Forest,
+  type ForestOptions,
+  type ForestStats,
+  type GrowResult,
+  type Quality,
+  type Shelter,
+  type SpeciesDef,
+  type SpeciesId,
+  type TreeOptions,
+  type TreeParams,
+  type TreeStats,
+  type Weather,
+  type WeatherState,
+  type WindClip,
+  type WindControl,
+} from "canopyforge";
+import { CALM_WEATHER, growTree as growInWorker, sampleGrowth, WeatherModel, type GrowthSample } from "canopyforge/core";
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+function check<T extends true>(ok?: T): void {
+  void ok;
+}
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera();
+const renderer = new THREE.WebGLRenderer();
+const sun = new THREE.DirectionalLight();
+
+const options: TreeOptions = { species: "maple", age: 30, seed: 7, quality: "high", growLength: 0.5 };
+const tree = createTree(options);
+check<Equal<typeof tree, Tree>>();
+scene.add(tree.object);
+const wind: WindControl = { direction: [1, 0, 0.2], strength: 6 };
+const clip: WindClip = { duration: 8, loop: true, base: 2, gusts: [{ id: "a", time: 3, peak: 12, length: 2 }] };
+tree.setWind(wind);
+tree.setWind({ direction: new THREE.Vector3(1, 0, 0), curve: clip });
+tree.setYear(0.78);
+tree.setYear(null);
+tree.playYear(60, { from: 0.2, loop: false });
+tree.setLeafFall({ enabled: true, mode: "autumn", rate: 2 });
+tree.setDisplay("skeleton");
+tree.update(1 / 60);
+const stats: TreeStats = tree.getStats();
+check<Equal<typeof stats.height, number>>();
+check<Equal<ReturnType<Tree["getYear"]>, number | null>>();
+
+const ids: SpeciesId[] = ["sycamore", "oak", "willow", "birch", "pine", "spruce", "maple", "cherry", "silverBirch", "weepingWillow", "palm", "shrub", "boxwood"];
+check<Equal<(typeof ids)[number], (typeof SPECIES_IDS)[number]>>();
+const definition: SpeciesDef = SPECIES.palm;
+const levels: Record<Quality, number> = { mobile: 0, low: 1, medium: 2, high: 3 };
+for (const level of Object.keys(levels) as Quality[]) QUALITY_BUDGET[level].leafScale.toFixed();
+PARAM_LIMITS.age.max.toFixed();
+
+const params: TreeParams = { ...defaultParams("oak"), age: 60 };
+const grown: GrowResult = growTree(params);
+const same: GrowResult = growInWorker(params);
+Tree.fromResult(grown, "low").dispose();
+Tree.fromResult(same, { quality: "low" }).dispose();
+const sample: GrowthSample = sampleGrowth(grown, 12.5);
+
+const plan: ForestOptions = {
+  count: 300,
+  area: { radius: 80 },
+  species: ["oak", { species: "birch", weight: 2, age: [15, 30], params: { addFork: 0.2 } }],
+  clearings: [{ x: 0, z: 0, radius: 8 }],
+  height: (x, z) => Math.sin(x) + z,
+  keep: (x) => x > 0,
+  quality: "medium",
+};
+const forest: Forest = createForest({ ...plan, results: forestTrees(plan, "medium").map((kind) => growTree(kind.params)) });
+forest.scatter({ count: 500, scale: [0.7, 1.2] });
+forest.aimShadow(sun, camera);
+forest.update(1 / 60, camera);
+forest.prepare(renderer);
+const counted: ForestStats = forest.getStats();
+
+const weather: Weather = createWeather({ rain: 0.6, quality: "low" });
+const ground = new THREE.MeshStandardMaterial();
+weather.add(tree);
+weather.add(forest);
+weather.addGround(ground);
+weather.removeGround(ground);
+weather.set({ snow: 0.5, temperature: -4 });
+weather.reset({ snowCover: 0.8 });
+weather.renderReflections(renderer, scene, camera);
+const state: Readonly<WeatherState> = weather.state;
+const model = new WeatherModel();
+model.set(CALM_WEATHER);
+const crown: Shelter = tree.crown();
+
+// @ts-expect-error unknown species
+createTree({ species: "baobab" });
+// @ts-expect-error unknown quality level
+createTree({ quality: "ultra" });
+// @ts-expect-error misspelled option
+createTree({ sead: 4 });
+// @ts-expect-error a forest needs the camera
+forest.update(1 / 60);
+// @ts-expect-error rain is a number
+weather.set({ rain: "heavy" });
+// @ts-expect-error read-only
+tree.quality = "low";
+
+export { counted, crown, definition, ids, sample, state };
