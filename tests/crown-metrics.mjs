@@ -146,6 +146,7 @@ export function foliageRadius(look) {
  * shift: distance of the crown from the trunk seen from above, in crown radii.
  * sector: smallest twelfth of the crown seen from above, relative to the mean.
  * around: fewest shoots in an eighth of the compass, relative to the mean.
+ * seam: the thinnest of ten height layers between two fuller ones, as the share of their shoots that it lacks.
  * spike: reach of the longest limb, as the farthest of 24 directions relative to the mean.
  */
 export function crownMetrics(result, radius) {
@@ -158,6 +159,11 @@ export function crownMetrics(result, radius) {
   const top = view(shoots.map(([x, , z]) => [x, z]), radius, true);
   const around = new Float64Array(8);
   for (const [x, , z] of shoots) around[Math.min(7, Math.floor(((Math.atan2(z, x) + Math.PI) / (2 * Math.PI)) * 8))]++;
+  const ys = shoots.map(([, y]) => y);
+  const low = ys.reduce((a, b) => Math.min(a, b));
+  const high = ys.reduce((a, b) => Math.max(a, b));
+  const layers = new Float64Array(10);
+  for (const y of ys) layers[Math.min(9, Math.floor(((y - low) / (high - low)) * 10))]++;
   const reach = Array.from({ length: 24 }, () => []);
   for (const [x, , z] of shoots) reach[Math.min(23, Math.floor(((Math.atan2(z, x) + Math.PI) / (2 * Math.PI)) * 24))].push(Math.hypot(x, z));
   const far = reach.map((r) => r.sort((a, b) => a - b)[Math.floor(0.98 * (r.length - 1))] ?? 0);
@@ -168,6 +174,7 @@ export function crownMetrics(result, radius) {
     shift: top.shift,
     sector: top.sector,
     around: (Math.min(...around) * 8) / shoots.length,
+    seam: Math.max(...layers.slice(1, -1).map((n, i) => 1 - n / Math.min(Math.max(...layers.slice(0, i + 1)), Math.max(...layers.slice(i + 2))))),
     spike: (Math.max(...far) * far.length) / far.reduce((a, b) => a + b),
   };
 }

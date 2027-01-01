@@ -36,6 +36,9 @@ const SIDES = 8;
 const BANDS = 7;
 const YOUNG_BANDS = 3;
 const FINE_BANDS_FROM = 12;
+/** Metres per year by which the lowest limbs of an even crown move up, so that it stays one crown instead of a dome above an old tier. */
+const CROWN_RISE = 0.08;
+const CROWN_RISE_FROM = 15;
 /** Buds on the trunk and its limbs stay awake where a part of the crown needs this much more. */
 const WAKE = 1.3;
 /** How firmly the leader of an even crown returns above its foot. */
@@ -264,7 +267,8 @@ export function growTree(params: TreeParams, onYear?: (year: number, age: number
   }
 
   function clearStem(year: number): number {
-    return Math.min(habit.clearStem ?? CLEAR_STEM, 0.2 + year * 0.09);
+    const rise = evenness > 0 ? CROWN_RISE * Math.max(0, year - CROWN_RISE_FROM) : 0;
+    return Math.min(habit.clearStem ?? CLEAR_STEM, 0.2 + year * 0.09) + rise;
   }
 
   function lightAt(i: number): number {
@@ -321,11 +325,15 @@ export function growTree(params: TreeParams, onYear?: (year: number, age: number
       if (given > 0) for (let side = 0; side < SIDES; side++) need[b * SIDES + side] *= total / given;
     }
     if (year <= FINE_BANDS_FROM) return;
-    // Between limbs that reach far above and below, the crown would keep a waist.
+    // No layer may stay thin or narrow between two that are full or wide: the crown would have a seam or a waist.
+    const layers = Array.from({ length: bands }, (_, b) => load.subarray(b * SIDES, (b + 1) * SIDES).reduce((sum, l) => sum + l, 0));
     for (let i = 0; i < reach.length; i++) reach[i] /= Math.max(1e-6, load[i]);
-    for (let i = SIDES; i < reach.length - SIDES; i++) {
-      const notch = Math.min(reach[i - SIDES], reach[i + SIDES]) / Math.max(0.3, reach[i]);
-      need[i] *= Math.min(2, Math.max(1, notch)) ** 2;
+    for (let b = 1; b < bands - 1; b++) {
+      const seam = Math.min(Math.max(...layers.slice(0, b)), Math.max(...layers.slice(b + 1))) / Math.max(1, layers[b]);
+      for (let i = b * SIDES; i < (b + 1) * SIDES; i++) {
+        const waist = Math.min(reach[i - SIDES], reach[i + SIDES]) / Math.max(0.3, reach[i]);
+        need[i] *= (Math.min(2, Math.max(1, seam)) * Math.min(2, Math.max(1, waist))) ** 2;
+      }
     }
   }
 
@@ -373,7 +381,9 @@ export function growTree(params: TreeParams, onYear?: (year: number, age: number
     const early = evenness > 0 ? 1 + 2 * Math.max(0, 1 - year / YOUNG) : 1;
     const chance = boost * early * p.addChance * Math.pow(1 - p.addChanceReduce * 0.32, Math.max(0, order - 1));
     const steps = Math.min(p.growNodes, Math.floor(v + rng.next() * 0.5));
-    if (steps < 1 || light < BUD_LIGHT) return;
+    // Where foliage is missing, a bud makes do with less light.
+    const enough = evenness > 0 && year > FINE_BANDS_FROM ? BUD_LIGHT / Math.max(1, boost) : BUD_LIGHT;
+    if (steps < 1 || light < enough) return;
     if (rng.next() > chance * (p.addSideBranches / 3)) return;
     if (p.addOnlyOnEnd > 0 && year - nodes.birth[i] > 1 + (1 - p.addOnlyOnEnd) * 2) return;
     nodes.bud[i] = 0;

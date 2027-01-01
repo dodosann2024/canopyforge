@@ -21,7 +21,7 @@ const AGES = {
 };
 const SEEDS = [1, 2, 3, 4, 5, 6];
 
-const MOST = { hole: 0.16, lean: 0.18, shift: 0.14, spike: 1.6 };
+const MOST = { hole: 0.16, lean: 0.18, shift: 0.14, seam: 0.62, spike: 1.6 };
 const LEAST = { bald: 0.35, sector: 0.45, around: 0.35 };
 /** A young tree has a handful of limbs, so one of them weighs more. */
 const MOST_YOUNG = { ...MOST, lean: 0.28, shift: 0.22, spike: 2 };
