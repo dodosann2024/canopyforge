@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { SPECIES } from "../core/species";
 import type { SpeciesId } from "../core/types";
+import { paintBark } from "./bark";
 import barkColorUrl from "../assets/bark_color.webp";
 import barkNormalUrl from "../assets/bark_normal.webp";
 import { PETIOLE } from "./foliage";
@@ -53,6 +54,11 @@ export interface BarkTextures {
   ready?: Promise<void>;
 }
 
+/** Bark for a species: drawn in code where it has its own pattern, otherwise the bundled scan. */
+export function speciesBark(species: SpeciesId): BarkTextures {
+  return paintBark(species) ?? loadBarkTextures();
+}
+
 /**
  * Default bark: "Bark Willow 02" by Charlotte Baglioni, Poly Haven, CC0.
  * Colour has ambient occlusion baked in. Loads asynchronously.
@@ -79,7 +85,27 @@ type Point = [number, number];
 
 /** Right half of the leaf outline from stalk to tip, x 0..0.5, y 0..1 along the blade. */
 function outline(species: SpeciesId): Point[] {
-  switch (species) {
+  switch (SPECIES[species].look.shape ?? species) {
+    case "maple":
+      // Five deep lobes that end in points.
+      return [[0, 0.1], [0.1, 0.05], [0.28, 0.05], [0.23, 0.13], [0.37, 0.18], [0.25, 0.25], [0.3, 0.34], [0.41, 0.4], [0.5, 0.57], [0.4, 0.55], [0.37, 0.64], [0.28, 0.56], [0.14, 0.49], [0.16, 0.64], [0.25, 0.73], [0.16, 0.76], [0.12, 0.87], [0.06, 0.9], [0, 1]];
+    case "ovate": {
+      const half: Point[] = [[0, 0]];
+      for (let i = 1; i < 16; i++) {
+        const t = i / 16;
+        const x = 0.5 * Math.sin(Math.PI * t ** 0.82) ** 0.85 * (t > 0.8 ? 1 - (t - 0.8) * 1.6 : 1);
+        half.push([x, t], [x * 0.93, t + 0.02]);
+      }
+      return [...half, [0, 1]];
+    }
+    case "round":
+      return [[0, 0], [0.2, 0.05], [0.38, 0.2], [0.48, 0.42], [0.47, 0.64], [0.36, 0.86], [0.18, 0.97], [0, 0.98]];
+    case "lance":
+      return [[0, 0], [0.24, 0.08], [0.42, 0.24], [0.46, 0.42], [0.36, 0.66], [0.17, 0.88], [0, 1]];
+    case "leaflet":
+      return [[0, 0], [0.3, 0.03], [0.44, 0.14], [0.47, 0.4], [0.38, 0.7], [0.2, 0.9], [0, 1]];
+    case "triangle":
+      return [[0, 0.02], [0.2, 0.0], [0.36, 0.08], [0.48, 0.24], [0.41, 0.3], [0.42, 0.38], [0.33, 0.45], [0.33, 0.52], [0.24, 0.6], [0.22, 0.68], [0.13, 0.78], [0.08, 0.9], [0, 1]];
     case "oak":
       return [[0, 0], [0.09, 0.1], [0.2, 0.2], [0.15, 0.29], [0.33, 0.4], [0.22, 0.48], [0.42, 0.6], [0.27, 0.68], [0.36, 0.82], [0.2, 0.86], [0.13, 0.98], [0, 1]];
     case "birch":
@@ -99,7 +125,7 @@ function outline(species: SpeciesId): Point[] {
 export function makeLeafTexture(species: SpeciesId): THREE.DataTexture {
   const size = 256;
   const [, ctx] = canvas(size);
-  const needle = SPECIES[species].look.needle;
+  const { needle, shape: shape_ } = SPECIES[species].look;
   const foot = size * PETIOLE;
   const blade = size - foot - 4;
   const X = (x: number): number => size * 0.5 + x * (size - 6);
@@ -107,6 +133,24 @@ export function makeLeafTexture(species: SpeciesId): THREE.DataTexture {
 
   const shape = (): void => {
     ctx.beginPath();
+    if (shape_ === "sprig") {
+      // A short twig with needles all along it, pointing forward.
+      ctx.moveTo(size / 2 - 3, size);
+      ctx.lineTo(size / 2 + 3, size);
+      ctx.lineTo(size / 2, 20);
+      for (let i = 0; i < 76; i++) {
+        const t = (i + hash(i, 1, 3) * 0.8) / 76;
+        const y = size - 4 - t * (size - 50);
+        const side = i % 2 ? 1 : -1;
+        const angle = (1.3 - t * 0.75) * (0.8 + 0.35 * hash(i, 5, 7));
+        const long = size * (0.38 + 0.1 * hash(i, 2, 9)) * (1 - t * 0.3);
+        const [tx, ty] = [size / 2 + side * Math.sin(angle) * long, y - Math.cos(angle) * long];
+        ctx.moveTo(size / 2, y + 3);
+        ctx.quadraticCurveTo((size / 2 + tx) / 2 + side * 5, (y + ty) / 2 + 5, tx, ty);
+        ctx.quadraticCurveTo((size / 2 + tx) / 2, (y + ty) / 2 - 1, size / 2, y - 3);
+      }
+      return;
+    }
     if (needle) {
       for (let i = -7; i <= 7; i++) {
         const tip = i * 16;
@@ -151,7 +195,8 @@ export function makeLeafTexture(species: SpeciesId): THREE.DataTexture {
       ctx.quadraticCurveTo(X((x0 + x1) / 2), Y((y0 + y1) / 2 - 0.02), X(x1), Y(y1));
       ctx.stroke();
     };
-    const lobes: Point[] = species === "sycamore" ? [[0.43, 0.17], [0.46, 0.5]] : [];
+    const lobes: Point[] = species === "sycamore" ? [[0.43, 0.17], [0.46, 0.5]] : shape_ === "maple" ? [[0.3, 0.14], [0.45, 0.52]] : [];
+    const narrow = shape_ === "lance" || shape_ === "leaflet";
     vein(0, -0.2, 0, 0.98, 5, 0.75);
     for (const sx of [-1, 1]) {
       for (const [x, y] of lobes) {
@@ -161,7 +206,28 @@ export function makeLeafTexture(species: SpeciesId): THREE.DataTexture {
           vein(x * sx * t, 0.06 + (y - 0.06) * t, x * sx * (t + 0.2), 0.06 + (y - 0.06) * t - 0.06, 1.6, 0.35);
         }
       }
-      for (let i = 0; i < 7; i++) vein(0, 0.2 + i * 0.1, 0.3 * sx, 0.34 + i * 0.1, 1.8, 0.4);
+      for (let i = 0; i < (narrow ? 0 : 7); i++) vein(0, 0.2 + i * 0.1, 0.3 * sx, 0.34 + i * 0.1, 1.8, 0.4);
+    }
+  }
+  if (shape_ === "sprig") {
+    // Needles are darkest where they leave the twig.
+    const fade = ctx.createLinearGradient(size * 0.14, 0, size * 0.86, 0);
+    fade.addColorStop(0, "rgba(255,255,240,0.25)");
+    fade.addColorStop(0.5, "rgba(70,62,46,0.3)");
+    fade.addColorStop(1, "rgba(255,255,240,0.25)");
+    ctx.fillStyle = fade;
+    ctx.fillRect(0, 0, size, size);
+    // Gaps between the needles, drawn as darker strokes so that a sprig does not read as one broad leaf.
+    ctx.strokeStyle = "rgba(36,40,30,0.5)";
+    ctx.lineWidth = 2.5;
+    for (let i = 0; i < 44; i++) {
+      const y = size - 10 - (i / 44) * (size - 50);
+      const side = i % 2 ? 1 : -1;
+      const angle = 1.2 - (i / 44) * 0.7;
+      ctx.beginPath();
+      ctx.moveTo(size / 2 + side * 4, y);
+      ctx.lineTo(size / 2 + side * Math.sin(angle) * size * 0.4, y - Math.cos(angle) * size * 0.4);
+      ctx.stroke();
     }
   }
   const detail = ctx.getImageData(0, 0, size, size).data;
@@ -178,8 +244,95 @@ export function makeLeafTexture(species: SpeciesId): THREE.DataTexture {
       base[to + 3] = mask[from];
     }
   }
+  // Thin and small leaves fade into the sky before large ones do, so they gain some area in the distance.
+  return cutout(base, size, !shape_ ? 0 : needle ? 0.9 : 0.55);
+}
+
+/** Cluster of cherry flowers, in full colour. The stalks come from the bottom middle, like a leaf's. */
+export function makeBlossomTexture(): THREE.DataTexture {
+  const size = 256;
+  const [, ctx] = canvas(size);
+  ctx.clearRect(0, 0, size, size);
+  const flowers: [number, number, number, number][] = [[72, 84, 56, 0.2], [182, 74, 58, 0.9], [66, 176, 52, 1.5], [190, 170, 54, 0.5], [128, 126, 62, 1.1]];
+  ctx.strokeStyle = "rgb(120,140,70)";
+  ctx.lineWidth = 7;
+  for (const [x, y] of flowers) {
+    ctx.beginPath();
+    ctx.moveTo(size / 2, size);
+    ctx.quadraticCurveTo(size / 2, (y + size) / 2, x, y);
+    ctx.stroke();
+  }
+  for (const [x, y, r, turn] of flowers) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(turn);
+    for (let k = 0; k < 5; k++) {
+      ctx.rotate((Math.PI * 2) / 5);
+      const fill = ctx.createRadialGradient(0, 0, 4, 0, 0, r);
+      fill.addColorStop(0, "rgb(206,104,166)");
+      fill.addColorStop(0.3, "rgb(236,178,216)");
+      fill.addColorStop(0.75, "rgb(251,220,235)");
+      fill.addColorStop(1, "rgb(255,238,246)");
+      ctx.fillStyle = fill;
+      petal(ctx, r);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(206,120,150,0.5)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    ctx.fillStyle = "rgb(222,180,84)";
+    for (let k = 0; k < 9; k++) {
+      ctx.beginPath();
+      ctx.arc(Math.cos(k * 0.7) * r * (0.2 + (k % 3) * 0.06), Math.sin(k * 0.7) * r * (0.2 + (k % 3) * 0.06), 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  return fromCanvas(ctx, size, [246, 200, 222]);
+}
+
+/** One loose petal, white, for falling and lying ones. */
+export function makePetalTexture(): THREE.DataTexture {
+  const size = 64;
+  const [, ctx] = canvas(size);
+  ctx.clearRect(0, 0, size, size);
+  ctx.translate(size / 2, size - 3);
+  ctx.fillStyle = "#fff";
+  petal(ctx, size - 6);
+  ctx.fill();
+  return fromCanvas(ctx, size, [255, 255, 255]);
+}
+
+/** A petal of length `r` that points up from the origin, with a notch at its tip. */
+function petal(ctx: CanvasRenderingContext2D, r: number): void {
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.bezierCurveTo(-r * 0.3, -r * 0.2, -r * 0.5, -r * 0.8, -r * 0.14, -r);
+  ctx.lineTo(0, -r * 0.87);
+  ctx.lineTo(r * 0.14, -r);
+  ctx.bezierCurveTo(r * 0.5, -r * 0.8, r * 0.3, -r * 0.2, 0, 0);
+  ctx.closePath();
+}
+
+/** @param around colour behind the cut-out, so that no dark rim bleeds in when it is filtered */
+function fromCanvas(ctx: CanvasRenderingContext2D, size: number, around: number[]): THREE.DataTexture {
+  const from = ctx.getImageData(0, 0, size, size).data;
+  const base = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const a = ((size - 1 - y) * size + x) * 4;
+      const b = (y * size + x) * 4;
+      const t = from[a + 3] / 255;
+      for (let c = 0; c < 3; c++) base[b + c] = around[c] + (from[a + c] - around[c]) * t;
+      base[b + 3] = from[a + 3];
+    }
+  }
+  return cutout(base, size);
+}
+
+function cutout(base: Uint8Array<ArrayBuffer>, size: number, gain = 0): THREE.DataTexture {
   const texture = new THREE.DataTexture(base, size, size, THREE.RGBAFormat);
-  texture.mipmaps = coverageMips(base, size, 0.5);
+  texture.mipmaps = coverageMips(base, size, 0.5, gain);
   texture.generateMipmaps = false;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.magFilter = THREE.LinearFilter;
@@ -192,8 +345,9 @@ export function makeLeafTexture(species: SpeciesId): THREE.DataTexture {
 /**
  * Mip chain that keeps the share of texels passing the alpha test.
  * Plain averaging shrinks cut-out leaves with distance until the crown goes thin.
+ * @param gain extra area in the smallest levels, as a share
  */
-function coverageMips(base: Uint8Array, size: number, threshold: number): { data: Uint8Array; width: number; height: number }[] {
+function coverageMips(base: Uint8Array, size: number, threshold: number, gain = 0): { data: Uint8Array; width: number; height: number }[] {
   const cut = threshold * 255;
   const covered = (d: Uint8Array | Float32Array, scale: number): number => {
     let n = 0;
@@ -215,10 +369,11 @@ function coverageMips(base: Uint8Array, size: number, threshold: number): { data
       }
     }
     let lo = 0.5;
-    let hi = 4;
+    let hi = gain > 0 ? 9 : 4;
+    const wanted = Math.min(0.96, target * (1 + gain * Math.min(1, Math.max(0, (4.4 - Math.log2(s)) / 2.4))));
     for (let i = 0; i < 12; i++) {
       const mid = (lo + hi) / 2;
-      if (covered(next, mid) < target) lo = mid;
+      if (covered(next, mid) < (gain > 0 ? wanted : target)) lo = mid;
       else hi = mid;
     }
     const data = new Uint8Array(next.length);

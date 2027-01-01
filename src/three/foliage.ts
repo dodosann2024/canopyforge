@@ -3,7 +3,7 @@ import type { QualityBudget } from "../core/quality";
 import type { WindRig } from "../core/rig";
 import { Rng, hashSeed } from "../core/rng";
 import type { SwaySolver } from "../core/sway";
-import type { Shoots, SpeciesLook } from "../core/types";
+import type { Shoots, SpeciesLook, SprayLook } from "../core/types";
 
 /** One leafy shoot in metres: a short stalk along +Y with leaves facing +Z. */
 export interface SprayTemplate {
@@ -26,6 +26,46 @@ export interface FoliagePart {
 const VARIANTS = 4;
 export const PETIOLE = 0.2;
 
+/** Leaves of a shoot with a layout of its own, as angles and places along it. */
+interface Seat {
+  t: number;
+  side: number;
+  spread: number;
+  lift: number;
+  roll: number;
+  size: number;
+  wide: number;
+}
+
+function seats(rng: Rng, spray: SprayLook, leaves: number, budget: QualityBudget): Seat[] {
+  const { spread, lift } = spray;
+  if (spray.paired) {
+    // Opposite pairs at even steps. Fewer pairs are wider, so that a frond stays as dense.
+    const pairs = Math.max(2, Math.round(leaves / 2));
+    return Array.from({ length: pairs * 2 }, (_, i) => ({
+      t: (Math.floor(i / 2) + 0.5) / pairs + rng.signed() * 0.02,
+      side: i % 2 === 0 ? 1 : -1,
+      spread: rng.range(...spread),
+      lift: rng.range(...lift),
+      roll: rng.signed() * 0.12,
+      size: (0.95 + rng.next() * 0.1) / budget.leafScale,
+      wide: Math.min(2.6, 8 / pairs),
+    }));
+  }
+  return Array.from({ length: leaves }, (_, i) => {
+    const last = i === leaves - 1;
+    return {
+      t: last ? 1 : 0.08 + (0.88 * (i + rng.next() * 0.5)) / Math.max(1, leaves - 1),
+      side: i % 2 === 0 ? 1 : -1,
+      spread: last ? rng.signed() * 0.2 : rng.range(...spread),
+      lift: last ? 0 : rng.range(...lift),
+      roll: rng.signed() * 0.5,
+      size: 0.75 + rng.next() * 0.42,
+      wide: 1,
+    };
+  });
+}
+
 function sprayTemplate(seed: number, look: SpeciesLook, budget: QualityBudget): SprayTemplate {
   const rng = new Rng(hashSeed(seed, 733));
   const position: number[] = [];
@@ -35,10 +75,12 @@ function sprayTemplate(seed: number, look: SpeciesLook, budget: QualityBudget): 
   const blade: number[] = [];
   const index: number[] = [];
   const hinges: number[] = [];
-  const leaves = look.needle ? Math.max(4, Math.round(budget.leavesPerShoot * 0.7)) : budget.leavesPerShoot;
-  const length = 0.27 + leaves * 0.004;
-  const bend = rng.signed() * 0.05;
-  const stalk = (t: number): THREE.Vector3 => new THREE.Vector3(bend * t * t, length * t, 0.035 * t * t);
+  let leaves = look.needle ? Math.max(4, Math.round(budget.leavesPerShoot * 0.7)) : budget.leavesPerShoot;
+  const layout = look.spray ? seats(rng, look.spray, leaves, budget) : null;
+  if (layout) leaves = layout.length;
+  const length = look.spray?.length ?? 0.27 + leaves * 0.004;
+  const bend = look.spray?.paired ? 0 : rng.signed() * 0.05;
+  const stalk = (t: number): THREE.Vector3 => new THREE.Vector3(bend * t * t, length * t, look.spray?.paired ? 0 : 0.035 * t * t);
 
   // Stalk: a three-sided tapering tube.
   const rings = budget.foldedLeaves ? 3 : 2;
@@ -63,18 +105,19 @@ function sprayTemplate(seed: number, look: SpeciesLook, budget: QualityBudget): 
   const stalkIndices = index.length;
 
   for (let i = 0; i < leaves; i++) {
-    const last = i === leaves - 1;
-    const t = last ? 1 : 0.1 + (0.86 * (i + rng.next() * 0.5)) / Math.max(1, leaves - 1);
+    const seat = layout?.[i];
+    const last = !seat && i === leaves - 1;
+    const t = seat ? seat.t : last ? 1 : 0.1 + (0.86 * (i + rng.next() * 0.5)) / Math.max(1, leaves - 1);
     const at = stalk(t);
     const side = i % 2 === 0 ? 1 : -1;
-    const spread = last ? rng.signed() * 0.3 : side * (0.75 + rng.next() * 0.6);
+    const spread = seat ? seat.side * seat.spread : last ? rng.signed() * 0.3 : side * (0.75 + rng.next() * 0.6);
     // Leaves leave the shoot sideways, lift toward the light, and hang a little at the tip.
-    const dir = new THREE.Vector3(Math.sin(spread), Math.cos(spread), rng.range(-0.55, 0.5)).normalize();
-    const face = new THREE.Vector3(rng.signed() * 0.55, rng.signed() * 0.45, 1).normalize();
+    const dir = new THREE.Vector3(Math.sin(spread), Math.cos(spread), seat ? seat.lift : rng.range(-0.55, 0.5)).normalize();
+    const face = seat ? new THREE.Vector3(seat.roll, seat.roll * 0.6, 1).normalize() : new THREE.Vector3(rng.signed() * 0.55, rng.signed() * 0.45, 1).normalize();
     const across = new THREE.Vector3().crossVectors(dir, face).normalize();
     face.crossVectors(across, dir).normalize();
-    const size = look.leafSize * budget.leafScale * (0.72 + rng.next() * 0.5) * (last ? 1.05 : 1);
-    const half = (size / look.leafAspect) * 0.5;
+    const size = look.leafSize * budget.leafScale * (seat ? seat.size : (0.72 + rng.next() * 0.5) * (last ? 1.05 : 1));
+    const half = (size / look.leafAspect) * 0.5 * (seat?.wide ?? 1);
     const total = size / (1 - PETIOLE);
     hinges.push(at.x, at.y, at.z);
     const base = position.length / 3;
@@ -114,13 +157,16 @@ export function sprayTemplates(look: SpeciesLook, budget: QualityBudget): SprayT
  * Orientation of a shoot: +Y follows the twig, +Z turns to the open side of
  * the crown and the sky, so leaf faces catch light the way real foliage does.
  */
-export function shootFrame(shoots: Shoots, k: number, rng: Rng, out: THREE.Quaternion): THREE.Quaternion {
+export function shootFrame(shoots: Shoots, k: number, rng: Rng, out: THREE.Quaternion, spray?: SprayLook): THREE.Quaternion {
   const y = new THREE.Vector3().fromArray(shoots.direction, k * 3);
   const o = new THREE.Vector3().fromArray(shoots.outward, k * 3);
   // Side shoots fan out around the twig instead of all following it.
   const swing = new THREE.Vector3(rng.signed(), rng.signed() * 0.7, rng.signed());
-  y.addScaledVector(swing, 0.75).addScaledVector(o, 0.35).normalize();
+  const amount = spray?.swing ?? 0.75;
+  y.addScaledVector(swing, amount).addScaledVector(o, spray ? amount * 0.45 : 0.35).normalize();
   const z = new THREE.Vector3(rng.signed() * 0.35, 0.85, rng.signed() * 0.35).addScaledVector(o, 0.55);
+  // The leaflets of a frond lie in one plane with its upper side to the sky.
+  if (spray?.paired) z.set(y.x * 1e-3, 1, y.z * 1e-3);
   z.addScaledVector(y, -z.dot(y));
   if (z.lengthSq() < 1e-4) z.set(1, 0, 0).addScaledVector(y, -y.x);
   z.normalize();
@@ -151,6 +197,7 @@ export function buildFoliage(
   sizeScale: number,
   /** Only shoots born in this range of years, to split playback foliage into short-lived meshes. */
   born: [number, number] = [-Infinity, Infinity],
+  spray?: SprayLook,
 ): FoliagePart[] {
   const rng = new Rng(hashSeed(seed, 977));
   const buckets: number[][] = templates.map(() => []);
@@ -158,7 +205,7 @@ export function buildFoliage(
   const phases = new Float32Array(shoots.count);
   const q = new THREE.Quaternion();
   for (let k = 0; k < shoots.count; k++) {
-    shootFrame(shoots, k, rng, q).toArray(frames, k * 4);
+    shootFrame(shoots, k, rng, q, spray).toArray(frames, k * 4);
     phases[k] = rng.next();
     const v = rng.int(templates.length);
     if (shoots.birth[k] >= born[0] && shoots.birth[k] < born[1]) buckets[v].push(k);

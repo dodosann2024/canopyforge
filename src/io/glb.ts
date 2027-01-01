@@ -5,7 +5,7 @@ import { buildWindRig } from "../core/rig";
 import { SPECIES } from "../core/species";
 import type { GrowResult } from "../core/types";
 import { buildFoliage, sprayTemplates } from "../three/foliage";
-import { loadBarkTextures, makeLeafTexture, type BarkTextures } from "../three/textures";
+import { speciesBark, makeLeafTexture, type BarkTextures } from "../three/textures";
 import { buildWood, woodLight } from "../three/wood";
 
 /** Static copy of the tree at rest: textured wood plus instanced leafy shoots. */
@@ -32,7 +32,7 @@ export function buildExportScene(result: GrowResult, bark: BarkTextures): THREE.
     side: THREE.DoubleSide,
     roughness: 0.6,
   });
-  const parts = buildFoliage(result.shoots, result.skeleton.position, rig, sprayTemplates(look, budget), material, material, result.params.seed, 1);
+  const parts = buildFoliage(result.shoots, result.skeleton.position, rig, sprayTemplates(look, budget), material, material, result.params.seed, 1, undefined, look.spray);
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const p = new THREE.Vector3();
@@ -54,7 +54,7 @@ export function buildExportScene(result: GrowResult, bark: BarkTextures): THREE.
 }
 
 export async function exportGlb(result: GrowResult): Promise<ArrayBuffer> {
-  const bark = loadBarkTextures();
+  const bark = speciesBark(result.params.species);
   await bark.ready;
   const scene = buildExportScene(result, bark);
   const data = await new GLTFExporter().parseAsync(scene, { binary: true });

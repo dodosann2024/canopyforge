@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { QualityBudget } from "../core/quality";
 import type { WindRig } from "../core/rig";
 import { Rng, hashSeed } from "../core/rng";
+import { SPECIES } from "../core/species";
 import type { GrowResult } from "../core/types";
 
 const TAU = Math.PI * 2;
@@ -86,7 +87,8 @@ export class WoodBuffer {
 export class RootFlare {
   readonly roots: { angle: number; strength: number }[] = [];
 
-  constructor(rng: Rng) {
+  /** @param strength 1 for a full foot, 0 for a plain cylinder */
+  constructor(rng: Rng, private readonly strength = 1) {
     const count = 7 + rng.int(3);
     const start = rng.range(0, TAU);
     for (let i = 0; i < count; i++) {
@@ -104,7 +106,7 @@ export class RootFlare {
     const h = Math.max(0, height);
     const foot = Math.exp(-h / 0.3) * 1.0 + Math.exp(-h / 1.1) * 0.34;
     const flute = 0.035 * Math.sin(angle * 5 + 1.1) + 0.022 * Math.sin(angle * 9 + h * 0.9);
-    return 1 + foot * (0.3 + lobe * 0.95) + flute * Math.exp(-h / 5);
+    return 1 + foot * (0.3 + lobe * 0.95) * this.strength + flute * Math.exp(-h / 5) * this.strength;
   }
 }
 
@@ -154,7 +156,8 @@ export function buildWood(result: GrowResult, rig: WindRig, budget: QualityBudge
   const s = result.skeleton;
   const out = new WoodBuffer();
   const rng = new Rng(hashSeed(result.params.seed, 301));
-  const flare = new RootFlare(rng);
+  const strength = SPECIES[result.params.species].habit?.roots ?? 1;
+  const flare = new RootFlare(rng, strength);
   const use = past ? pastNodes(result) : null;
 
   const thin: number[] = [];
@@ -167,7 +170,7 @@ export function buildWood(result: GrowResult, rig: WindRig, budget: QualityBudge
     if (s.radius[i] < SHADOW_TWIG) thin.push(i);
     else axis(i);
   }
-  if (!past) surfaceRoots(out, result, flare, budget, rng);
+  if (!past && strength > 0) surfaceRoots(out, result.skeleton.radius[0] * (0.4 + 0.6 * strength), flare, budget, rng);
   const shadowIndices = out.index.length;
   thin.forEach(axis);
   const geometry = out.build();
@@ -332,8 +335,7 @@ function flareNormals(out: WoodBuffer, rows: { base: number; segs: number }[]): 
 }
 
 /** Roots that leave the flare, run along the surface and sink into the ground. */
-function surfaceRoots(out: WoodBuffer, result: GrowResult, flare: RootFlare, budget: QualityBudget, rng: Rng): void {
-  const trunk = result.skeleton.radius[0];
+function surfaceRoots(out: WoodBuffer, trunk: number, flare: RootFlare, budget: QualityBudget, rng: Rng): void {
   if (trunk < 0.05) return;
   const joint: Ring = { x: 0, y: 0, z: 0, radius: 0, joint: 0, twig: 0, birth: 0, fx: 0, fy: 0, fz: 0, from: 0, death: NEVER, light: 0.55 };
   const segs = Math.max(6, budget.radial[2]);

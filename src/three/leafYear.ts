@@ -2,19 +2,23 @@ import * as THREE from "three";
 import { LeafFlight, type LooseLeaf } from "../core/flight";
 import type { EffectBudget } from "../core/quality";
 import { Rng, hashSeed } from "../core/rng";
-import { AUTUMN_LEAN, BARE_FROM, LEAF_YEAR, foliageShare, isEvergreen, leafColour, leafDropTime, leafStage, leafTraits, wrapYear, type Rgb } from "../core/season";
+import { BARE_FROM, BLOSSOM, LEAF_YEAR, autumnLean, autumnPalette, foliageShare, isEvergreen, leafColour, leafDropTime, leafStage, leafTraits, wrapYear, type AutumnPalette, type Rgb } from "../core/season";
+import { SPECIES } from "../core/species";
 import type { SwaySolver } from "../core/sway";
 import type { SpeciesId } from "../core/types";
 import type { WeatherState } from "../core/weather";
 import { leafHinge, type FoliagePart } from "./foliage";
 import { LooseLeaves } from "./looseLeaves";
 import type { VelocityUniforms } from "./shaders";
+import { makePetalTexture } from "./textures";
 
 /** A change of time larger than this in one step is a jump: nothing is seen falling. */
 const JUMP = 0.02;
 /** How far a long storm can run ahead of the calendar, in years. */
 const MAX_LEAD = 0.085;
 const BUCKETS = 1 << 16;
+/** Length of a loose petal in metres. A little larger than life, or it could not be seen. */
+const PETAL = 0.026;
 
 const smooth = (a: number, b: number, v: number): number => {
   const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
@@ -53,14 +57,27 @@ export class LeafYear {
   private lead = 0;
   private windfall = 0;
   private from = 0.5;
+  private readonly lean: number;
+  private readonly palette: AutumnPalette;
+  /** Petals of a tree that blossoms. */
+  private readonly petals: { flight: LeafFlight; loose: LooseLeaves; map: THREE.Texture } | null = null;
 
   constructor(source: LeafYearSource) {
     this.source = source;
     this.evergreen = isEvergreen(source.species);
+    this.lean = autumnLean(source.species);
+    this.palette = autumnPalette(source.species);
     this.rng = new Rng(hashSeed(source.seed, 8431));
     const limits = { air: source.budget.airLeaves, ground: source.budget.groundLeaves };
     this.flight = new LeafFlight({ ...limits, seed: source.seed });
     this.loose = new LooseLeaves(this.flight, limits, source.map, source.view);
+    if (SPECIES[source.species].blossom) {
+      const flight = new LeafFlight({ ...limits, seed: source.seed + 1 });
+      const map = makePetalTexture();
+      this.petals = { flight, map, loose: new LooseLeaves(flight, limits, map, source.view) };
+      this.petals.loose.object.name = "LoosePetals";
+      this.loose.object.add(this.petals.loose.object);
+    }
     let total = 0;
     for (const part of source.foliage) {
       this.starts.push(total);
@@ -75,7 +92,7 @@ export class LeafYear {
   /** Share of the crown's full leaf area that is on the tree. */
   get share(): number {
     if (this.evergreen) return 1;
-    return this.time < 0.5 ? foliageShare(this.time) : 1 - this.dropped / this.total;
+    return this.time < 0.5 ? foliageShare(this.time, false, this.petals !== null) : 1 - this.dropped / this.total;
   }
 
   /** Neither leaves nor visible buds are left to draw. */
@@ -120,11 +137,50 @@ export class LeafYear {
     }
     const hold = Math.min(1, (weather?.wet ?? 0) * 0.55 + (weather?.snowCover ?? 0) * 2);
     flight.step(dt, wx, wz, speed, hold);
+    if (this.petals) this.stepPetals(jumped ? Infinity : dt, wx, wz, speed, hold, weather, falling);
     this.loose.object.visible = falling;
     this.loose.sync(time < 0.5 ? smooth(-0.05, 0.12, time) : smooth(0.88, 1.03, time), weather);
   }
 
+  /** Flowers come apart into petals. They drift down for two weeks and lie like snow until they wither. */
+  private stepPetals(dt: number, wx: number, wz: number, speed: number, hold: number, weather: WeatherState | null, falling: boolean): void {
+    const { flight, loose } = this.petals!;
+    const { time, rng, total } = this;
+    const last = BLOSSOM.fall + BLOSSOM.fallSpread;
+    const fallen = smooth(BLOSSOM.fall - 0.008, last, time);
+    if (falling && dt !== Infinity && time > BLOSSOM.open + BLOSSOM.openSpread && time < last + 0.004) {
+      const rate = (0.05 + Math.sin(Math.PI * fallen) * 0.3) * (1 + Math.min(1.5, speed / 7));
+      const count = Math.floor(flight.room * dt * rate + rng.next());
+      for (let n = 0; n < count; n++) flight.release(this.petal(), wx * speed * 0.15, -0.05, wz * speed * 0.15);
+    }
+    const full = this.source.budget.groundLeaves * 0.95;
+    const goal = falling && total > 0 ? Math.round(full * fallen * (1 - smooth(last + 0.02, last + 0.1, time))) : 0;
+    const lying = flight.settled + flight.airborne;
+    if (lying < goal) {
+      const count = Math.min(goal - lying, Math.ceil(full * dt * 0.1));
+      for (let n = 0; n < count; n++) {
+        const petal = this.petal();
+        const drift = petal.y * (0.12 + 0.1 * speed * rng.next());
+        petal.x += wx * drift + rng.signed() * petal.y * 0.3;
+        petal.z += wz * drift + rng.signed() * petal.y * 0.3;
+        flight.lay(petal);
+      }
+    } else if (flight.settled > goal && (time > last || dt === Infinity)) flight.decay(Math.min(flight.settled - goal, Math.ceil(full * dt * 0.2)));
+    flight.step(dt === Infinity ? 0 : dt, wx, wz, speed, hold);
+    loose.sync(smooth(last, last + 0.1, time) * 0.7, weather);
+  }
+
+  private petal(): LooseLeaf {
+    const { source, rng } = this;
+    const { part, shoot, leaf } = this.traits(rng.int(this.total));
+    const [x, y, z] = leafHinge(part, shoot, leaf, source.sway);
+    const pale = rng.next();
+    return { x, y, z, size: PETAL * rng.range(0.8, 1.25), curl: 0.1 + rng.next() * 0.35, colour: [0.86, 0.5 + pale * 0.22, 0.58 + pale * 0.2] };
+  }
+
   dispose(): void {
+    this.petals?.loose.dispose();
+    this.petals?.map.dispose();
     this.loose.dispose();
   }
 
@@ -212,7 +268,7 @@ export class LeafYear {
     const { part, shoot, leaf, traits } = this.traits(id);
     const [x, y, z] = leafHinge(part, shoot, leaf, source.sway);
     const stage = leafStage(this.time < 0.5 ? 0.95 : this.time, traits);
-    const colour = leafColour(stage, traits, source.green, AUTUMN_LEAN[source.species]);
+    const colour = leafColour(stage, traits, source.green, this.lean, this.palette);
     const size = source.leafLength * part.mesh.geometry.attributes.iPlace.getW(shoot) * (1 - stage.dry * 0.12);
     return { x, y, z, size, curl: Math.min(1, 0.12 + rng.next() * 0.22 + stage.dry * (0.3 + 0.35 * traits.late)), colour };
   }
