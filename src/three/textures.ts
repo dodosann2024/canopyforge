@@ -138,16 +138,17 @@ export function makeLeafTexture(species: SpeciesId): THREE.DataTexture {
       ctx.moveTo(size / 2 - 3, size);
       ctx.lineTo(size / 2 + 3, size);
       ctx.lineTo(size / 2, 20);
-      for (let i = 0; i < 76; i++) {
-        const t = (i + hash(i, 1, 3) * 0.8) / 76;
-        const y = size - 4 - t * (size - 50);
+      for (let i = 0; i < 88; i++) {
+        const t = (i + hash(i, 1, 3) * 0.8) / 88;
+        const y = size - 4 - t * (size - 40);
         const side = i % 2 ? 1 : -1;
-        const angle = (1.3 - t * 0.75) * (0.8 + 0.35 * hash(i, 5, 7));
-        const long = size * (0.38 + 0.1 * hash(i, 2, 9)) * (1 - t * 0.3);
-        const [tx, ty] = [size / 2 + side * Math.sin(angle) * long, y - Math.cos(angle) * long];
-        ctx.moveTo(size / 2, y + 3);
-        ctx.quadraticCurveTo((size / 2 + tx) / 2 + side * 5, (y + ty) / 2 + 5, tx, ty);
-        ctx.quadraticCurveTo((size / 2 + tx) / 2, (y + ty) / 2 - 1, size / 2, y - 3);
+        const across = size * (0.4 + 0.09 * hash(i, 2, 9)) * (1 - Math.max(0, t - 0.8) * 2.4);
+        // The picture is squeezed sideways on the tree, so needles lie flatter here than they look there.
+        const along = across * (0.1 + 0.16 * hash(i, 5, 7) + 0.5 * t ** 6);
+        const [tx, ty] = [size / 2 + side * across, y - along];
+        ctx.moveTo(size / 2, y + 2.2);
+        ctx.quadraticCurveTo((size / 2 + tx) / 2, (y + ty) / 2 + 3.4, tx, ty);
+        ctx.quadraticCurveTo((size / 2 + tx) / 2, (y + ty) / 2 - 0.4, size / 2, y - 2.2);
       }
       return;
     }
@@ -218,15 +219,14 @@ export function makeLeafTexture(species: SpeciesId): THREE.DataTexture {
     ctx.fillStyle = fade;
     ctx.fillRect(0, 0, size, size);
     // Gaps between the needles, drawn as darker strokes so that a sprig does not read as one broad leaf.
-    ctx.strokeStyle = "rgba(36,40,30,0.5)";
-    ctx.lineWidth = 2.5;
-    for (let i = 0; i < 44; i++) {
-      const y = size - 10 - (i / 44) * (size - 50);
+    ctx.strokeStyle = "rgba(36,40,30,0.42)";
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 40; i++) {
+      const y = size - 8 - (i / 40) * (size - 44);
       const side = i % 2 ? 1 : -1;
-      const angle = 1.2 - (i / 44) * 0.7;
       ctx.beginPath();
       ctx.moveTo(size / 2 + side * 4, y);
-      ctx.lineTo(size / 2 + side * Math.sin(angle) * size * 0.4, y - Math.cos(angle) * size * 0.4);
+      ctx.lineTo(size / 2 + side * size * 0.45, y - size * 0.08);
       ctx.stroke();
     }
   }

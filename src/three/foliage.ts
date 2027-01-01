@@ -75,7 +75,8 @@ function sprayTemplate(seed: number, look: SpeciesLook, budget: QualityBudget): 
   const blade: number[] = [];
   const index: number[] = [];
   const hinges: number[] = [];
-  let leaves = look.needle ? Math.max(4, Math.round(budget.leavesPerShoot * 0.7)) : budget.leavesPerShoot;
+  // Needles of the original pine are fans, those of a spray are slender sprigs.
+  let leaves = look.needle ? Math.max(4, Math.round(budget.leavesPerShoot * (look.spray ? 1.2 : 0.7))) : budget.leavesPerShoot;
   const layout = look.spray ? seats(rng, look.spray, leaves, budget) : null;
   if (layout) leaves = layout.length;
   const length = look.spray?.length ?? 0.27 + leaves * 0.004;

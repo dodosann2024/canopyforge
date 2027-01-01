@@ -227,13 +227,13 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
       bark: [0.74, 0.6, 0.52],
       leaf: [0.052, 0.108, 0.05],
       leafThrough: [0.06, 0.11, 0.032],
-      leafSize: 0.175,
-      leafAspect: 2.1,
-      sail: 0.45,
+      leafSize: 0.185,
+      leafAspect: 3.7,
+      sail: 0.7,
       needle: true,
       shape: "sprig",
       twig: [0.095, 0.06, 0.036],
-      spray: { swing: 0.25, spread: [0.35, 1.0], lift: [-0.25, 0.3], length: 0.2 },
+      spray: { swing: 0.25, spread: [0.4, 1.05], lift: [-0.2, 0.25], length: 0.2 },
     },
     habit: {
       form: {
