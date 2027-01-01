@@ -31,5 +31,8 @@
   {"name":"species-oak","species":"oak","env":"outdoor","ruler":false,"grid":false,"quality":"high","blur":false,"width":720,"height":800,"wind":3,"warm":1},
   {"name":"species-pine","species":"pine","env":"outdoor","ruler":false,"grid":false,"quality":"high","blur":false,"width":720,"height":800,"wind":3,"warm":1},
   {"name":"species-birch","species":"birch","env":"outdoor","ruler":false,"grid":false,"quality":"high","blur":false,"width":720,"height":800,"wind":3,"warm":1},
-  {"name":"species-willow","species":"willow","env":"outdoor","ruler":false,"grid":false,"quality":"high","blur":false,"width":720,"height":800,"wind":3,"warm":1}
+  {"name":"species-willow","species":"willow","env":"outdoor","ruler":false,"grid":false,"quality":"high","blur":false,"width":720,"height":800,"wind":3,"warm":1},
+  {"name":"species-grandSakura","species":"grandSakura","env":"outdoor","ruler":false,"grid":false,"quality":"high","blur":false,"width":1206,"height":800,"wind":3,"warm":1,"year":0.28},
+  {"name":"species-ancientSakura","species":"ancientSakura","env":"outdoor","ruler":false,"grid":false,"quality":"high","blur":false,"width":1206,"height":800,"wind":3,"warm":1,"year":0.28},
+  {"name":"species-worldTree","species":"worldTree","env":"outdoor","ruler":false,"grid":false,"quality":"high","blur":false,"width":1206,"height":800,"wind":3,"warm":1}
 ]
