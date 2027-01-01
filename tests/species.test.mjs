@@ -52,10 +52,10 @@ test("the first five species keep their shape from one version to the next", () 
   // The sycamore is as in the first release. The others have had fuller, more even crowns since 0.2.0.
   const before = {
     sycamore: ["2a47eec0c6dd29b3", "d4d99e8472867204"],
-    oak: ["5566ec2be7947512", "039c2744970a4dfa"],
+    oak: ["a45b5db7c066fa5c", "039c2744970a4dfa"],
     pine: ["321f21cd7117de06", "e6700b3ab4b1e03c"],
-    birch: ["990c95f5e401c31d", "4997f64cad792fb5"],
-    willow: ["d594b313b634e6fa", "0d993042e13e9b68"],
+    birch: ["67a0f1244a548539", "4997f64cad792fb5"],
+    willow: ["1d9e56f901ca6d18", "0d993042e13e9b68"],
   };
   for (const [id, [old, young]] of Object.entries(before)) {
     const base = core.defaultParams(id);

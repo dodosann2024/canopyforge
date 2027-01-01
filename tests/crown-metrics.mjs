@@ -146,6 +146,7 @@ export function foliageRadius(look) {
  * shift: distance of the crown from the trunk seen from above, in crown radii.
  * sector: smallest twelfth of the crown seen from above, relative to the mean.
  * around: fewest shoots in an eighth of the compass, relative to the mean.
+ * spike: reach of the longest limb, as the farthest of 24 directions relative to the mean.
  */
 export function crownMetrics(result, radius) {
   const { position } = result.skeleton;
@@ -157,6 +158,9 @@ export function crownMetrics(result, radius) {
   const top = view(shoots.map(([x, , z]) => [x, z]), radius, true);
   const around = new Float64Array(8);
   for (const [x, , z] of shoots) around[Math.min(7, Math.floor(((Math.atan2(z, x) + Math.PI) / (2 * Math.PI)) * 8))]++;
+  const reach = Array.from({ length: 24 }, () => []);
+  for (const [x, , z] of shoots) reach[Math.min(23, Math.floor(((Math.atan2(z, x) + Math.PI) / (2 * Math.PI)) * 24))].push(Math.hypot(x, z));
+  const far = reach.map((r) => r.sort((a, b) => a - b)[Math.floor(0.98 * (r.length - 1))] ?? 0);
   return {
     hole: Math.max(front.hole, side.hole, top.hole),
     bald: Math.min(front.bald, side.bald, top.bald),
@@ -164,5 +168,6 @@ export function crownMetrics(result, radius) {
     shift: top.shift,
     sector: top.sector,
     around: (Math.min(...around) * 8) / shoots.length,
+    spike: (Math.max(...far) * far.length) / far.reduce((a, b) => a + b),
   };
 }

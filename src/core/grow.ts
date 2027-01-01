@@ -31,9 +31,11 @@ const BROWSE_LINE = 3.2;
 const SAG = 0.02;
 /** Years a shoot stays leafy in the finished crown; a little longer than while growing, for a fuller look. */
 const CROWN_YEARS = 4;
-/** Directions and height bands in which the sides of an even crown are compared. */
+/** Directions and height bands in which the sides of an even crown are compared. A young crown has too few shoots for fine bands. */
 const SIDES = 8;
-const BANDS = 3;
+const BANDS = 7;
+const YOUNG_BANDS = 3;
+const FINE_BANDS_FROM = 12;
 /** Buds on the trunk and its limbs stay awake where a part of the crown needs this much more. */
 const WAKE = 1.3;
 /** How firmly the leader of an even crown returns above its foot. */
@@ -85,6 +87,7 @@ export function growTree(params: TreeParams, onYear?: (year: number, age: number
   let bandHeight = 1;
   /** Mean distance of the foliage from the trunk, in metres. */
   let meanReach = 0;
+  let bands = YOUNG_BANDS;
 
   let browseLine = -0.8;
   let gather = new Float32Array(0);
@@ -280,9 +283,11 @@ export function growTree(params: TreeParams, onYear?: (year: number, age: number
    */
   function findNeed(n0: number, year: number): void {
     const load = new Float64Array(SIDES * BANDS);
+    const reach = new Float64Array(SIDES * BANDS);
     const all = new Float64Array(SIDES);
     bandFrom = clearStem(year);
-    bandHeight = Math.max(0.5, (heights[year - 1] - bandFrom) / BANDS);
+    bands = year > FINE_BANDS_FROM ? BANDS : YOUNG_BANDS;
+    bandHeight = Math.max(0.5, (heights[year - 1] - bandFrom) / bands);
     let far = 0;
     let shootCount = 0;
     for (let i = 1; i < n0; i++) {
@@ -296,12 +301,13 @@ export function growTree(params: TreeParams, onYear?: (year: number, age: number
       const band = bandOf(i);
       between(Math.atan2(z, x), (side, share) => {
         load[band * SIDES + side] += share * weight;
+        reach[band * SIDES + side] += share * weight * weight;
         all[side] += share * weight;
       });
     }
     meanReach = far / Math.max(1, shootCount);
     const wish = (row: Float64Array, side: number): number => Math.pow((row.reduce((sum, l) => sum + l, 0) / SIDES + 0.5) / (row[side] + 0.5), evenness);
-    for (let b = 0; b < BANDS; b++) {
+    for (let b = 0; b < bands; b++) {
       const row = load.subarray(b * SIDES, (b + 1) * SIDES);
       let total = 0;
       let given = 0;
@@ -314,10 +320,17 @@ export function growTree(params: TreeParams, onYear?: (year: number, age: number
       // What the full sides give away goes to the thin ones. The crown as a whole loses nothing.
       if (given > 0) for (let side = 0; side < SIDES; side++) need[b * SIDES + side] *= total / given;
     }
+    if (year <= FINE_BANDS_FROM) return;
+    // Between limbs that reach far above and below, the crown would keep a waist.
+    for (let i = 0; i < reach.length; i++) reach[i] /= Math.max(1e-6, load[i]);
+    for (let i = SIDES; i < reach.length - SIDES; i++) {
+      const notch = Math.min(reach[i - SIDES], reach[i + SIDES]) / Math.max(0.3, reach[i]);
+      need[i] *= Math.min(2, Math.max(1, notch)) ** 2;
+    }
   }
 
   function bandOf(i: number): number {
-    return Math.min(BANDS - 1, Math.max(0, Math.floor((nodes.pos[i * 3 + 1] - bandFrom) / bandHeight)));
+    return Math.min(bands - 1, Math.max(0, Math.floor((nodes.pos[i * 3 + 1] - bandFrom) / bandHeight)));
   }
 
   function needAt(i: number): number {
@@ -331,8 +344,11 @@ export function growTree(params: TreeParams, onYear?: (year: number, age: number
   }
 
   function growTip(i: number, v: number, light: number, year: number): void {
-    // A limb that already stands out fills its side with side shoots, not by growing longer still.
-    if (nodes.order[i] > 0) v *= year > YOUNG && Math.hypot(nodes.pos[i * 3], nodes.pos[i * 3 + 2]) > FAR * meanReach ? Math.min(1, needAt(i)) : needAt(i);
+    if (nodes.order[i] > 0) {
+      // A limb that stands out of the crown slows down, and fills its side with side shoots instead.
+      const out = year > YOUNG ? Math.hypot(nodes.pos[i * 3], nodes.pos[i * 3 + 2]) / (FAR * meanReach) : 0;
+      v *= evenness > 0 && out > 1 ? Math.min(1, needAt(i)) / (out * out) : needAt(i);
+    }
     const steps = Math.min(p.growNodes + (nodes.order[i] === 0 ? 1 : 0), Math.floor(v + rng.next() * 0.6));
     if (steps < 1) return;
     const dir = [nodes.dir[i * 3], nodes.dir[i * 3 + 1], nodes.dir[i * 3 + 2]];

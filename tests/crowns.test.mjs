@@ -21,12 +21,14 @@ const AGES = {
 };
 const SEEDS = [1, 2, 3, 4, 5, 6];
 
-const MOST = { hole: 0.16, lean: 0.18, shift: 0.14 };
+const MOST = { hole: 0.16, lean: 0.18, shift: 0.14, spike: 1.6 };
 const LEAST = { bald: 0.35, sector: 0.45, around: 0.35 };
 /** A young tree has a handful of limbs, so one of them weighs more. */
-const MOST_YOUNG = { ...MOST, lean: 0.28, shift: 0.22 };
+const MOST_YOUNG = { ...MOST, lean: 0.28, shift: 0.22, spike: 2 };
 /** The sycamore keeps the shapes of the first release, and a few of its seeds lean more. */
-const MOST_SYCAMORE = { ...MOST, lean: 0.27, shift: 0.28 };
+const MOST_SYCAMORE = { ...MOST, lean: 0.27, shift: 0.28, spike: 1.7 };
+/** The trunk of a palm leans, so its fronds reach farther from the foot on one side. */
+const MOST_PALM = { ...MOST, spike: 1.8 };
 const LEAST_SYCAMORE = { bald: 0.35, sector: 0.33, around: 0.27 };
 
 let server;
@@ -43,7 +45,7 @@ for (const [species, ages] of Object.entries(AGES)) {
   test(`${species}: no seed has a hole in its crown or a missing side`, () => {
     const radius = foliageRadius(core.SPECIES[species].look);
     for (const age of ages) {
-      const most = species === "sycamore" ? MOST_SYCAMORE : age === ages[0] ? MOST_YOUNG : MOST;
+      const most = species === "sycamore" ? MOST_SYCAMORE : species === "palm" ? MOST_PALM : age === ages[0] ? MOST_YOUNG : MOST;
       const least = species === "sycamore" ? LEAST_SYCAMORE : LEAST;
       for (const seed of SEEDS) {
         const found = crownMetrics(core.growTree({ ...core.defaultParams(species), age, seed }), radius);
