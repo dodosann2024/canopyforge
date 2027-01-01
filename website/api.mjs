@@ -18,17 +18,17 @@ export const PAGES = {
   },
   forest: {
     title: ["Forest", "森林 Forest"],
-    lead: ["Many trees at once. A few are grown, and each is drawn many times.", "大量树木：只生长少数几棵，再把每棵绘制很多次。"],
+    lead: ["Many trees at once. A few are grown, and each is drawn many times.", "大量树木：只生成少数几棵，再把每棵重复绘制多次。"],
     names: ["createForest", "ForestOptions", "ForestPlan", "ScatterOptions", "ForestArea", "ForestSpecies", "ForestPlacement", "Forest", "ForestStats", "forestTrees", "ForestTree", "scatterForest", "ForestLayout", "FOREST_BUDGET", "ForestBudget"],
   },
   weather: {
     title: ["Weather", "天气 Weather"],
-    lead: ["Rain, puddles and snow for a scene with trees.", "为含有树木的场景添加雨、积水和雪。"],
+    lead: ["Rain, puddles and snow for a scene with trees.", "为含有树木的场景添加雨、水洼和雪。"],
     names: ["createWeather", "WeatherSceneOptions", "WeatherOptions", "Weather", "WeatherState", "WeatherLight", "WeatherSubject", "Shelter", "WeatherModel", "CALM_WEATHER", "seasonWeather", "seasonTemperature", "yearDate"],
   },
   interaction: {
     title: ["Wind and contact", "风与接触"],
-    lead: ["One wind for a whole scene, and bodies that push leaves and branches aside. Both work with `Tree` and `Forest`.", "供整个场景共用的风，以及拨开枝叶的物体。两者都适用于 `Tree` 和 `Forest`。"],
+    lead: ["One wind for a whole scene, and bodies that push leaves and branches aside. Both work with `Tree` and `Forest`.", "供整个场景共用的风场，以及拨开枝叶的物体。两者都适用于 `Tree` 和 `Forest`。"],
     names: ["createWind", "WindOptions", "Wind", "GustOptions", "WindSample", "windShader", "WindShader", "Collider", "SphereCollider", "CapsuleCollider", "Place"],
   },
   export: {
@@ -42,8 +42,8 @@ export const PAGES = {
     names: ["growTree", "TreeParams", "SpeciesId", "defaultParams", "applySpecies", "cloneParams", "paramApplies", "clampParam", "PARAM_LIMITS", "GROWTH_KEYS", "SPECIES_IDS", "SPECIES", "SpeciesDef", "SpeciesLook", "SprayLook", "LeafForm", "GrowResult", "Skeleton", "Shoots", "Bounds", "sampleGrowth", "GrowthSample", "Quality", "QUALITY_BUDGET", "QualityBudget", "EFFECT_BUDGET", "EffectBudget"],
   },
   simulation: {
-    title: ["Simulation parts", "模拟组件"],
-    lead: ["The parts that `Tree` and `Forest` are made of, for renderers and tools of your own. Most projects do not need them.", "`Tree` 和 `Forest` 内部使用的组件，供自行编写渲染器或工具时使用。大多数项目用不到。"],
+    title: ["Simulation parts", "模拟模块"],
+    lead: ["The parts that `Tree` and `Forest` are made of, for renderers and tools of your own. Most projects do not need them.", "`Tree` 和 `Forest` 内部使用的模块，供自行编写渲染器或工具时使用。大多数项目用不到。"],
     names: ["WindClip", "WindKeyframe", "defaultWindClip", "cloneWind", "windSpeedAt", "sampleWindCurve", "nextGustId", "buildWindRig", "WindRig", "SwaySolver", "BranchCover", "SnowSlide", "LeafTraits", "LeafStage", "leafTraits", "leafStage", "leafDropTime", "foliageShare", "isEvergreen", "autumnPalette", "leafColour", "foliageColor", "foliageRetention", "detachChance", "LeafFallOptions", "LeafFallState", "FallingLeaf", "createLeafFall", "spawnFallingLeaf", "stepLeafFall", "LeafFlight", "FlightOptions", "LooseLeaf"],
   },
   react: {

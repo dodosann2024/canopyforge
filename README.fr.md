@@ -16,10 +16,10 @@ CanopyForge est une bibliothèque JavaScript sous licence MIT. Elle simule la cr
 
 - **Croissance.** Les bourgeons se disputent la lumière, les branches trop ombragées dépérissent et le bois s’épaissit chaque année. Une même graine et les mêmes paramètres donnent toujours le même arbre. Des préréglages sont fournis pour 13 espèces, du chêne et de l’érable au cerisier, au palmier, à l’épicéa et aux arbustes.
 - **Vent.** Le tronc, les charpentières et les branches oscillent sur des ressorts, les rameaux se courbent en arc et chaque feuille tremble autour de son pétiole. Réglez un vent constant ou jouez une suite de rafales sur une ligne de temps.
-- **Saisons et cycle de vie des feuilles.** Chaque feuille suit son propre calendrier : elle bourgeonne, se déploie, grandit, vire au jaune, à l’orange ou au rouge, sèche puis tombe. Figez n’importe quel moment de l’année ou laissez l’année défiler. Les pins restent verts.
+- **Saisons et cycle de vie des feuilles.** Chaque feuille suit son propre calendrier : elle bourgeonne, se déploie, grandit, vire au jaune, à l’orange ou au rouge, sèche puis tombe. Figez n’importe quel moment de l’année ou laissez l’année défiler. Les espèces à feuillage persistant restent vertes.
 - **Chute des feuilles.** Les feuilles se détachent de l’endroit où elles poussaient, tourbillonnent, dérivent avec le vent et se posent au sol. Les fortes rafales les font tomber plus tôt.
 - **Neige.** Les flocons dérivent avec le vent. La neige s’accumule sur les branches et les fait ployer jusqu’à ce qu’une rafale la décroche. Au sol, elle forme une couche d’une réelle épaisseur, puis fond lentement.
-- **Pluie et flaques.** De la bruine au déluge, la pluie assombrit l’écorce, les feuilles et la terre. Les flaques se forment dans les creux, reflètent l’arbre et le ciel, se rident sous les gouttes, puis s’assèchent.
+- **Pluie et flaques.** De la bruine à la pluie battante, l’eau assombrit l’écorce, les feuilles et la terre. Les flaques se forment dans les creux, reflètent l’arbre et le ciel, se rident sous les gouttes, puis s’assèchent.
 - **Forêts.** Des centaines d’arbres dans une même scène, dessinés à partir de quelques arbres simulés. Les arbres proches sont des maillages à plusieurs niveaux de détail, les plus lointains de simples images, et le vent, les saisons et la météo agissent sur tous.
 - **Interaction avec le jeu.** Personnages, balles, toute sphère ou capsule en mouvement écarte les branches et les feuilles, puis l’arbre revient en place. Un même vent peut animer les arbres, l’herbe, les particules et la physique.
 - **Export GLB animé.** Enregistrez un arbre pour Unity, Godot ou Blender avec ses os, une boucle de vent, sa croissance et les quatre saisons.
@@ -67,6 +67,8 @@ npm install github:dodosann2024/canopyforge three
 ```
 
 `three` est une dépendance homologue (*peer dependency*), en version 0.160 ou ultérieure ; le développement utilise la version 0.188. Le paquet est fourni uniquement au format ESM, avec ses déclarations TypeScript.
+
+Cette page décrit la version 0.2.0. Si le badge en haut de page affiche encore une version plus ancienne, installez la bibliothèque depuis GitHub. Le [journal des modifications](CHANGELOG.md) (en anglais) indique ce que chaque version a apporté.
 
 ## Démarrage rapide
 
@@ -144,7 +146,7 @@ Treize préréglages fonctionnent aussi bien dans `createTree` que dans `createF
 ```js
 const cherry = createTree({ species: "cherry", quality: "medium" });
 scene.add(cherry.object);
-cherry.setYear(0.28); // en pleine floraison, vers le 12 avril
+cherry.setYear(0.28); // en pleine floraison, vers le 13 avril
 ```
 
 | `species` | Arbre | À quoi s’attendre |
@@ -153,13 +155,13 @@ cherry.setYear(0.28); // en pleine floraison, vers le 12 avril
 | `"maple"` | Érable | Couronne large et dense. Oranges et rouges vifs en octobre, avec `setYear(0.79)`. |
 | `"silverBirch"` | Bouleau verruqueux | Élancé, avec une écorce blanche et de fins rameaux. Jaune en automne. |
 | `"weepingWillow"` | Saule pleureur | De longs rameaux qui pendent presque jusqu’au sol et se balancent au vent. |
-| `"spruce"` | Épicéa | Conifère à couronne conique jusqu’au sol. Persistant. |
-| `"palm"` | Palmier | Un seul tronc nu coiffé de grandes palmes. Persistant. |
-| `"shrub"` | Arbuste | Buisson lâche d’environ 2 m de haut. Perd ses feuilles en hiver. |
-| `"boxwood"` | Buis | Buisson bas et dense d’environ 1 m de haut. Persistant. |
-| `"sycamore"`, `"oak"`, `"pine"`, `"birch"`, `"willow"` | Platane, chêne, pin, bouleau, saule | Les cinq préréglages d’origine, inchangés. Ce pin a une couronne en parasol, et ce bouleau et ce saule ont une couronne clairsemée ; pour les silhouettes classiques, utilisez `spruce`, `silverBirch` et `weepingWillow`. |
+| `"spruce"` | Épicéa | Conifère à couronne conique jusqu’au sol. Feuillage persistant. |
+| `"palm"` | Palmier | Un seul tronc nu coiffé de grandes palmes. Feuillage persistant. |
+| `"shrub"` | Arbuste | Buisson peu dense d’environ 2 m de haut. Perd ses feuilles en hiver. |
+| `"boxwood"` | Buis | Buisson bas et dense d’environ 1 m de haut. Feuillage persistant. |
+| `"sycamore"`, `"oak"`, `"pine"`, `"birch"`, `"willow"` | Platane, chêne, pin, bouleau, saule | Les cinq premiers préréglages. Ce bouleau et ce saule ont une couronne clairsemée ; pour les silhouettes classiques, utilisez `silverBirch` et `weepingWillow`. |
 
-Les huit premières sont postérieures à la version 0.1.1. En attendant la prochaine version, installez la bibliothèque depuis GitHub comme indiqué plus haut. L’épicéa, le palmier, le bouleau verruqueux et les deux buissons suivent leurs propres règles de croissance et ignorent certains paramètres. `paramApplies(species, key)` indique lesquels ont un effet.
+Certains préréglages, comme l’épicéa et le palmier, suivent leurs propres règles de croissance et ignorent une partie des paramètres. `paramApplies(species, key)` indique lesquels ont un effet.
 
 ### Forêts
 
@@ -185,15 +187,13 @@ forest.aimShadow(sun, camera); // facultatif : ombres nettes près de la caméra
 forest.update(dt, camera, time);
 ```
 
-`createForest` est postérieur à la version 0.1.1. En attendant la prochaine version, installez la bibliothèque depuis GitHub comme indiqué plus haut.
-
-Le détail diminue avec la distance et respecte un budget de triangles : dessiner 1 000 arbres coûte donc à peu près autant que 200. La simulation des arbres prend quelques secondes. Pour que la page reste réactive, faites pousser dans des workers les arbres que renvoie `forestTrees(options, quality)`, puis passez les résultats à `createForest` dans `results`, dans le même ordre.
+Le détail diminue avec la distance et le nombre de triangles reste plafonné : dessiner 1 000 arbres coûte donc à peu près autant que 200. La simulation des arbres prend quelques secondes. Pour que la page reste réactive, faites pousser dans des workers les arbres que renvoie `forestTrees(options, quality)`, puis passez les résultats à `createForest` dans `results`, dans le même ordre.
 
 ### Personnages et vent du jeu
 
 ![Une balle traverse un buisson qui se referme derrière elle](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/contact.webp)
 
-Donnez à un arbre ou à une forêt les corps qui doivent les toucher, et partagez un seul vent dans toute la scène :
+Indiquez à un arbre ou à une forêt les objets qui peuvent les toucher, et partagez un même vent dans toute la scène :
 
 ```js
 import { createWind } from "canopyforge";
@@ -229,8 +229,6 @@ const file = await exportTreeGlb(tree.result, { growth: true, variants: SEASONS 
 
 Le clip de vent `Sway` boucle sans raccord visible, et `Grow` va de la jeune pousse à la taille adulte. Les saisons sont des variantes de matériaux, que Godot ne lit pas : exportez pour lui un fichier par saison avec `year: SEASONS.autumn`. Les fichiers passent le validateur glTF de Khronos et ont été essayés dans Three.js, Godot 4.8 et Blender 5.2, mais pas dans Unity. Le [guide d’export](https://dodosann2024.github.io/canopyforge/docs/guide/export) (en anglais) explique l’importation dans chaque logiciel.
 
-Les collisions, le vent partagé et `canopyforge/glb` sont postérieurs à la version 0.1.1. En attendant la prochaine version, installez la bibliothèque depuis GitHub comme indiqué plus haut.
-
 ### React Three Fiber
 
 `canopyforge/r3f` fournit des composants pour React Three Fiber 8 et 9. Mises à jour et nettoyage sont automatiques :
@@ -249,7 +247,7 @@ import { Forest, Tree, Weather } from "canopyforge/r3f";
 </Canvas>
 ```
 
-React et Fiber sont des dépendances homologues facultatives, et la bibliothèque principale ne les utilise pas. Les hooks `useTree`, `useForest` et `useWeather` sont également disponibles. Le [guide React](https://dodosann2024.github.io/canopyforge/docs/guide/react) (en anglais) donne les détails. Cette entrée est postérieure à la version 0.1.1. En attendant la prochaine version, installez la bibliothèque depuis GitHub comme indiqué plus haut.
+React et Fiber sont des dépendances homologues facultatives, et la bibliothèque principale ne les utilise pas. Les hooks `useTree`, `useForest` et `useWeather` sont également disponibles. Le [guide React](https://dodosann2024.github.io/canopyforge/docs/guide/react) (en anglais) donne les détails.
 
 ### Exemples
 
@@ -290,7 +288,7 @@ La [référence de l’API](https://dodosann2024.github.io/canopyforge/docs/api/
 | `defaultParams(species)` | Préréglage d’une espèce. `SPECIES_IDS` les énumère toutes. |
 | `paramApplies(species, key)` | Indique si un paramètre de croissance a un effet sur une espèce. |
 
-Le modèle de croissance est un modèle de Borchert-Honda étendu, d’après Palubicki et al. (2009). La forme du houppier, les masses de feuillage et les branches intérieures dénudées résultent de la concurrence pour la lumière, et non d’un contour imposé.
+Le modèle de croissance est un modèle de Borchert-Honda étendu, d’après Palubicki et al. (2009). La forme de la couronne, les masses de feuillage et les branches intérieures dénudées résultent de la concurrence pour la lumière, et non d’un contour imposé.
 
 ### Arbre
 
@@ -388,11 +386,11 @@ Les forêts ont leurs propres limites, dans `FOREST_BUDGET`. Les triangles compt
 
 ## Démo
 
-La [démo en ligne](https://dodosann2024.github.io/canopyforge/) est un petit éditeur d’arbres : essences prédéfinies, lecture de la croissance, panneau de paramètres avec recherche, ligne de temps du vent, saisons et météo. L’interface s’ouvre en chinois simplifié et peut passer en anglais.
+La [démo en ligne](https://dodosann2024.github.io/canopyforge/) est un petit éditeur d’arbres : espèces prédéfinies, lecture de la croissance, panneau de paramètres avec recherche, ligne de temps du vent, saisons et météo. L’interface s’ouvre en chinois simplifié et peut passer en anglais.
 
 - Le panneau **Weather** (météo) réunit les quatre saisons, un curseur pour le moment de l’année, la pluie et la neige. Ouvrez-le directement avec [`?panel=weather`](https://dodosann2024.github.io/canopyforge/?panel=weather).
-- **Forêt** (Forest), le sélecteur au-dessus de l’image, affiche de 50 à 1 000 arbres avec la fréquence d’images, les triangles et les appels de dessin. Accès direct : [`?forest=500`](https://dodosann2024.github.io/canopyforge/?forest=500).
-- **Toucher** (Touch) fait apparaître une balle à glisser, ou à déplacer avec les touches W, A, S et D, à travers le feuillage. Un clic ou un appui sur une branche la pousse. Le menu Fichier exporte le GLB animé.
+- **Forest** (forêt), le sélecteur au-dessus de l’image, affiche de 50 à 1 000 arbres avec la fréquence d’images, les triangles et les appels de dessin. Accès direct : [`?forest=500`](https://dodosann2024.github.io/canopyforge/?forest=500).
+- **Touch** (toucher) fait apparaître une balle à glisser, ou à déplacer avec les touches W, A, S et D, à travers le feuillage. Un clic ou un appui sur une branche la pousse. Le menu Fichier exporte le GLB animé.
 - Sur écran tactile, un doigt fait tourner la vue, deux doigts zooment et la déplacent. Les téléphones démarrent en `mobile`, les tablettes en `low` et les autres appareils en `medium`. Pour choisir un autre niveau, ajoutez par exemple `?quality=high` à l’adresse.
 - La démo enregistre les réglages dans des fichiers `.canopy` et exporte l’arbre au repos au format GLB. Ces deux fonctions appartiennent à la démo et ne font pas partie de l’API de la bibliothèque.
 

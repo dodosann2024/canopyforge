@@ -16,11 +16,11 @@ CanopyForge es una biblioteca de JavaScript con licencia MIT. Simula cómo crece
 
 - **Crecimiento.** Las yemas compiten por la luz, las ramas sombreadas mueren y la madera engrosa cada año. La misma semilla y los mismos parámetros dan siempre el mismo árbol. Incluye ajustes predefinidos para 13 especies, desde el roble y el arce hasta el cerezo, la palmera, la pícea y los arbustos.
 - **Viento.** El tronco y las ramas se mecen sobre muelles, las ramitas se curvan en arco y cada hoja se agita alrededor de su peciolo. Puedes fijar un viento constante o reproducir una línea de tiempo con ráfagas.
-- **Estaciones y ciclo de vida de las hojas.** Cada hoja tiene sus propias fechas: brota, se despliega, crece, se vuelve amarilla, naranja o roja, se seca y cae. Detén cualquier momento del año o deja que el año avance. Los pinos se mantienen verdes.
+- **Estaciones y ciclo de vida de las hojas.** Cada hoja tiene sus propias fechas: brota, se despliega, crece, se vuelve amarilla, naranja o roja, se seca y cae. Detente en cualquier momento del año o deja que el año avance. Las especies de hoja perenne se mantienen verdes.
 - **Caída de hojas.** Las hojas se desprenden del lugar donde crecían, revolotean, se dejan llevar por el viento y se posan en el suelo. Las ráfagas fuertes las hacen caer antes.
-- **Nieve.** Los copos se desplazan con el viento. La nieve se acumula en las ramas y las vence con su peso hasta que una ráfaga la sacude. En el suelo forma una capa con grosor real y se derrite poco a poco.
+- **Nieve.** Los copos se desplazan con el viento. La nieve se acumula en las ramas y las vence con su peso hasta que una ráfaga la desprende. En el suelo forma una capa con grosor real y se derrite poco a poco.
 - **Lluvia y charcos.** Desde llovizna hasta aguacero, la lluvia oscurece la corteza, las hojas y la tierra. Los charcos se forman en las hondonadas, reflejan el árbol y el cielo, se llenan de ondas y vuelven a secarse.
-- **Bosques.** Cientos de árboles en una misma escena, dibujados a partir de unos pocos árboles simulados. Los cercanos son mallas con varios niveles de detalle, los lejanos son imágenes planas, y el viento, las estaciones y el tiempo actúan sobre todos.
+- **Bosques.** Cientos de árboles en una misma escena, dibujados a partir de unos pocos árboles simulados. Los cercanos son mallas con varios niveles de detalle, los lejanos son imágenes planas, y el viento, las estaciones y la meteorología actúan sobre todos.
 - **Interacción en juegos.** Personajes, pelotas y cualquier esfera o cápsula en movimiento apartan ramas y hojas, y el árbol vuelve a su sitio. Un mismo viento puede mover árboles, hierba, partículas y física.
 - **Exportación a GLB animado.** Guarda un árbol para Unity, Godot o Blender con huesos, un bucle de viento, el crecimiento y las cuatro estaciones.
 - **Niveles de calidad.** `mobile`, `low`, `medium` y `high` cambian el detalle con que se dibuja el árbol, nunca su forma.
@@ -36,8 +36,8 @@ Todas las imágenes están generadas con la biblioteca y la demo de este reposit
 | ![Crecimiento](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/growth.webp) | ![Viento](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/wind.webp) |
 | **Un año de hojas** | **Caída de hojas en otoño** |
 | ![Un año de hojas](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/year.webp) | ![Caída de hojas en otoño](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/leaves.webp) |
-| **La nieve se acumula y una ráfaga la sacude** | **Lluvia, charcos y secado** |
-| ![La nieve se acumula y una ráfaga la sacude](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/snow.webp) | ![Lluvia, charcos y secado](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/rain.webp) |
+| **La nieve se acumula y una ráfaga la desprende** | **Lluvia, charcos y secado** |
+| ![La nieve se acumula y una ráfaga la desprende](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/snow.webp) | ![Lluvia, charcos y secado](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/rain.webp) |
 
 | Plátano de sombra de 40 años | Vista del esqueleto | Tormenta con viento de 30 m/s |
 | --- | --- | --- |
@@ -51,7 +51,7 @@ La demo en una pantalla del tamaño de un teléfono:
 
 <p>
   <img src="https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/phone.jpg" width="260" alt="La demo en un teléfono">
-  <img src="https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/phone-weather.jpg" width="260" alt="El panel del tiempo en un teléfono">
+  <img src="https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/phone-weather.jpg" width="260" alt="El panel de meteorología en un teléfono">
 </p>
 
 ## Instalación
@@ -66,7 +66,9 @@ También puedes instalar la última versión de `main` desde GitHub; en ese caso
 npm install github:dodosann2024/canopyforge three
 ```
 
-`three` es una dependencia entre pares (*peer dependency*), versión 0.160 o posterior; el desarrollo usa la 0.188. El paquete se distribuye solo en formato ESM e incluye declaraciones de TypeScript.
+`three` es una *peer dependency*, versión 0.160 o posterior; el desarrollo usa la 0.188. El paquete se distribuye solo en formato ESM e incluye declaraciones de TypeScript.
+
+Esta página describe la versión 0.2.0. Si la insignia de arriba muestra todavía una versión anterior, instala la biblioteca desde GitHub. El [registro de cambios](CHANGELOG.md) (en inglés) indica qué añadió cada versión.
 
 ## Inicio rápido
 
@@ -105,9 +107,9 @@ renderer.setAnimationLoop((ms) => {
 
 `tree.object` es un `THREE.Group`, así que puedes moverlo, girarlo o escalarlo. Una escena puede contener varios árboles, cada uno con su propio viento y sus propias hojas. Llama a `tree.dispose()` cuando ya no lo necesites.
 
-### Estaciones y tiempo
+### Estaciones y meteorología
 
-Ambos están desactivados hasta que los uses. Este código continúa el ejemplo anterior:
+Ambas funciones están desactivadas hasta que las uses. Este código continúa el ejemplo anterior:
 
 ```js
 import { createWeather } from "canopyforge";
@@ -144,22 +146,22 @@ Trece ajustes predefinidos funcionan tanto en `createTree` como en `createForest
 ```js
 const cherry = createTree({ species: "cherry", quality: "medium" });
 scene.add(cherry.object);
-cherry.setYear(0.28); // en plena floración, hacia el 12 de abril
+cherry.setYear(0.28); // en plena floración, hacia el 13 de abril
 ```
 
 | `species` | Árbol | Qué esperar |
 | --- | --- | --- |
 | `"cherry"` | Cerezo | Flores rosas en abril, antes que las hojas, y luego una lluvia de pétalos. Naranja en otoño. |
 | `"maple"` | Arce | Copa ancha y densa. Naranjas y rojos intensos en octubre, con `setYear(0.79)`. |
-| `"silverBirch"` | Abedul plateado | Esbelto, de corteza blanca y ramillas finas. Amarillo en otoño. |
+| `"silverBirch"` | Abedul plateado | Esbelto, de corteza blanca y ramitas finas. Amarillo en otoño. |
 | `"weepingWillow"` | Sauce llorón | Ramas largas que cuelgan casi hasta el suelo y se mecen con el viento. |
-| `"spruce"` | Pícea | Conífera de copa cónica hasta el suelo. Perenne. |
-| `"palm"` | Palmera | Un solo tronco desnudo con una corona de grandes hojas. Perenne. |
-| `"shrub"` | Arbusto | Mata suelta de unos 2 m de altura. Pierde la hoja en invierno. |
-| `"boxwood"` | Boj | Mata baja y densa de alrededor de 1 m de altura. Perenne. |
-| `"sycamore"`, `"oak"`, `"pine"`, `"birch"`, `"willow"` | Plátano de sombra, roble, pino, abedul, sauce | Los cinco originales, sin cambios. Este pino tiene copa de sombrilla, y este abedul y este sauce tienen la copa rala; para las formas clásicas usa `spruce`, `silverBirch` y `weepingWillow`. |
+| `"spruce"` | Pícea | Conífera de copa cónica hasta el suelo. De hoja perenne. |
+| `"palm"` | Palmera | Un solo tronco desnudo con una corona de grandes hojas. De hoja perenne. |
+| `"shrub"` | Arbusto | Mata poco densa de unos 2 m de altura. Pierde la hoja en invierno. |
+| `"boxwood"` | Boj | Mata baja y densa de alrededor de 1 m de altura. De hoja perenne. |
+| `"sycamore"`, `"oak"`, `"pine"`, `"birch"`, `"willow"` | Plátano de sombra, roble, pino, abedul, sauce | Los cinco primeros ajustes. Este abedul y este sauce tienen la copa rala; para las formas clásicas usa `silverBirch` y `weepingWillow`. |
 
-Las ocho primeras son posteriores a la versión 0.1.1. Hasta la próxima versión, instala la biblioteca desde GitHub como se indica más arriba. La pícea, la palmera, el abedul plateado y los dos arbustos siguen sus propias reglas de crecimiento e ignoran algunos parámetros. `paramApplies(species, key)` indica cuáles tienen efecto.
+Algunas especies, como la pícea y la palmera, siguen sus propias reglas de crecimiento e ignoran algunos parámetros. `paramApplies(species, key)` indica cuáles tienen efecto.
 
 ### Bosques
 
@@ -185,15 +187,13 @@ forest.aimShadow(sun, camera); // opcional: sombras nítidas cerca de la cámara
 forest.update(dt, camera, time);
 ```
 
-`createForest` es posterior a la versión 0.1.1. Hasta la próxima versión, instala la biblioteca desde GitHub como se indica más arriba.
-
-El detalle disminuye con la distancia y se ajusta a un presupuesto de triángulos, así que dibujar 1000 árboles cuesta más o menos lo mismo que 200. Hacer crecer los árboles lleva unos segundos. Para que la página siga respondiendo, haz crecer en workers los árboles que devuelve `forestTrees(options, quality)` y pasa los resultados a `createForest` en `results`, en el mismo orden.
+El detalle disminuye con la distancia y el número de triángulos no supera un límite, así que dibujar 1000 árboles cuesta más o menos lo mismo que 200. Hacer crecer los árboles lleva unos segundos. Para que la página siga respondiendo, haz crecer en workers los árboles que devuelve `forestTrees(options, quality)` y pasa los resultados a `createForest` en `results`, en el mismo orden.
 
 ### Personajes y viento del juego
 
 ![Una pelota atraviesa un arbusto, que se cierra tras ella](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/contact.webp)
 
-Pasa a un árbol o a un bosque los cuerpos que deben tocarlo y comparte un solo viento en toda la escena:
+Indica a un árbol o a un bosque qué objetos pueden tocarlo y comparte un solo viento en toda la escena:
 
 ```js
 import { createWind } from "canopyforge";
@@ -229,8 +229,6 @@ const file = await exportTreeGlb(tree.result, { growth: true, variants: SEASONS 
 
 El clip de viento `Sway` se repite sin saltos y `Grow` va de plántula a tamaño completo. Las estaciones son variantes de material, que Godot no lee, así que exporta para él un archivo por estación con `year: SEASONS.autumn`. Los archivos pasan el validador glTF de Khronos y se probaron en Three.js, Godot 4.8 y Blender 5.2, pero no en Unity. La [guía de exportación](https://dodosann2024.github.io/canopyforge/docs/guide/export) (en inglés) explica cómo importarlos en cada programa.
 
-Las colisiones, el viento compartido y `canopyforge/glb` son posteriores a la versión 0.1.1. Hasta la próxima versión, instala la biblioteca desde GitHub como se indica más arriba.
-
 ### React Three Fiber
 
 `canopyforge/r3f` ofrece componentes para React Three Fiber 8 y 9. Se actualizan y se limpian solos:
@@ -249,7 +247,7 @@ import { Forest, Tree, Weather } from "canopyforge/r3f";
 </Canvas>
 ```
 
-React y Fiber son dependencias entre pares opcionales, y la biblioteca principal no las usa. También están los hooks `useTree`, `useForest` y `useWeather`. Los detalles están en la [guía de React](https://dodosann2024.github.io/canopyforge/docs/guide/react) (en inglés). Esta entrada es posterior a la versión 0.1.1. Hasta la próxima versión, instala la biblioteca desde GitHub como se indica más arriba.
+React y Fiber son *peer dependencies* opcionales, y la biblioteca principal no las usa. También están los hooks `useTree`, `useForest` y `useWeather`. Los detalles están en la [guía de React](https://dodosann2024.github.io/canopyforge/docs/guide/react) (en inglés).
 
 ### Ejemplos
 
@@ -259,10 +257,10 @@ Proyectos pequeños que se ejecutan en el navegador. Cambia el código y mira el
 | --- | --- | --- |
 | Un árbol | Especies, viento, reproducción del crecimiento | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/basic-tree?file=main.js) · [Código](examples/basic-tree) |
 | Bosque | Especies mezcladas, momento del año, sombras | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/forest?file=main.js) · [Código](examples/forest) |
-| Estaciones y tiempo | Un año en marcha, lluvia, charcos, nieve | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/weather-seasons?file=main.js) · [Código](examples/weather-seasons) |
+| Estaciones y meteorología | Un año en marcha, lluvia, charcos, nieve | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/weather-seasons?file=main.js) · [Código](examples/weather-seasons) |
 | Personajes y viento | Un personaje entre arbustos, hierba y semillas con el mismo viento, ráfagas | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/interaction?file=main.js) · [Código](examples/interaction) |
 | GLB animado | Exportación, estaciones, crecimiento, descarga | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/animated-glb?file=main.js) · [Código](examples/animated-glb) |
-| React Three Fiber | Árbol, bosque y tiempo como componentes | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/react-three-fiber?file=App.jsx) · [Código](examples/react-three-fiber) |
+| React Three Fiber | Árbol, bosque y meteorología como componentes | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/react-three-fiber?file=App.jsx) · [Código](examples/react-three-fiber) |
 
 Si StackBlitz se queda en «Cloning repo from GitHub», recarga la página.
 
@@ -321,21 +319,21 @@ El modelo de crecimiento es un modelo de Borchert-Honda ampliado, basado en Palu
 
 Mientras haya un momento del año definido, `setSeason` y `setLeafFall` no tienen efecto.
 
-### Tiempo
+### Meteorología
 
 | Llamada | Qué hace |
 | --- | --- |
 | `createWeather({ quality, rain, snow, temperature, pace })` | Devuelve un `Weather`. Añade `weather.object` a la escena. |
-| `weather.add(tree)`<br>`weather.remove(tree)` | Aplica el tiempo a un árbol o deja de aplicarlo. |
+| `weather.add(tree)`<br>`weather.remove(tree)` | Aplica la meteorología a un árbol o deja de aplicarla. |
 | `weather.addGround(material)`<br>`weather.removeGround(material)` | Permite que un material estándar de Three.js se moje, forme charcos y acumule nieve. El suelo debe ser llano y estar a altura 0. `weather.removeGround(material)` le devuelve su aspecto seco. |
 | `weather.set({ rain, snow, temperature, pace })` | Lluvia y nieve de 0 a 1. `temperature`, en °C, controla el deshielo; `pace` acelera todo el proceso. |
-| `weather.update(dt, camera)` | Hace avanzar el tiempo atmosférico. Llámalo antes de `tree.update`. |
+| `weather.update(dt, camera)` | Hace avanzar la meteorología. Llámalo antes de `tree.update`. |
 | `weather.renderReflections(renderer, scene, camera)` | Dibuja los reflejos de los charcos. Llámalo justo antes de dibujar la escena. Sin esta llamada, los charcos muestran el cielo y una silueta aproximada de los árboles. |
 | `weather.state`<br>`weather.light` | Lluvia, nieve, humedad, charcos y capa de nieve actuales; colores del cielo que se usan para los reflejos y los copos. |
 | `weather.reset(state)` | Salta directamente a un estado, por ejemplo `{ snowCover: 0.8 }`. |
 | `weather.setQuality(quality)`<br>`weather.dispose()` | Cambia el número de copos y gotas; libera todos los recursos. |
 
-El tiempo cambia de forma gradual y se desactiva solo cuando todo está seco y despejado. No modifica las luces ni el fondo de la escena; usa `weather.state` para atenuarlos.
+La meteorología cambia de forma gradual y se desactiva por sí sola cuando todo está seco y despejado. No modifica las luces ni el fondo de la escena; usa `weather.state` para atenuarlos.
 
 ### Bosque
 
@@ -358,7 +356,7 @@ El tiempo cambia de forma gradual y se desactiva solo cuando todo está seco y d
 | --- | --- |
 | `tree.addColliders(list)`<br>`tree.removeColliders(list)` | Esferas `{ center, radius }` y cápsulas `{ start, end, radius }` que apartan ramas y hojas. Se leen en cada `update`. También en un `Forest`. |
 | `tree.push(point, impulse, radius)` | Aparta de un golpe todo lo que hay cerca de un punto. `impulse` se mide en newton-segundo. También en un `Forest`. |
-| `createWind({ direction, strength, gustiness, curve })` | Un solo viento para toda la escena. Pásalo a `setWind` y llama a `wind.update(dt)` antes que a los árboles. |
+| `createWind({ direction, strength, gustiness, curve })` | Un solo viento para toda la escena. Pásalo a `setWind` y llama a `wind.update(dt)` antes de actualizar los árboles. |
 | `wind.set(options)`<br>`wind.gust({ peak, length, delay })` | Cambia la dirección, la fuerza y la irregularidad; envía una ráfaga por la escena. |
 | `wind.sample(position, time)` | Velocidad del viento en m/s (vector) en un lugar y un momento. `tree.sampleWind` y `forest.sampleWind` hacen lo mismo con su propio viento. |
 | `windShader(wind)` | El mismo viento en GLSL, para tus propios materiales. |
@@ -381,18 +379,18 @@ Los bosques tienen sus propios límites, en `FOREST_BUDGET`. Los triángulos son
 
 | Calidad | Triángulos | Árboles distintos | Alcance de las sombras nítidas |
 | --- | --- | --- | --- |
-| `mobile` | 170 k | 3 | 26 m |
-| `low` | 420 k | 4 | 36 m |
+| `mobile` | 170 mil | 3 | 26 m |
+| `low` | 420 mil | 4 | 36 m |
 | `medium` | 1,2 M | 5 | 48 m |
 | `high` | 3 M | 6 | 64 m |
 
 ## Demo
 
-La [demo en línea](https://dodosann2024.github.io/canopyforge/) es un pequeño editor de árboles con especies predefinidas, reproducción del crecimiento, un panel de parámetros con búsqueda, una línea de tiempo del viento, estaciones y tiempo. La interfaz se abre en chino simplificado y se puede cambiar al inglés.
+La [demo en línea](https://dodosann2024.github.io/canopyforge/) es un pequeño editor de árboles con especies predefinidas, reproducción del crecimiento, un panel de parámetros con búsqueda, una línea de tiempo del viento, estaciones y meteorología. La interfaz se abre en chino simplificado y se puede cambiar al inglés.
 
-- El panel **Weather** (tiempo) reúne las cuatro estaciones, un control deslizante para el momento del año, lluvia y nieve. Ábrelo directamente con [`?panel=weather`](https://dodosann2024.github.io/canopyforge/?panel=weather).
-- **Bosque** (Forest), el selector situado sobre la imagen, muestra de 50 a 1000 árboles con los fotogramas por segundo, los triángulos y las llamadas de dibujo. Ábrelo directamente con [`?forest=500`](https://dodosann2024.github.io/canopyforge/?forest=500).
-- **Tocar** (Touch) añade una pelota que puedes arrastrar, o mover con W, A, S y D, entre las hojas. Un clic o un toque en una rama la empuja. El menú de archivo exporta el GLB animado.
+- El panel **Weather** (meteorología) reúne las cuatro estaciones, un control deslizante para el momento del año, lluvia y nieve. Ábrelo directamente con [`?panel=weather`](https://dodosann2024.github.io/canopyforge/?panel=weather).
+- **Forest** (bosque), el selector situado sobre la imagen, muestra de 50 a 1000 árboles con los fotogramas por segundo, los triángulos y las llamadas de dibujo. Ábrelo directamente con [`?forest=500`](https://dodosann2024.github.io/canopyforge/?forest=500).
+- **Touch** (tocar) añade una pelota que puedes arrastrar, o mover con W, A, S y D, entre las hojas. Un clic o un toque en una rama la empuja. El menú de archivo exporta el GLB animado.
 - En pantallas táctiles, un dedo gira la vista y dos dedos la amplían y la desplazan. Los teléfonos empiezan en `mobile`, las tabletas en `low` y los demás dispositivos en `medium`. Para elegir otro nivel, añade a la dirección, por ejemplo, `?quality=high`.
 - La demo guarda los ajustes en archivos `.canopy` y exporta el árbol en reposo como GLB. Ambas funciones pertenecen a la demo y no forman parte de la API de la biblioteca.
 

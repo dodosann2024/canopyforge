@@ -6,10 +6,10 @@
 | --- | --- | --- | --- |
 | `mobile` | 76 万 | 25.9 万 | 手机 |
 | `low` | 150 万 | 43.2 万 | 平板和较弱的 GPU |
-| `medium` | 280 万 | 77.8 万 | 桌面（默认） |
-| `high` | 850 万 | 156 万 | 静帧、特写和高性能 GPU |
+| `medium` | 280 万 | 77.8 万 | 桌面端（默认） |
+| `high` | 850 万 | 156 万 | 静态图、特写和高性能 GPU |
 
-以上数字对应一棵 40 年的悬铃木，更年轻的树和大多数其他树种需要更少。超过两三棵树时，请使用 [`createForest`](./forests)，它对整个场景有统一的上限。
+以上数字对应一棵 40 年树龄的悬铃木，更年轻的树和大多数其他树种需要更少。超过两三棵树时，请使用 [`createForest`](./forests)，它对整个场景有统一的上限。
 
 | 画质 | 森林的三角形上限 | 清晰阴影的范围 |
 | --- | --- | --- |
@@ -20,9 +20,9 @@
 
 所有上限见 `QUALITY_BUDGET`、`EFFECT_BUDGET` 和 `FOREST_BUDGET`。
 
-## 在 Worker 中生长 {#grow-in-a-worker}
+## 在 Worker 中生成 {#grow-in-a-worker}
 
-生长一棵大树可能会短暂阻塞页面。`canopyforge/core` 不依赖 Three.js，可以在 Worker 中运行：
+生成一棵大树可能会短暂阻塞页面。`canopyforge/core` 不依赖 Three.js，可以在 Worker 中运行：
 
 ```js
 // grow.worker.js
@@ -55,7 +55,7 @@ scene.add(tree.object);
 ## 节省内存
 
 - `tree.releasePlayback()` 释放只有播放生长过程才需要的数据。
-- 多棵树可以共用一个结果：`Tree.fromResult(result)` 不会重新生长。
+- 多棵树可以共用一个结果：`Tree.fromResult(result)` 不会重新生成树。
 - 对移除的树、森林和天气调用 `dispose()`。
 
 ## 在手机上

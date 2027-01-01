@@ -14,9 +14,9 @@ CanopyForge는 MIT 라이선스로 배포되는 JavaScript 라이브러리입니
 
 ## 주요 기능
 
-- **성장.** 눈은 빛을 두고 경쟁하고, 그늘진 가지는 말라 떨어지며, 줄기와 가지는 해마다 굵어집니다. 시드와 매개변수가 같으면 언제나 똑같은 나무가 만들어집니다. 참나무와 단풍나무부터 벚나무, 야자나무, 가문비나무, 관목까지 13가지 프리셋을 제공합니다.
+- **성장.** 싹눈은 빛을 두고 경쟁하고, 그늘진 가지는 말라 떨어지며, 줄기와 가지는 해마다 굵어집니다. 시드와 매개변수가 같으면 언제나 똑같은 나무가 만들어집니다. 참나무와 단풍나무부터 벚나무, 야자나무, 가문비나무, 관목까지 13가지 프리셋을 제공합니다.
 - **바람.** 줄기와 큰 가지, 작은 가지는 스프링으로 흔들리고, 잔가지는 호를 그리며 휘고, 잎은 저마다 잎자루를 축으로 팔랑입니다. 일정한 바람을 설정하거나 여러 돌풍으로 이루어진 타임라인을 재생할 수 있습니다.
-- **사계절과 잎의 일생.** 잎마다 고유한 시기가 있어 싹트고, 펼쳐지고, 자라고, 노랑·주황·빨강으로 물든 뒤 말라서 떨어집니다. 한 해의 어느 시점에든 멈춰 둘 수 있고, 한 해를 통째로 재생할 수도 있습니다. 소나무는 늘 푸릅니다.
+- **사계절과 잎의 일생.** 잎마다 고유한 시기가 있어 싹트고, 펼쳐지고, 자라고, 노랑·주황·빨강으로 물든 뒤 말라서 떨어집니다. 한 해의 어느 시점에든 멈춰 둘 수 있고, 한 해를 통째로 재생할 수도 있습니다. 상록수는 일 년 내내 푸릅니다.
 - **낙엽.** 잎은 달려 있던 자리에서 떨어져 바람에 나부끼며 흘러가다 땅에 내려앉습니다. 강한 돌풍이 불면 더 일찍 떨어집니다.
 - **눈.** 눈송이는 바람을 따라 흩날립니다. 가지에 쌓인 눈은 돌풍에 떨어질 때까지 가지를 짓누르고, 땅에 쌓인 눈은 실제로 두께를 이루었다가 천천히 녹습니다.
 - **비와 물웅덩이.** 이슬비부터 폭우까지 조절할 수 있습니다. 비가 오면 나무껍질과 잎, 흙이 짙어지고 움푹한 곳에 물웅덩이가 생깁니다. 물웅덩이는 나무와 하늘을 비추고 잔물결이 일다가, 비가 그치면 말라 갑니다.
@@ -67,6 +67,8 @@ npm install github:dodosann2024/canopyforge three
 ```
 
 `three`는 피어 의존성(peer dependency)이며 0.160 이상이 필요합니다. 개발에는 0.188을 사용합니다. ESM 형식만 제공하며 TypeScript 타입 선언이 들어 있습니다.
+
+이 페이지는 0.2.0 버전을 설명합니다. 맨 위 배지에 더 낮은 버전이 표시되면 GitHub에서 설치하세요. 버전별 변경 사항은 [변경 이력](CHANGELOG.md)(영어)에 있습니다.
 
 ## 빠른 시작
 
@@ -144,7 +146,7 @@ renderer.render(scene, camera);
 ```js
 const cherry = createTree({ species: "cherry", quality: "medium" });
 scene.add(cherry.object);
-cherry.setYear(0.28); // 만개, 4월 12일 무렵
+cherry.setYear(0.28); // 만개, 4월 13일 무렵
 ```
 
 | `species` | 나무 | 특징 |
@@ -157,9 +159,9 @@ cherry.setYear(0.28); // 만개, 4월 12일 무렵
 | `"palm"` | 야자나무 | 가지 없는 줄기 하나 끝에 깃꼴 큰 잎이 펼쳐집니다. 늘 푸릅니다. |
 | `"shrub"` | 관목 | 높이 약 2m의 성긴 덤불. 겨울에는 잎이 집니다. |
 | `"boxwood"` | 회양목 | 높이 약 1m의 낮고 빽빽한 덤불. 늘 푸릅니다. |
-| `"sycamore"`, `"oak"`, `"pine"`, `"birch"`, `"willow"` | 버즘나무, 참나무, 소나무, 자작나무, 버드나무 | 처음부터 있던 다섯 가지로, 바뀐 점이 없습니다. 이 소나무는 우산 모양 수관이고 자작나무와 버드나무는 수관이 성깁니다. 전형적인 모양이 필요하면 `spruce`, `silverBirch`, `weepingWillow`를 쓰세요. |
+| `"sycamore"`, `"oak"`, `"pine"`, `"birch"`, `"willow"` | 버즘나무, 참나무, 소나무, 자작나무, 버드나무 | 가장 먼저 만든 다섯 가지입니다. 이 자작나무와 버드나무는 수관이 성기므로, 전형적인 모양이 필요하면 `silverBirch`와 `weepingWillow`를 쓰세요. |
 
-앞의 여덟 가지는 0.1.1 이후에 추가되었습니다. 다음 릴리스 전까지는 위에 나온 방법으로 GitHub에서 설치하세요. 가문비나무, 야자나무, 은자작나무와 두 가지 덤불은 고유한 규칙으로 자라며 일부 매개변수를 무시합니다. 어떤 매개변수가 효과가 있는지는 `paramApplies(species, key)`로 확인할 수 있습니다.
+가문비나무와 야자나무 같은 일부 수종은 고유한 규칙으로 자라며 일부 매개변수를 무시합니다. 어떤 매개변수가 효과가 있는지는 `paramApplies(species, key)`로 확인할 수 있습니다.
 
 ### 숲
 
@@ -185,13 +187,11 @@ forest.aimShadow(sun, camera); // 선택 사항: 카메라 근처의 선명한 �
 forest.update(dt, camera, time);
 ```
 
-`createForest`는 0.1.1 이후에 추가되었습니다. 다음 릴리스 전까지는 위에 나온 방법으로 GitHub에서 설치하세요.
-
-디테일은 거리에 따라 줄어들고 삼각형 예산에 맞춰지므로, 1,000그루를 그리는 비용은 200그루와 비슷합니다. 나무를 키우는 데는 몇 초가 걸립니다. 페이지가 멈추지 않게 하려면 `forestTrees(options, quality)`가 돌려주는 나무를 워커에서 키운 다음, 같은 순서로 `results`에 담아 `createForest`에 전달하세요.
+디테일은 거리에 따라 줄어들고 삼각형 수도 한도 안에서 유지되므로, 1,000그루를 그리는 비용은 200그루와 비슷합니다. 나무를 키우는 데는 몇 초가 걸립니다. 페이지가 멈추지 않게 하려면 `forestTrees(options, quality)`가 돌려주는 나무를 Worker에서 키운 다음, 같은 순서로 `results`에 담아 `createForest`에 전달하세요.
 
 ### 캐릭터와 게임 바람
 
-![공이 덤불 속을 굴러가고 그 뒤로 잎이 다시 닫히는 모습](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/contact.webp)
+![공이 덤불 속을 굴러가고 그 뒤로 가지와 잎이 다시 모이는 모습](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/contact.webp)
 
 나무나 숲에 닿을 물체를 넘기고, 장면 전체가 바람 하나를 함께 쓰게 합니다.
 
@@ -206,7 +206,7 @@ tree.push([0, 2, 0.5], [0, 0, -40]); // 타격: 위치와 충격량(N·s)
 const wind = createWind({ direction: [1, 0, 0.3], strength: 5, gustiness: 0.4 });
 tree.setWind(wind);
 forest.setWind(wind);
-wind.gust({ peak: 18, length: 3 }); // 장면을 지나가는 돌풍
+wind.gust({ peak: 18, length: 3 }); // 언제든 호출 가능
 
 // 애니메이션 루프에서:
 wind.update(dt); // 나무보다 먼저
@@ -229,8 +229,6 @@ const file = await exportTreeGlb(tree.result, { growth: true, variants: SEASONS 
 
 바람 클립 `Sway`는 이음매 없이 반복되고, `Grow`는 묘목에서 다 자란 나무까지 이어집니다. 사계절은 머티리얼 변형(variant)으로 저장되는데 Godot는 이를 읽지 못하므로, Godot용으로는 `year: SEASONS.autumn`처럼 계절마다 파일을 하나씩 내보내세요. 파일은 Khronos glTF 검사기를 통과했고 Three.js, Godot 4.8, Blender 5.2에서 확인했지만 Unity에서는 직접 확인하지 못했습니다. 프로그램별로 가져오는 방법은 [내보내기 가이드](https://dodosann2024.github.io/canopyforge/docs/guide/export)(영어)에 있습니다.
 
-콜라이더, 공유 바람, `canopyforge/glb`는 0.1.1 이후에 추가되었습니다. 다음 릴리스 전까지는 위에 나온 방법으로 GitHub에서 설치하세요.
-
 ### React Three Fiber
 
 `canopyforge/r3f`에는 React Three Fiber 8과 9용 컴포넌트가 있습니다. 업데이트와 정리는 자동으로 이루어집니다.
@@ -249,7 +247,7 @@ import { Forest, Tree, Weather } from "canopyforge/r3f";
 </Canvas>
 ```
 
-React와 Fiber는 선택적 피어 의존성이며 코어 라이브러리는 이를 사용하지 않습니다. `useTree`, `useForest`, `useWeather` 훅도 있습니다. 자세한 내용은 [React 가이드](https://dodosann2024.github.io/canopyforge/docs/guide/react)(영어)를 참고하세요. 이 엔트리는 0.1.1 이후에 추가되었습니다. 다음 릴리스 전까지는 위에 나온 방법으로 GitHub에서 설치하세요.
+React와 Fiber는 선택적 피어 의존성이며 코어 라이브러리는 이를 사용하지 않습니다. `useTree`, `useForest`, `useWeather` 훅도 있습니다. 자세한 내용은 [React 가이드](https://dodosann2024.github.io/canopyforge/docs/guide/react)(영어)를 참고하세요.
 
 ### 예제
 
@@ -258,9 +256,9 @@ React와 Fiber는 선택적 피어 의존성이며 코어 라이브러리는 이
 | 예제 | 내용 | 열기 |
 | --- | --- | --- |
 | 나무 한 그루 | 수종, 바람, 성장 재생 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/basic-tree?file=main.js) · [소스](examples/basic-tree) |
-| 숲 | 섞인 수종, 시기, 그림자 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/forest?file=main.js) · [소스](examples/forest) |
+| 숲 | 여러 수종 섞기, 한 해의 시점, 그림자 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/forest?file=main.js) · [소스](examples/forest) |
 | 사계절과 날씨 | 한 해 재생, 비, 물웅덩이, 눈 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/weather-seasons?file=main.js) · [소스](examples/weather-seasons) |
-| 캐릭터와 바람 | 덤불 속 캐릭터, 같은 바람에 흔들리는 풀과 씨앗, 돌풍 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/interaction?file=main.js) · [소스](examples/interaction) |
+| 캐릭터와 바람 | 덤불 속 캐릭터, 같은 바람에 흔들리는 풀과 날리는 씨앗, 돌풍 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/interaction?file=main.js) · [소스](examples/interaction) |
 | 애니메이션 GLB | 내보내기, 사계절, 성장, 다운로드 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/animated-glb?file=main.js) · [소스](examples/animated-glb) |
 | React Three Fiber | 나무, 숲, 날씨를 컴포넌트로 사용 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/react-three-fiber?file=App.jsx) · [소스](examples/react-three-fiber) |
 
@@ -342,13 +340,13 @@ console.log(result.height, result.nodeCount);
 | 호출 | 설명 |
 | --- | --- |
 | `createForest(options)` | `Forest`를 반환합니다. `count`, `area`, `spacing`, `species`, `variants`, `scale`, `seed`, `quality`를 받으며, 고르지 않은 땅에는 `height(x, z)`, 길과 빈터에는 `keep(x, z)`와 `clearings`, 정확한 위치에는 `placements`를 쓰고, `results`도 전달할 수 있습니다. `species`의 각 항목에는 `age`, `variants`, `scale`, `params`도 지정할 수 있습니다. |
-| `forest.object`<br>`forest.update(dt, camera, time)` | 장면에 추가할 `THREE.Group`입니다. `update`는 시야 밖의 나무를 걸러 내고 디테일을 고르며 바람과 계절을 진행합니다. 프레임마다 한 번 호출하세요. |
-| `forest.scatter(options)` | 그루 수나 면적을 바꾸는 등 나무를 다시 배치합니다. 나무를 새로 키우지 않으므로 빠릅니다. |
+| `forest.object`<br>`forest.update(dt, camera, time)` | 장면에 추가할 `THREE.Group`입니다. `update`는 시야 밖의 나무를 걸러 내고 디테일을 고르며 바람과 사계절을 진행합니다. 프레임마다 한 번 호출하세요. |
+| `forest.scatter(options)` | 나무 수나 면적을 바꾸는 등 나무를 다시 배치합니다. 나무를 새로 키우지 않으므로 빠릅니다. |
 | `forest.setWind(options)`<br>`forest.setSeason(0..1)`<br>`forest.setYear(0..1)`<br>`forest.playYear(seconds, { from, loop })` | `Tree`와 같은 방식으로 동작합니다. 돌풍은 숲을 차례로 지나가고, 나무마다 계절이 며칠씩 이르거나 늦습니다. 잎은 한 해 중의 시점을 설정한 동안에만 떨어집니다. |
 | `forest.aimShadow(light, camera)` | 방향성 조명의 그림자가 카메라를 따라 움직이게 합니다. 더 먼 나무 아래에도 부드러운 그림자가 남습니다. `update` 전에 호출하세요. |
 | `forest.prepare(renderer)` | 먼 나무에 쓸 이미지를 시작할 때 프레임마다 한 장씩 그리지 않고 바로 모두 그립니다. |
 | `forestTrees(options, quality)` | 이 옵션에 필요한 나무를 `{ params }` 형태로 반환합니다. `canopyforge/core`에도 있습니다. |
-| `forest.getStats()`<br>`forest.dispose()` | 시야 안의 나무, 메시, 이미지, 삼각형, 드로 콜 수를 반환합니다. 모든 자원을 해제합니다. |
+| `forest.getStats()`<br>`forest.dispose()` | 시야 안의 나무, 메시, 이미지, 삼각형, 드로 콜 수를 반환합니다. 두 번째 함수는 모든 자원을 해제합니다. |
 
 `weather.add(forest)`는 나무 한 그루일 때와 같은 방식으로 동작하며, 땅이 평평하고 높이가 0이어야 합니다.
 
@@ -359,8 +357,8 @@ console.log(result.height, result.nodeCount);
 | `tree.addColliders(list)`<br>`tree.removeColliders(list)` | 가지와 잎을 밀어내는 구 `{ center, radius }`와 캡슐 `{ start, end, radius }`를 등록합니다. `update`마다 값을 읽습니다. `Forest`에도 있습니다. |
 | `tree.push(point, impulse, radius)` | 한 지점 가까이에 있는 것을 모두 쳐 냅니다. `impulse`의 단위는 뉴턴초입니다. `Forest`에도 있습니다. |
 | `createWind({ direction, strength, gustiness, curve })` | 장면 전체가 함께 쓰는 바람입니다. `setWind`에 넘기고, 나무보다 먼저 `wind.update(dt)`를 호출합니다. |
-| `wind.set(options)`<br>`wind.gust({ peak, length, delay })` | 풍향, 세기, 변동 정도를 바꿉니다. 장면을 지나가는 돌풍을 하나 보냅니다. |
-| `wind.sample(position, time)` | 한 지점과 시각의 바람 속도 벡터(m/s)입니다. `tree.sampleWind`와 `forest.sampleWind`는 각자의 바람을 알려 줍니다. |
+| `wind.set(options)`<br>`wind.gust({ peak, length, delay })` | 풍향, 세기, 변동 정도를 바꿉니다. 두 번째 함수는 장면을 지나가는 돌풍을 한 번 일으킵니다. |
+| `wind.sample(position, time)` | 한 지점과 시각의 풍속 벡터(m/s)를 반환합니다. `tree.sampleWind`와 `forest.sampleWind`는 각자의 바람을 알려 줍니다. |
 | `windShader(wind)` | 같은 바람의 GLSL 코드로, 직접 만든 머티리얼에 사용합니다. |
 | `exportTreeGlb(result, options)` | 애니메이션 `.glb` 파일의 바이트를 반환합니다. 옵션은 `quality`, `sway`, `growth`, `year`, `variants`, `bones`, `bark`입니다. |
 
@@ -370,10 +368,10 @@ console.log(result.height, result.nodeCount);
 
 | 품질 | 삼각형 | 잎 | 공중의 잎 | 눈송이 | 빗방울 | 반사 크기 | 용도 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `mobile` | 76만 | 26만 | 1,000 | 2,600 | 2,200 | 320 px | 휴대전화 |
-| `low` | 145만 | 43만 | 3,500 | 6,500 | 5,500 | 448 px | 태블릿과 성능이 낮은 GPU |
-| `medium` | 279만 | 78만 | 6,800 | 13,000 | 12,000 | 640 px | 데스크톱(기본값) |
-| `high` | 853만 | 156만 | 12,000 | 24,000 | 22,000 | 1024 px | 정지 이미지, 근접 촬영, 고성능 GPU |
+| `mobile` | 76만 | 25.9만 | 1,000 | 2,600 | 2,200 | 320 px | 휴대전화 |
+| `low` | 150만 | 43.2만 | 3,500 | 6,500 | 5,500 | 448 px | 태블릿과 성능이 낮은 GPU |
+| `medium` | 280만 | 77.8만 | 6,800 | 13,000 | 12,000 | 640 px | 데스크톱(기본값) |
+| `high` | 850만 | 156만 | 12,000 | 24,000 | 22,000 | 1024 px | 정지 이미지, 클로즈업, 고성능 GPU |
 
 `QUALITY_BUDGET[quality].shadowMap`은 권장 그림자 맵 크기를 알려 줍니다. 조명과 그림자는 직접 설정해야 합니다.
 
@@ -390,9 +388,9 @@ console.log(result.height, result.nodeCount);
 
 [라이브 데모](https://dodosann2024.github.io/canopyforge/)는 작은 나무 편집기입니다. 수종 프리셋, 성장 재생, 검색할 수 있는 매개변수 패널, 바람 타임라인, 사계절, 날씨를 갖추고 있습니다. 화면은 중국어 간체로 시작하며 영어로 바꿀 수 있습니다.
 
-- **Weather**(날씨) 패널에는 사계절 버튼, 시기 슬라이더, 비, 눈이 있습니다. [`?panel=weather`](https://dodosann2024.github.io/canopyforge/?panel=weather)로 바로 열 수 있습니다.
-- 화면 위쪽의 **숲**(Forest) 스위치를 누르면 나무 50~1,000그루와 프레임 속도, 삼각형 수, 드로 콜 수를 볼 수 있습니다. [`?forest=500`](https://dodosann2024.github.io/canopyforge/?forest=500)으로 바로 열 수 있습니다.
-- **만지기**(Touch)를 켜면 공이 나타나며, 끌거나 W, A, S, D 키로 잎 사이를 지나가게 할 수 있습니다. 가지를 클릭하거나 탭하면 밀립니다. 파일 메뉴에서 애니메이션 GLB를 내보낼 수 있습니다.
+- **Weather**(날씨) 패널에는 사계절 버튼, 한 해의 시점을 고르는 슬라이더, 비, 눈이 있습니다. [`?panel=weather`](https://dodosann2024.github.io/canopyforge/?panel=weather)로 바로 열 수 있습니다.
+- 화면 위쪽의 **Forest**(숲) 스위치를 누르면 나무 50~1,000그루와 프레임 속도, 삼각형 수, 드로 콜 수를 볼 수 있습니다. [`?forest=500`](https://dodosann2024.github.io/canopyforge/?forest=500)으로 바로 열 수 있습니다.
+- **Touch**(만지기)를 켜면 공이 나타나며, 끌거나 W, A, S, D 키로 잎 사이를 지나가게 할 수 있습니다. 가지를 클릭하거나 탭하면 밀립니다. 파일 메뉴에서 애니메이션 GLB를 내보낼 수 있습니다.
 - 터치 화면에서는 한 손가락으로 돌리고, 두 손가락으로 확대·축소하고 이동합니다. 기본 품질은 휴대전화가 `mobile`, 태블릿이 `low`, 그 밖의 기기가 `medium`입니다. `?quality=high`처럼 주소에 붙여 직접 지정할 수도 있습니다.
 - 데모에서는 설정을 `.canopy` 파일로 저장하고, 정지 상태의 나무를 GLB로 내보낼 수 있습니다. 둘 다 데모의 기능이며 라이브러리 API에는 포함되지 않습니다.
 

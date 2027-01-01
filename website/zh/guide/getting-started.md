@@ -8,12 +8,14 @@ npm install canopyforge three
 
 `three` 需为 0.160 或更高版本。本包仅提供 ESM，并自带 TypeScript 类型声明。
 
-::: warning 比 0.1.1 更新的功能
-npm 上的 0.1.1 版本不包含 `createForest`、八个较新的树种、React 组件、碰撞体、共用的风和动画 GLB 导出。在下一个版本发布之前，请从 GitHub 安装当前代码，安装时会自动构建：
+::: tip 0.2.0 版
+本文档介绍的是 0.2.0 版。如果 [npm](https://www.npmjs.com/package/canopyforge) 上仍是较旧的版本，请从 GitHub 安装，安装过程中会自动构建：
 
 ```bash
 npm install github:dodosann2024/canopyforge three
 ```
+
+各版本的变化见[更新日志](https://github.com/dodosann2024/canopyforge/blob/main/CHANGELOG.md)（英文）。
 :::
 
 | 导入 | 内容 | 依赖 |

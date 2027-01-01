@@ -1,4 +1,4 @@
-# 季节与天气
+# 四季与天气
 
 两者在使用之前都处于关闭状态。
 
@@ -13,16 +13,16 @@ tree.setYear(null); // 恢复普通的夏季
 
 ![叶子的一年](../../../docs/preview/year.webp)
 
-| 年内时刻 | 变化 |
+| 一年中的时刻 | 变化 |
 | --- | --- |
 | 0.28 | 樱花盛开 |
 | 0.68 | 第一批叶子开始变色 |
 | 0.79 | 枫树最红 |
 | 0.94 | 大多数落叶树已经光秃 |
 
-森林也有相同的方法，其中每棵树会早几天或晚几天。松树、云杉、棕榈和黄杨保持常绿。`yearDate(time)` 把年内时刻换算为月和日。
+森林也有相同的方法，其中每棵树会早几天或晚几天。松树、云杉、棕榈和黄杨保持常绿。`yearDate(time)` 把一年中的时刻换算为月和日。
 
-如果只需要秋色而不需要日历，请使用 `tree.setSeason(0..1)` 和 `tree.setLeafFall({ enabled: true })`。设置了年内时刻时，这两者无效。
+如果只需要秋色而不需要日历，请使用 `tree.setSeason(0..1)` 和 `tree.setLeafFall({ enabled: true })`。设置了一年中的时刻之后，这两者无效。
 
 ## 雨和雪
 
@@ -32,14 +32,14 @@ import { createWeather } from "canopyforge";
 const weather = createWeather({ quality: "medium" });
 scene.add(weather.object);
 weather.add(tree); // 也可以是森林
-weather.addGround(ground.material); // 可选：积水和积雪
+weather.addGround(ground.material); // 可选：地面水洼和积雪
 weather.set({ rain: 0.8 });
 weather.set({ rain: 0, snow: 0.8, temperature: -3 });
 
 // 在动画循环中：
 weather.update(dt, camera); // 在树之前
 tree.update(dt);
-weather.renderReflections(renderer, scene, camera); // 可选：积水映出场景
+weather.renderReflections(renderer, scene, camera); // 可选：让水洼倒映场景
 renderer.render(scene, camera);
 ```
 
@@ -48,7 +48,7 @@ renderer.render(scene, camera);
 ![积雪逐渐增多，随后被阵风抖落](../../../docs/preview/snow.webp)
 
 - 所有变化都是渐进的。用 `pace` 加快，或用 `weather.reset({ snowCover: 0.8 })` 直接跳转。
-- 气温高于冰点时雪会融化。`seasonTemperature(time)` 和 `seasonWeather(time)` 返回适合某个年内时刻的数值。
+- 气温高于冰点时雪会融化。`seasonTemperature(time)` 和 `seasonWeather(time)` 返回适合一年中某个时刻的数值。
 - 地面应平整并位于高度 0，任何受光照的内置材质都可以使用。`weather.removeGround(material)` 可恢复干燥的外观。
 
 ## 光照与天空
@@ -59,5 +59,5 @@ renderer.render(scene, camera);
 const { overcast } = weather.state; // 0..1
 sun.intensity = 3 * (1 - 0.85 * overcast);
 scene.background.lerpColors(blue, grey, overcast);
-weather.light.low.copy(scene.background); // 积水、雨和雪花的颜色
+weather.light.low.copy(scene.background); // 水洼、雨和雪花的颜色
 ```

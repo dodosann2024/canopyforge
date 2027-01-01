@@ -34,6 +34,8 @@ button { cursor: pointer; }
 .tool:hover, .tool.active { background: #323842; border-color: #4a5160; }
 /* A dimmed tool belongs to the single tree and waits for it. */
 .tool:disabled { opacity: .32; cursor: default; background: transparent; border-color: transparent; }
+/* The one tool with a word instead of an icon. */
+#langBtn { width: auto; min-width: 28px; padding: 0 5px; white-space: nowrap; }
 .tool.sep { width: 1px; background: var(--line); margin: 0 4px; pointer-events: none; }
 
 .workspace { display: grid; grid-template-columns: 1fr 320px; min-height: 0; }

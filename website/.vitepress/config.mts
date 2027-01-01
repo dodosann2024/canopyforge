@@ -7,8 +7,8 @@ const GUIDE = [
   ["getting-started", "Getting started", "快速上手"],
   ["species", "Species and parameters", "树种与参数"],
   ["forests", "Forests", "森林"],
-  ["seasons-weather", "Seasons and weather", "季节与天气"],
-  ["interaction", "Characters and game wind", "角色互动与游戏风"],
+  ["seasons-weather", "Seasons and weather", "四季与天气"],
+  ["interaction", "Characters and game wind", "角色互动与风场"],
   ["export", "Unity, Godot and Blender", "导出到 Unity、Godot 和 Blender"],
   ["react", "React Three Fiber", "React Three Fiber"],
   ["performance", "Quality and performance", "画质与性能"],
@@ -22,7 +22,7 @@ const API = [
   ["export", "Animated GLB", "动画 GLB"],
   ["species", "Species, growth, quality", "树种、生长与画质"],
   ["react", "React components", "React 组件"],
-  ["simulation", "Simulation parts", "模拟组件"],
+  ["simulation", "Simulation parts", "模拟模块"],
 ];
 
 function theme(chinese: boolean): DefaultTheme.Config {

@@ -14,15 +14,15 @@ CanopyForge 是一个采用 MIT 许可证的 JavaScript 库。它先模拟树木
 
 ## 功能特性
 
-- **生长。** 芽争夺光照，被遮蔽的枝条逐渐枯落，木质部逐年增粗。种子和参数相同，长出的树就完全相同。内置 13 种树木预设，从橡树、枫树到樱花树、棕榈、云杉和灌木。
+- **生长。** 芽争夺光照，被遮蔽的枝条逐渐枯落，枝干逐年增粗。种子和参数相同，长出的树就完全相同。内置 13 种树木预设，从橡树、枫树到樱花树、棕榈、云杉和灌木。
 - **风力。** 主干、大枝和分枝由弹簧关节带动摇摆，细枝沿弧线弯曲，每片叶子绕自己的叶柄抖动。可以设定稳定风速，也可以播放由多次阵风组成的时间轴。
-- **四季与叶片生命周期。** 每片叶子都有自己的时间表：萌芽、展开、长大，变黄、变橙或变红，再干枯、脱落。可以停在一年中的任意时刻，也可以连续播放一整年。松树四季常绿。
+- **四季与叶片生命周期。** 每片叶子都有自己的时间表：萌芽、展开、长大，变黄、变橙或变红，再干枯、脱落。可以停在一年中的任意时刻，也可以连续播放一整年。常绿树种四季常青。
 - **落叶。** 叶片从原本生长的位置脱落，随风翻飞飘移，最后落到地面。强阵风会让叶子提前掉落。
 - **雪。** 雪花随风飘移。积雪压弯枝条，直到被阵风抖落；地面积雪有真实的厚度，并会慢慢融化。
 - **雨与水洼。** 雨势可从毛毛雨一直调到暴雨。雨水使树皮、树叶和泥土颜色变深，在低洼处积成水洼。水洼会倒映树木和天空、泛起涟漪，雨停后逐渐干涸。
-- **森林。** 用少数几棵长成的树，在同一场景中绘制数百棵树。近处的树是带多级细节的网格，远处的树是平面图像，风、四季和天气对它们全部有效。
-- **游戏互动。** 角色、球或任何移动的球体和胶囊体都能拨开枝叶，随后树会弹回。树木、草、粒子和物理可以共用同一个风。
-- **导出动画 GLB。** 把树保存给 Unity、Godot 或 Blender 使用，包含骨骼、风循环、生长过程和四季。
+- **森林。** 用少数几棵长成的树，在同一场景中绘制数百棵树。近处的树是带多个细节层级的网格，远处的树是平面图片，风、四季和天气对它们全部有效。
+- **游戏互动。** 角色、球或任何移动的球体和胶囊体都能拨开枝叶，随后树会弹回。树木、草、粒子和物理效果可以共用同一个风场。
+- **导出动画 GLB。** 把树导出到 Unity、Godot 或 Blender，文件包含骨骼、风动循环、生长过程和四季。
 - **画质等级。** `mobile`、`low`、`medium`、`high` 只改变绘制的精细程度，不改变树的形状。
 - **移动端。** `mobile` 等级面向手机；演示页面为手机和平板提供了专门的触控布局。
 - **TypeScript 与 React。** 所有类型和选项都有声明和说明。React Three Fiber 组件可按需导入。
@@ -36,8 +36,8 @@ CanopyForge 是一个采用 MIT 许可证的 JavaScript 库。它先模拟树木
 | ![生长](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/growth.webp) | ![风](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/wind.webp) |
 | **叶片的一年** | **秋日落叶** |
 | ![叶片的一年](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/year.webp) | ![秋日落叶](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/leaves.webp) |
-| **积雪渐厚，随后被阵风抖落** | **下雨、积水与变干** |
-| ![积雪渐厚，随后被阵风抖落](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/snow.webp) | ![下雨、积水与变干](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/rain.webp) |
+| **积雪渐厚，随后被阵风抖落** | **下雨、水洼与变干** |
+| ![积雪渐厚，随后被阵风抖落](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/snow.webp) | ![下雨、水洼与变干](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/rain.webp) |
 
 | 40 年树龄的悬铃木 | 骨架视图 | 30 m/s 的风暴 |
 | --- | --- | --- |
@@ -67,6 +67,8 @@ npm install github:dodosann2024/canopyforge three
 ```
 
 `three` 是对等依赖（peer dependency），要求 0.160 或更高版本，开发时使用 0.188。本包仅提供 ESM 格式，并附带 TypeScript 类型声明。
+
+本页介绍的是 0.2.0 版。如果页首的徽章仍显示较旧的版本，请从 GitHub 安装。各版本的变化见[更新日志](CHANGELOG.md)（英文）。
 
 ## 快速上手
 
@@ -144,12 +146,12 @@ renderer.render(scene, camera);
 ```js
 const cherry = createTree({ species: "cherry", quality: "medium" });
 scene.add(cherry.object);
-cherry.setYear(0.28); // 盛花期，约 4 月 12 日
+cherry.setYear(0.28); // 盛花期，约 4 月 13 日
 ```
 
 | `species` | 树种 | 特点 |
 | --- | --- | --- |
-| `"cherry"` | 樱花树 | 四月先开粉色的花，花瓣飘落后再长叶。秋季变为橙色。 |
+| `"cherry"` | 樱花树 | 四月先开花后长叶，花为粉色，随后花瓣飘落。秋季变为橙色。 |
 | `"maple"` | 枫树 | 树冠宽大浓密。十月呈鲜明的橙红色，可用 `setYear(0.79)` 查看。 |
 | `"silverBirch"` | 白桦 | 树形修长，树皮洁白，细枝纤柔。秋季变黄。 |
 | `"weepingWillow"` | 垂柳 | 长长的枝条几乎垂到地面，随风摆动。 |
@@ -157,9 +159,9 @@ cherry.setYear(0.28); // 盛花期，约 4 月 12 日
 | `"palm"` | 棕榈 | 一根光秃的树干，顶端长着羽状大叶。四季常绿。 |
 | `"shrub"` | 灌木 | 松散的灌丛，高约 2 米。冬季落叶。 |
 | `"boxwood"` | 黄杨 | 低矮浓密的灌丛，高约 1 米。四季常绿。 |
-| `"sycamore"`, `"oak"`, `"pine"`, `"birch"`, `"willow"` | 悬铃木、橡树、松树、桦树、柳树 | 最初的五种预设，保持不变。其中松树是伞形树冠，桦树和柳树的树冠较稀疏；想要经典树形，请用 `spruce`、`silverBirch` 和 `weepingWillow`。 |
+| `"sycamore"`, `"oak"`, `"pine"`, `"birch"`, `"willow"` | 悬铃木、橡树、松树、桦树、柳树 | 最早的五种预设。其中桦树和柳树的树冠较稀疏；想要经典树形，请用 `silverBirch` 和 `weepingWillow`。 |
 
-前八种在 0.1.1 版之后才加入。下个版本发布之前，请按上文的方法从 GitHub 安装。云杉、棕榈、白桦和两种灌木有自己的生长规则，会忽略部分参数。可以用 `paramApplies(species, key)` 查询某个参数是否有效。
+云杉、棕榈等部分树种有自己的生长规则，会忽略部分参数。可以用 `paramApplies(species, key)` 查询某个参数是否有效。
 
 ### 森林
 
@@ -185,15 +187,13 @@ forest.aimShadow(sun, camera); // 可选：相机附近的清晰阴影
 forest.update(dt, camera, time);
 ```
 
-`createForest` 在 0.1.1 版之后才加入。下个版本发布之前，请按上文的方法从 GitHub 安装。
-
 细节随距离降低，并保持在三角形预算之内，因此绘制 1,000 棵树的开销与 200 棵相近。生成树木需要几秒钟。若不想让页面卡住，可以在 Worker 中生成 `forestTrees(options, quality)` 列出的树，再按相同顺序通过 `results` 传给 `createForest`。
 
-### 角色互动与游戏风
+### 角色互动与风场
 
 ![一个球滚过灌木，枝叶在它身后合拢](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/contact.webp)
 
-把会碰到树的物体交给树或森林，并让场景中的一切共用一个风：
+把会碰到树的物体交给树或森林，并让场景中的一切共用同一个风场：
 
 ```js
 import { createWind } from "canopyforge";
@@ -206,14 +206,14 @@ tree.push([0, 2, 0.5], [0, 0, -40]); // 撞击：位置和冲量，单位 N·s
 const wind = createWind({ direction: [1, 0, 0.3], strength: 5, gustiness: 0.4 });
 tree.setWind(wind);
 forest.setWind(wind);
-wind.gust({ peak: 18, length: 3 }); // 一阵穿过场景的阵风
+wind.gust({ peak: 18, length: 3 }); // 随时可以调用
 
 // 在动画循环中：
 wind.update(dt); // 在树之前
 const { x, z } = wind.sample(mesh.position); // 该处的风，单位 m/s
 ```
 
-灌木和细枝会立刻让开，粗枝能顶住。`wind.sample` 返回的阵风和涡流与吹弯该处树木的完全相同，可以查询现在或几秒之后。`windShader(wind)` 在着色器中提供同样的风，适合草和旗帜。在森林中，只有近到以网格绘制的树才有反应。库不会阻挡你的角色，请交给物理引擎处理。在 React 中使用 `<Collider>` 和 `useWind`。详见[互动指南](https://dodosann2024.github.io/canopyforge/docs/zh/guide/interaction)。
+灌木和细枝会立刻让开，粗枝能顶住。`wind.sample` 返回的阵风和涡流与吹弯该处树木的完全相同，可以查询现在或几秒之后。`windShader(wind)` 在着色器中提供同样的风，适合草和旗帜。在森林中，只有近到以网格绘制的树才有反应。本库不会阻挡你的角色，碰撞请交给物理引擎处理。在 React 中使用 `<Collider>` 和 `useWind`。详见[互动指南](https://dodosann2024.github.io/canopyforge/docs/zh/guide/interaction)。
 
 ### Unity、Godot 与 Blender
 
@@ -227,9 +227,7 @@ import { exportTreeGlb, SEASONS } from "canopyforge/glb";
 const file = await exportTreeGlb(tree.result, { growth: true, variants: SEASONS }); // Sway、Grow 和四季
 ```
 
-风的片段 `Sway` 可无缝循环，`Grow` 从幼苗长到完整大小。四季保存为材质变体，而 Godot 不读取变体，因此请用 `year: SEASONS.autumn` 为它按季节各导出一个文件。导出的文件通过了 Khronos glTF 验证器，并在 Three.js、Godot 4.8 和 Blender 5.2 中试用过，但没有在 Unity 中实际试用。各软件的导入方法见[导出指南](https://dodosann2024.github.io/canopyforge/docs/zh/guide/export)。
-
-碰撞体、共用的风和 `canopyforge/glb` 在 0.1.1 版之后才加入。下个版本发布之前，请按上文的方法从 GitHub 安装。
+风动片段 `Sway` 可无缝循环，`Grow` 从幼苗长到完整大小。四季保存为材质变体，而 Godot 不读取变体，因此请用 `year: SEASONS.autumn` 为它按季节各导出一个文件。导出的文件通过了 Khronos glTF 验证器，并在 Three.js、Godot 4.8 和 Blender 5.2 中实际测试过，但没有在 Unity 中测试。各软件的导入方法见[导出指南](https://dodosann2024.github.io/canopyforge/docs/zh/guide/export)。
 
 ### React Three Fiber
 
@@ -249,7 +247,7 @@ import { Forest, Tree, Weather } from "canopyforge/r3f";
 </Canvas>
 ```
 
-React 和 Fiber 是可选的对等依赖，核心库不使用它们。另有 `useTree`、`useForest` 和 `useWeather` 三个 Hook。详见 [React 指南](https://dodosann2024.github.io/canopyforge/docs/zh/guide/react)。此入口在 0.1.1 版之后才加入。下个版本发布之前，请按上文的方法从 GitHub 安装。
+React 和 Fiber 是可选的对等依赖，核心库不使用它们。另有 `useTree`、`useForest` 和 `useWeather` 三个 Hook。详见 [React 指南](https://dodosann2024.github.io/canopyforge/docs/zh/guide/react)。
 
 ### 示例
 
@@ -258,9 +256,9 @@ React 和 Fiber 是可选的对等依赖，核心库不使用它们。另有 `us
 | 示例 | 内容 | 打开 |
 | --- | --- | --- |
 | 单棵树 | 树种、风、生长回放 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/basic-tree?file=main.js) · [源码](examples/basic-tree) |
-| 森林 | 混合树种、一年中的时间、阴影 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/forest?file=main.js) · [源码](examples/forest) |
+| 森林 | 混合树种、一年中的时刻、阴影 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/forest?file=main.js) · [源码](examples/forest) |
 | 四季与天气 | 播放一年、雨、水洼、雪 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/weather-seasons?file=main.js) · [源码](examples/weather-seasons) |
-| 角色与风 | 灌木丛中的角色，草和种子随同一个风摆动，阵风 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/interaction?file=main.js) · [源码](examples/interaction) |
+| 角色与风 | 灌木丛中的角色，由同一个风场吹动的草和飘飞的种子，阵风 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/interaction?file=main.js) · [源码](examples/interaction) |
 | 动画 GLB | 导出、四季、生长、下载 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/animated-glb?file=main.js) · [源码](examples/animated-glb) |
 | React Three Fiber | 以组件形式使用树、森林和天气 | [StackBlitz](https://stackblitz.com/github/dodosann2024/canopyforge/tree/main/examples/react-three-fiber?file=App.jsx) · [源码](examples/react-three-fiber) |
 
@@ -290,7 +288,7 @@ console.log(result.height, result.nodeCount);
 | `defaultParams(species)` | 返回某个树种的预设参数。`SPECIES_IDS` 列出全部树种。 |
 | `paramApplies(species, key)` | 返回某个生长参数对该树种是否有效。 |
 
-生长模型是扩展的 Borchert-Honda 模型，参考了 Palubicki 等人 2009 年的论文。树冠形状、叶簇和光秃的内膛枝都来自对光照的竞争，而不是套用预设轮廓。
+生长模型是扩展的 Borchert-Honda 模型，参考了 Palubicki 等人 2009 年的论文。树冠形状、叶团和光秃的内膛枝都来自对光照的竞争，而不是套用预设轮廓。
 
 ### 树木
 
@@ -299,7 +297,7 @@ console.log(result.height, result.nodeCount);
 | `createTree(options)` | 生成一棵树并返回 `Tree`。可传入 `species`、`quality`、`bark`，以及 `age`、`seed` 等任意生长参数。 |
 | `Tree.fromResult(result, options)` | 用在别处（例如 Worker 中）得到的生长结果创建 `Tree`。 |
 | `tree.object` | 要加入场景的 `THREE.Group`。 |
-| `tree.update(dt, time)` | 推进生长、风力和叶片动画。每帧调用一次，单位为秒。 |
+| `tree.update(dt, time)` | 更新生长、风力和叶片动画。每帧调用一次，单位为秒。 |
 | `tree.playGrowth(yearsPerSecond)`<br>`tree.setGrowthTime(year)` | 从头播放生长过程，或显示指定树龄时的样子。 |
 | `tree.setWind({ direction, strength, curve, time, enabled })` | 设置风向和稳定风速（m/s），或播放阵风曲线。`defaultWindClip()` 返回一条示例曲线。 |
 | `tree.setSeason(0..1)`<br>`tree.setLeafFall({ enabled, mode, rate, gustThreshold })` | 不依赖日期的简易秋季效果：为叶片着色，并控制落叶方式。`mode` 可取 `"occasional"`（零星飘落）或 `"autumn"`（秋季落叶）。 |
@@ -329,7 +327,7 @@ console.log(result.height, result.nodeCount);
 | `weather.add(tree)`<br>`weather.remove(tree)` | 让天气作用于某棵树，或取消作用。 |
 | `weather.addGround(material)`<br>`weather.removeGround(material)` | 让标准的 Three.js 材质可以变湿、积水和积雪。地面应水平且高度为 0。`weather.removeGround(material)` 可恢复干燥的外观。 |
 | `weather.set({ rain, snow, temperature, pace })` | 雨和雪的取值为 0 到 1。`temperature`（°C）控制融雪速度，`pace` 加快整体变化。 |
-| `weather.update(dt, camera)` | 推进天气变化。请在 `tree.update` 之前调用。 |
+| `weather.update(dt, camera)` | 更新天气。请在 `tree.update` 之前调用。 |
 | `weather.renderReflections(renderer, scene, camera)` | 绘制水洼中的倒影，请在绘制场景之前调用。不调用时，水洼只显示天空和树木的大致轮廓。 |
 | `weather.state`<br>`weather.light` | 当前的雨、雪、湿润度、水洼和积雪状态；用于倒影和雪花的天空颜色。 |
 | `weather.reset(state)` | 直接跳到某个状态，例如 `{ snowCover: 0.8 }`。 |
@@ -342,13 +340,13 @@ console.log(result.height, result.nodeCount);
 | 调用 | 作用 |
 | --- | --- |
 | `createForest(options)` | 返回 `Forest`。可传入 `count`、`area`、`spacing`、`species`、`variants`、`scale`、`seed`、`quality`；用 `height(x, z)` 适应起伏的地面，用 `keep(x, z)` 和 `clearings` 留出道路和空地，用 `placements` 指定准确位置，以及 `results`。`species` 中的每一项还可以设置 `age`、`variants`、`scale` 和 `params`。 |
-| `forest.object`<br>`forest.update(dt, camera, time)` | 要加入场景的 `THREE.Group`。`update` 负责剔除视野外的树、选择细节等级，并推进风和四季。每帧调用一次。 |
+| `forest.object`<br>`forest.update(dt, camera, time)` | 要加入场景的 `THREE.Group`。`update` 负责剔除视野外的树、选择细节层级，并更新风和四季。每帧调用一次。 |
 | `forest.scatter(options)` | 重新布置树木，例如改变数量或面积。不会重新生成树，所以很快。 |
 | `forest.setWind(options)`<br>`forest.setSeason(0..1)`<br>`forest.setYear(0..1)`<br>`forest.playYear(seconds, { from, loop })` | 用法与 `Tree` 相同。阵风会依次吹过森林，每棵树的时节略有早晚。只有设定了一年中的时刻，树叶才会飘落。 |
 | `forest.aimShadow(light, camera)` | 让平行光的阴影跟随相机移动。更远的树在地面上仍有柔和的阴影。请在 `update` 之前调用。 |
-| `forest.prepare(renderer)` | 立即绘制远处树木所用的图像，而不是在开始时每帧绘制一张。 |
+| `forest.prepare(renderer)` | 立即绘制远处树木所用的图片，而不是在开始时每帧绘制一张。 |
 | `forestTrees(options, quality)` | 这些选项需要生成的树，形式为 `{ params }`。`canopyforge/core` 中也有。 |
-| `forest.getStats()`<br>`forest.dispose()` | 返回视野内的树、网格、图像、三角形和绘制调用的数量；释放全部资源。 |
+| `forest.getStats()`<br>`forest.dispose()` | 返回视野内的树、网格、图片、三角形和绘制调用的数量；释放全部资源。 |
 
 `weather.add(forest)` 的用法与单棵树相同，要求地面水平且高度为 0。
 
@@ -358,10 +356,10 @@ console.log(result.height, result.nodeCount);
 | --- | --- |
 | `tree.addColliders(list)`<br>`tree.removeColliders(list)` | 拨开枝叶的球体 `{ center, radius }` 和胶囊体 `{ start, end, radius }`，每次 `update` 时读取。`Forest` 也有此方法。 |
 | `tree.push(point, impulse, radius)` | 把某处附近的一切撞开。`impulse` 的单位是牛顿·秒。`Forest` 也有此方法。 |
-| `createWind({ direction, strength, gustiness, curve })` | 供整个场景共用的风。把它传给 `setWind`，并在更新树之前调用 `wind.update(dt)`。 |
-| `wind.set(options)`<br>`wind.gust({ peak, length, delay })` | 更改风向、强度和阵风程度；送出一阵穿过场景的阵风。 |
-| `wind.sample(position, time)` | 某一地点和时刻的风的速度向量（m/s）。`tree.sampleWind` 和 `forest.sampleWind` 查询它们自己的风。 |
-| `windShader(wind)` | 同一个风的 GLSL 代码，供你自己的材质使用。 |
+| `createWind({ direction, strength, gustiness, curve })` | 创建供整个场景共用的风场。把它传给 `setWind`，并在更新树之前调用 `wind.update(dt)`。 |
+| `wind.set(options)`<br>`wind.gust({ peak, length, delay })` | 更改风向、强度和阵风程度；触发一次穿过场景的阵风。 |
+| `wind.sample(position, time)` | 返回某一地点和时刻的风速向量（m/s）。`tree.sampleWind` 和 `forest.sampleWind` 则查询它们各自的风。 |
+| `windShader(wind)` | 同一个风场的 GLSL 代码，供你自己的材质使用。 |
 | `exportTreeGlb(result, options)` | 返回动画 `.glb` 文件的字节。选项有 `quality`、`sway`、`growth`、`year`、`variants`、`bones` 和 `bark`。 |
 
 ## 画质等级
@@ -370,10 +368,10 @@ console.log(result.height, result.nodeCount);
 
 | 画质 | 三角形 | 叶片 | 空中落叶 | 雪花 | 雨滴 | 倒影尺寸 | 适用场景 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `mobile` | 76 万 | 26 万 | 1,000 | 2,600 | 2,200 | 320 px | 手机 |
-| `low` | 145 万 | 43 万 | 3,500 | 6,500 | 5,500 | 448 px | 平板和性能较弱的 GPU |
-| `medium` | 279 万 | 78 万 | 6,800 | 13,000 | 12,000 | 640 px | 桌面端（默认） |
-| `high` | 853 万 | 156 万 | 12,000 | 24,000 | 22,000 | 1024 px | 静态图、特写、高性能 GPU |
+| `mobile` | 76 万 | 25.9 万 | 1,000 | 2,600 | 2,200 | 320 px | 手机 |
+| `low` | 150 万 | 43.2 万 | 3,500 | 6,500 | 5,500 | 448 px | 平板和性能较弱的 GPU |
+| `medium` | 280 万 | 77.8 万 | 6,800 | 13,000 | 12,000 | 640 px | 桌面端（默认） |
+| `high` | 850 万 | 156 万 | 12,000 | 24,000 | 22,000 | 1024 px | 静态图、特写、高性能 GPU |
 
 `QUALITY_BUDGET[quality].shadowMap` 给出建议的阴影贴图尺寸。灯光和阴影需要你自行设置。
 
@@ -390,7 +388,7 @@ console.log(result.height, result.nodeCount);
 
 [在线演示](https://dodosann2024.github.io/canopyforge/)是一个小型树木编辑器，提供树种预设、生长回放、可搜索的参数面板、风力时间轴、四季和天气。界面默认使用简体中文，可切换为英文。
 
-- **天气**面板包含四季按钮、一年中的时间滑块、雨和雪。可通过 [`?panel=weather`](https://dodosann2024.github.io/canopyforge/?panel=weather) 直接打开。
+- **天气**面板包含四季按钮、用来选择一年中时刻的滑块，以及雨和雪。可通过 [`?panel=weather`](https://dodosann2024.github.io/canopyforge/?panel=weather) 直接打开。
 - 画面上方的**森林**开关可以显示 50 到 1,000 棵树，以及帧率、三角形和绘制调用数量。可通过 [`?forest=500`](https://dodosann2024.github.io/canopyforge/?forest=500) 直接打开。
 - **触碰**会放入一个小球，可以拖动，也可以用 W、A、S、D 键让它穿过枝叶。点击或点按枝条会推它一下。文件菜单可以导出动画 GLB。
 - 在触摸屏上，单指旋转，双指缩放和平移。手机默认使用 `mobile`，平板默认使用 `low`，其他设备默认使用 `medium`。可以在网址后添加参数来指定，例如 `?quality=high`。

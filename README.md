@@ -16,7 +16,7 @@ CanopyForge is an MIT-licensed JavaScript library. It simulates how a tree grows
 
 - **Growth.** Buds compete for light, shaded limbs die off, and the wood thickens every year. The same seed and parameters always give the same tree. Presets are included for 13 species, from oak and maple to cherry, palm, spruce, and shrubs.
 - **Wind.** The trunk, limbs, and branches sway on springs, twigs bend along arcs, and every leaf flutters around its own stalk. Set a steady wind, or play a timeline of gusts.
-- **Seasons and leaf life cycle.** Each leaf has its own dates: it buds, unfolds, grows, turns yellow, orange, or red, dries, and drops. Hold any moment of the year or let the year play. Pines stay green.
+- **Seasons and leaf life cycle.** Each leaf has its own dates: it buds, unfolds, grows, turns yellow, orange, or red, dries, and drops. Hold any moment of the year or let the year play. Evergreens stay green.
 - **Falling leaves.** Leaves drop from where they hang, flutter and drift with the wind, and settle on the ground. Strong gusts bring them down early.
 - **Snow.** Flakes drift in the wind. Snow gathers on branches and weighs them down until gusts shake it loose. On the ground it builds up real depth and slowly melts away.
 - **Rain and puddles.** Rain ranges from drizzle to downpour. It darkens bark, leaves, and soil. Puddles collect in hollows, reflect the tree and the sky, ripple, and dry up again.
@@ -67,6 +67,8 @@ npm install github:dodosann2024/canopyforge three
 ```
 
 `three` is a peer dependency (0.160 or newer; development uses 0.188). The package is ESM only and includes TypeScript declarations.
+
+This page describes version 0.2.0. If the badge at the top still shows an older version, install from GitHub. The [changelog](CHANGELOG.md) lists what each version added.
 
 ## Quick start
 
@@ -144,7 +146,7 @@ Thirteen presets work in `createTree` and `createForest` alike, with wind, seaso
 ```js
 const cherry = createTree({ species: "cherry", quality: "medium" });
 scene.add(cherry.object);
-cherry.setYear(0.28); // in full bloom, about 12 April
+cherry.setYear(0.28); // in full bloom, about 13 April
 ```
 
 | `species` | Tree | What to expect |
@@ -157,9 +159,9 @@ cherry.setYear(0.28); // in full bloom, about 12 April
 | `"palm"` | Palm | One bare trunk with a crown of fronds. Evergreen. |
 | `"shrub"` | Shrub | Loose bush, about 2 m tall. Loses its leaves in winter. |
 | `"boxwood"` | Boxwood | Low, dense bush, about 1 m tall. Evergreen. |
-| `"sycamore"`, `"oak"`, `"pine"`, `"birch"`, `"willow"` | Sycamore, oak, pine, birch, willow | The original five, unchanged. This pine has an umbrella crown, and this birch and willow have thin crowns, so for the classic shapes use `spruce`, `silverBirch`, and `weepingWillow`. |
+| `"sycamore"`, `"oak"`, `"pine"`, `"birch"`, `"willow"` | Sycamore, oak, pine, birch, willow | The first five presets. This birch and willow have thin crowns, so for the classic shapes use `silverBirch` and `weepingWillow`. |
 
-The first eight are newer than version 0.1.1. Until the next release, install from GitHub as shown above. Spruce, palm, silver birch, and the two bushes follow growth rules of their own and ignore some parameters. `paramApplies(species, key)` tells which ones have an effect.
+Some presets, such as spruce and palm, follow growth rules of their own and ignore some parameters. `paramApplies(species, key)` tells which ones have an effect.
 
 ### Forests
 
@@ -184,8 +186,6 @@ weather.add(forest); // optional
 forest.aimShadow(sun, camera); // optional: sharp shadows near the camera
 forest.update(dt, camera, time);
 ```
-
-`createForest` is newer than version 0.1.1. Until the next release, install from GitHub as shown above.
 
 Detail falls with distance and keeps to a triangle budget, so 1,000 trees cost about as much to draw as 200. Growing the trees takes a few seconds. To keep the page responsive, grow the list from `forestTrees(options, quality)` in workers and pass the results to `createForest` as `results`, in the same order.
 
@@ -229,8 +229,6 @@ const file = await exportTreeGlb(tree.result, { growth: true, variants: SEASONS 
 
 The wind clip `Sway` loops without a seam, and `Grow` runs from seedling to full size. Seasons are material variants, which Godot does not read, so export one file per season for it with `year: SEASONS.autumn`. The files pass the Khronos glTF validator and were tried in Three.js, Godot 4.8, and Blender 5.2, but not in Unity itself. The [export guide](https://dodosann2024.github.io/canopyforge/docs/guide/export) explains the import into each program.
 
-Colliders, the shared wind, and `canopyforge/glb` are newer than version 0.1.1. Until the next release, install from GitHub as shown above.
-
 ### React Three Fiber
 
 `canopyforge/r3f` has components for React Three Fiber 8 and 9. They update and clean up by themselves:
@@ -249,7 +247,7 @@ import { Forest, Tree, Weather } from "canopyforge/r3f";
 </Canvas>
 ```
 
-React and Fiber are optional peer dependencies, and the core library does not use them. There are also the hooks `useTree`, `useForest`, and `useWeather`. The [React guide](https://dodosann2024.github.io/canopyforge/docs/guide/react) has the details. This entry is newer than version 0.1.1. Until the next release, install from GitHub as shown above.
+React and Fiber are optional peer dependencies, and the core library does not use them. There are also the hooks `useTree`, `useForest`, and `useWeather`. The [React guide](https://dodosann2024.github.io/canopyforge/docs/guide/react) has the details.
 
 ### Examples
 

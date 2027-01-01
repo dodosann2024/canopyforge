@@ -1,6 +1,6 @@
 {
   "name": "canopyforge",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "CanopyForge — procedural trees for Three.js with growth, wind, seasons, snow, and rain",
   "type": "module",
   "license": "MIT",
@@ -55,6 +55,7 @@
   "files": [
     "dist",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE",
     "THIRD_PARTY_NOTICES.md"
   ],
