@@ -1,8 +1,10 @@
 import * as THREE from "three";
+import { monumentSize } from "../core/monument";
 import type { QualityBudget } from "../core/quality";
 import type { WindRig } from "../core/rig";
 import { Rng, hashSeed } from "../core/rng";
 import { SPECIES } from "../core/species";
+import { TrunkRelief } from "../core/trunkRelief";
 import type { GrowResult } from "../core/types";
 
 const TAU = Math.PI * 2;
@@ -11,6 +13,8 @@ const BARK_TILE = 1.15;
 const NEVER = 1e6;
 /** Branches thinner than this lose rings at lower quality. */
 const TWIG = 0.013;
+/** Boughs thicker than this are larger than any common tree has, and get more segments. */
+const BOUGH = 0.9;
 /** Branches thinner than this cast no shadow of their own; their leaves do. */
 const SHADOW_TWIG = 0.007;
 /** Shed branches kept for growth playback. */
@@ -83,8 +87,26 @@ export class WoodBuffer {
   }
 }
 
+/** What makes a trunk more than a cylinder. */
+export interface Foot {
+  readonly roots: readonly { angle: number; strength: number }[];
+  /** Radius multiplier around the trunk at a height in metres. */
+  scale(angle: number, height: number): number;
+  /** Set for the giants. Their relief goes all the way up, and takes more segments. */
+  readonly giant?: { relief: TrunkRelief; size: number };
+}
+
+/** The foot of a grown tree. */
+export function footOf(result: GrowResult, rng: Rng): Foot {
+  const { habit } = SPECIES[result.params.species];
+  if (habit?.form?.kind !== "monument") return new RootFlare(rng, habit?.roots ?? 1);
+  const relief = new TrunkRelief(habit.form.trunk.relief, result.params.seed);
+  const size = monumentSize(habit.form, result.age) * (result.params.growLength / SPECIES[result.params.species].params.growLength);
+  return { roots: relief.roots, scale: (angle, height) => relief.scale(angle, height / size), giant: { relief, size } };
+}
+
 /** Buttress lobes at the foot of the trunk. */
-export class RootFlare {
+export class RootFlare implements Foot {
   readonly roots: { angle: number; strength: number }[] = [];
 
   /** @param strength 1 for a full foot, 0 for a plain cylinder */
@@ -142,12 +164,18 @@ export function woodLight(result: GrowResult): Float32Array {
   return light;
 }
 
-function segmentsFor(radius: number, height: number, budget: QualityBudget, trunk: boolean): number {
+/** Branches of this tree that are thinner lose rings. Those of a tree with huge leaves are seen from further away. */
+const twigLimit = (result: GrowResult): number => TWIG * Math.max(1, SPECIES[result.params.species].habit?.form?.kind === "monument" ? SPECIES[result.params.species].look.leafSize / 0.14 : 1);
+
+function segmentsFor(radius: number, height: number, budget: QualityBudget, trunk: Foot | null, thin = TWIG): number {
   const [foot, bole, limb, branch, twig] = budget.radial;
+  // Enough for each strand to be round.
+  if (trunk?.giant) return Math.round((trunk.giant.relief.spec.strands * foot) / 7);
   if (trunk && height < 2.2) return foot;
+  if (radius > BOUGH) return Math.round(bole * 1.3);
   if (radius > 0.13) return bole;
   if (radius > 0.045) return limb;
-  if (radius > TWIG) return branch;
+  if (radius > thin) return branch;
   return twig;
 }
 
@@ -157,10 +185,13 @@ export function buildWood(result: GrowResult, rig: WindRig, budget: QualityBudge
   const out = new WoodBuffer();
   const rng = new Rng(hashSeed(result.params.seed, 301));
   const strength = SPECIES[result.params.species].habit?.roots ?? 1;
-  const flare = new RootFlare(rng, strength);
+  const flare = footOf(result, rng);
   const use = past ? pastNodes(result) : null;
 
   const thin: number[] = [];
+  const limit = twigLimit(result);
+  /** Every n-th ring of a vine stays, or it could not bend. */
+  const vineStep = Math.min(budget.twigStep, 4);
   const include = (i: number): boolean => (use ? use[i] === 1 : s.death[i] === Infinity);
   for (let i = past ? 1 : 0; i < s.count; i++) {
     if (!include(i)) continue;
@@ -170,7 +201,8 @@ export function buildWood(result: GrowResult, rig: WindRig, budget: QualityBudge
     if (s.radius[i] < SHADOW_TWIG) thin.push(i);
     else axis(i);
   }
-  if (!past && strength > 0) surfaceRoots(out, result.skeleton.radius[0] * (0.4 + 0.6 * strength), flare, budget, rng);
+  if (!past && flare.giant) giantRoots(out, result.skeleton.radius[0], flare, budget, rng);
+  else if (!past && strength > 0) surfaceRoots(out, result.skeleton.radius[0] * (0.4 + 0.6 * strength), flare, budget, rng);
   const shadowIndices = out.index.length;
   thin.forEach(axis);
   const geometry = out.build();
@@ -191,7 +223,8 @@ export function buildWood(result: GrowResult, rig: WindRig, budget: QualityBudge
     }
     for (let k = 0; k < chain.length; k++) {
       const i = chain[k];
-      if (s.radius[i] < TWIG && k < chain.length - 1 && (k % budget.twigStep !== 0 || budget.twigStep === Infinity)) continue;
+      const every = s.hold?.[i] ? vineStep : budget.twigStep;
+      if (s.radius[i] < limit && k < chain.length - 1 && (k % every !== 0 || every === Infinity)) continue;
       const from = rings[rings.length - 1];
       const to = ringAt(i, 0, s.radius[i]);
       const cuts = trunk && to.y < 2.4 ? 4 : 1;
@@ -213,7 +246,7 @@ export function buildWood(result: GrowResult, rig: WindRig, budget: QualityBudge
       }
     }
     if (rings.length < 2) return;
-    tube(out, rings, budget, trunk ? flare : null);
+    tube(out, rings, budget, trunk ? flare : null, limit);
   }
 
   function ringAt(i: number, lift: number, radius: number): Ring {
@@ -258,7 +291,7 @@ function pastNodes(result: GrowResult): Uint8Array {
   return use;
 }
 
-export function tube(out: WoodBuffer, rings: Ring[], budget: QualityBudget, flare: RootFlare | null): void {
+export function tube(out: WoodBuffer, rings: Ring[], budget: QualityBudget, flare: Foot | null, thin = TWIG): void {
   const n = rings.length;
   const tangent = new THREE.Vector3();
   const before = new THREE.Vector3();
@@ -269,7 +302,8 @@ export function tube(out: WoodBuffer, rings: Ring[], budget: QualityBudget, flar
   const turn = new THREE.Quaternion();
   let widest = 0;
   for (const r of rings) widest = Math.max(widest, r.radius);
-  const around = Math.max(1, Math.round((TAU * widest) / BARK_TILE));
+  const tile = flare?.giant?.relief.spec.bark ?? (widest > BOUGH ? BARK_TILE * 2 : BARK_TILE);
+  const around = Math.max(1, Math.round((TAU * widest) / tile));
   let v = 0;
   let base = -1;
   let segsBefore = 0;
@@ -296,7 +330,7 @@ export function tube(out: WoodBuffer, rings: Ring[], budget: QualityBudget, flar
     }
     before.copy(tangent);
     w.crossVectors(tangent, u);
-    const segs = segmentsFor(r.radius, r.y, budget, flare !== null);
+    const segs = segmentsFor(r.radius, r.y, budget, flare, thin);
     const start = out.size;
     for (let k = 0; k <= segs; k++) {
       const angle = (k / segs) * TAU;
@@ -304,6 +338,8 @@ export function tube(out: WoodBuffer, rings: Ring[], budget: QualityBudget, flar
       const radius = flare ? r.radius * flare.scale(angle, r.y) : r.radius;
       p.set(r.x, r.y, r.z).addScaledVector(nrm, radius);
       out.vertex(p, nrm, (k / segs) * around, v, r);
+      // Little skylight gets into the grooves.
+      if (flare?.giant) out.meta[out.meta.length - 1] += Math.min(0.1, flare.giant.relief.ridge(angle, r.y / flare.giant.size) - 0.8) * 1.3;
     }
     if (base >= 0) out.stitch(base, segsBefore, start, segs);
     if (flare) trunkRows.push({ base: start, segs });
@@ -335,7 +371,7 @@ function flareNormals(out: WoodBuffer, rows: { base: number; segs: number }[]): 
 }
 
 /** Roots that leave the flare, run along the surface and sink into the ground. */
-function surfaceRoots(out: WoodBuffer, trunk: number, flare: RootFlare, budget: QualityBudget, rng: Rng): void {
+function surfaceRoots(out: WoodBuffer, trunk: number, flare: Foot, budget: QualityBudget, rng: Rng): void {
   if (trunk < 0.05) return;
   const joint: Ring = { x: 0, y: 0, z: 0, radius: 0, joint: 0, twig: 0, birth: 0, fx: 0, fy: 0, fz: 0, from: 0, death: NEVER, light: 0.55 };
   const segs = Math.max(6, budget.radial[2]);
@@ -390,4 +426,69 @@ function surfaceRoots(out: WoodBuffer, trunk: number, flare: RootFlare, budget: 
     // The trunk frame starts at +X and turns toward -Z, matching RootFlare.scale.
     root(x, -z, -r.angle, trunk * 0.4 * (0.7 + r.strength * 0.4), trunk * (4 + rng.next() * 3.5), trunk * 0.62, 0);
   }
+}
+
+/** Roots of a giant: long ridges that leave the buttresses, fork, wind over the ground and sink into it. */
+function giantRoots(out: WoodBuffer, trunk: number, foot: Foot, budget: QualityBudget, rng: Rng): void {
+  const { relief, size } = foot.giant!;
+  const { spread, roots: [reach, count], buttresses, bark } = relief.spec;
+  const joint: Ring = { x: 0, y: 0, z: 0, radius: 0, joint: 0, twig: 0, birth: 0, fx: 0, fy: 0, fz: 0, from: 0, death: NEVER, light: 0.55 };
+  const segs = Math.max(6, budget.radial[2]);
+  const steps = budget.stalks ? 26 : 14;
+  const grow = (x: number, z: number, heading: number, thick: number, length: number, lift: number, depth: number): void => {
+    let angle = heading;
+    const wave = [rng.range(0, TAU), rng.range(0, TAU)];
+    const fork = depth < 2 ? [Math.round(steps * rng.range(0.2, 0.35)), Math.round(steps * rng.range(0.45, 0.65))] : [];
+    const points: THREE.Vector3[] = [];
+    const radii: number[] = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const r = thick * Math.pow(1 - t, 0.8) + 0.008;
+      points.push(new THREE.Vector3(x, lift * Math.exp(-t * 5) + r * (0.3 - 1.4 * t) + 0.1 * r * Math.sin(t * 11 + wave[0]), z));
+      radii.push(r);
+      const turn = angle + 0.42 * Math.sin(t * 7 + wave[1]) * Math.min(1, t * 4);
+      x += Math.cos(turn) * (length / steps);
+      z += Math.sin(turn) * (length / steps);
+      angle += rng.signed() * 0.05;
+      if (fork.includes(i) && r > 0.03) grow(x, z, turn + (rng.chance(0.5) ? 1 : -1) * rng.range(0.35, 0.75), r * 0.7, length * (1 - t) * rng.range(0.7, 1), 0, depth + 1);
+    }
+    const rings = points.map((p, i): Ring => ({ ...joint, x: p.x, y: p.y, z: p.z, radius: radii[i] }));
+    ridge(out, rings, segs, bark);
+  };
+  const n = buttresses * count;
+  for (let i = 0; i < n; i++) {
+    const main = i % count === 0;
+    const { angle, strength } = foot.roots[Math.floor(i / count)];
+    const a = angle + (main ? 0 : ((i % count) / count) * (TAU / buttresses)) + rng.signed() * 0.06;
+    const edge = trunk * foot.scale(a, 0);
+    const thick = Math.sqrt(trunk) * (0.13 + 0.06 * spread) * (main ? 0.7 + 0.4 * strength : 0.55);
+    // It starts inside the foot. The trunk frame turns from +X toward -Z.
+    const start = edge - thick * 2 - trunk * 0.3;
+    grow(Math.cos(a) * start, -Math.sin(a) * start, -a, thick, reach * size * rng.range(0.6, 1.1) * (main ? 1 : 0.75), thick * 1.6, main ? 0 : 1);
+  }
+}
+
+/** A tube on the ground, taller than wide. */
+function ridge(out: WoodBuffer, rings: Ring[], segs: number, tile: number): void {
+  const up = new THREE.Vector3(0, 1, 0);
+  const [side, top, tangent, p, n] = Array.from({ length: 5 }, () => new THREE.Vector3());
+  const around = Math.max(1, Math.round((TAU * rings[0].radius) / tile));
+  let base = -1;
+  let v = 0;
+  rings.forEach((ring, i) => {
+    const [a, b] = [rings[Math.max(0, i - 1)], rings[Math.min(rings.length - 1, i + 1)]];
+    tangent.set(b.x - a.x, b.y - a.y, b.z - a.z).normalize();
+    side.crossVectors(up, tangent).normalize();
+    top.crossVectors(tangent, side);
+    if (i) v += Math.hypot(ring.x - rings[i - 1].x, ring.z - rings[i - 1].z) / tile;
+    const start = out.size;
+    for (let k = 0; k <= segs; k++) {
+      const turn = (k / segs) * TAU;
+      n.set(0, 0, 0).addScaledVector(side, Math.cos(turn)).addScaledVector(top, Math.sin(turn));
+      p.set(ring.x, ring.y, ring.z).addScaledVector(side, Math.cos(turn) * ring.radius * 0.9).addScaledVector(top, Math.sin(turn) * ring.radius * 1.15);
+      out.vertex(p, n, (k / segs) * around, v, ring);
+    }
+    if (base >= 0) out.stitch(base, segs, start, segs);
+    base = start;
+  });
 }
