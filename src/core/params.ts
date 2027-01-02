@@ -77,10 +77,11 @@ const FORM_KEYS: (keyof TreeParams)[] = ["age", "seed", "growLength", "growNodes
 /** What all of them but palms listen to, as those have no branches that join or die. */
 const BRANCH_KEYS: (keyof TreeParams)[] = ["thickenJoin", "thickenTipsReduce"];
 
-/** Whether a growth parameter changes anything for a species. Palms, conifers, birches and shrubs follow their own rules. */
+/** Whether a growth parameter changes anything for a species. Palms, conifers, birches, shrubs and the giants follow their own rules. */
 export function paramApplies(species: SpeciesId, key: keyof TreeParams): boolean {
   const kind = SPECIES[species].habit?.form?.kind;
   if (!kind || !(key in PARAM_LIMITS) || key === "detail" || FORM_KEYS.includes(key)) return true;
+  if (kind === "monument") return key === "thickenJoin";
   return (kind !== "palm" && BRANCH_KEYS.includes(key)) || (kind === "stem" && key === "thickenDeadwood");
 }
 

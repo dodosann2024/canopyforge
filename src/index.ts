@@ -82,6 +82,7 @@ export type {
   ScatterOptions,
   GrowthSample,
   SpeciesDef,
+  FlowerLook,
   SpeciesLook,
   SprayLook,
 } from "./core/index";

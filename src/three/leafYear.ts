@@ -17,7 +17,7 @@ const JUMP = 0.02;
 /** How far a long storm can run ahead of the calendar, in years. */
 const MAX_LEAD = 0.085;
 const BUCKETS = 1 << 16;
-/** Length of a loose petal in metres. A little larger than life, or it could not be seen. */
+/** Length of a loose petal in metres unless the species has its own. A little larger than life, or it could not be seen. */
 const PETAL = 0.026;
 
 const smooth = (a: number, b: number, v: number): number => {
@@ -180,7 +180,9 @@ export class LeafYear {
     const { part, shoot, leaf } = this.traits(rng.int(this.total));
     const [x, y, z] = leafHinge(part, shoot, leaf, source.sway);
     const pale = rng.next();
-    return { x, y, z, size: PETAL * rng.range(0.8, 1.25), curl: 0.1 + rng.next() * 0.35, colour: [0.86, 0.5 + pale * 0.22, 0.58 + pale * 0.2] };
+    // A single petal in the sun looks paler than a flower, so the tint counts twice.
+    const { tint, petal } = SPECIES[source.species].look.flower ?? { tint: [1, 1, 1], petal: PETAL };
+    return { x, y, z, size: petal * rng.range(0.8, 1.25), curl: 0.1 + rng.next() * 0.35, colour: [0.86 * tint[0] ** 2, (0.5 + pale * 0.22) * tint[1] ** 2, (0.58 + pale * 0.2) * tint[2] ** 2] };
   }
 
   dispose(): void {

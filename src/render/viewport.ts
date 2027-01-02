@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import type { GrowResult, Quality } from "../core/types";
+import type { GrowResult, Quality, SpeciesId } from "../core/types";
 import type { WeatherOptions, WeatherState } from "../core/weather";
-import type { ForestPlan } from "../core/forest";
+import { usualPitch, type ForestPlan } from "../core/forest";
 import { Forest, type ForestStats } from "../three/Forest";
 import { Tree } from "../three/Tree";
 import { Weather } from "../three/weather";
@@ -20,6 +20,11 @@ export type { EnvironmentId } from "./stage";
 const WIND: [number, number, number] = [-1, 0, 0.18];
 /** Turns the default tree so that its broadest side with clear limbs faces the camera. */
 const FACING = 3.93;
+/** Heading of the camera around a tree that has just been framed. */
+const VIEW = 0.42;
+/** The old cherry has a front, which is the side it was photographed from. */
+const facing = (species: SpeciesId): number => (species === "ancientSakura" ? VIEW : FACING);
+const isGiant = (species: SpeciesId): boolean => SPECIES[species].habit?.form?.kind === "monument";
 
 /** Pixels drawn at most on a light viewport; phones pack far more than the eye resolves. */
 const LITE_PIXELS = 1.1e6;
@@ -35,10 +40,16 @@ const FOREST_PIVOT = 5;
 const FOREST_PITCH = 8.6;
 
 /** A forest for `count` trees with a glade winding through it, so there is always something to see. */
-export function demoForest(count: number): ForestPlan {
-  const area = Math.sqrt(count) * FOREST_PITCH + 16;
-  return { count, area, keep: (x, z) => Math.abs(x - gladeAt(z)) > 8 + 2.5 * Math.sin(z * 0.05 + 1), scale: [0.78, 1.12] };
+export function demoForest(count: number, species: ForestPlan["species"]): ForestPlan {
+  const room = forestRoom({ species });
+  const area = (Math.sqrt(count) * FOREST_PITCH + 16) * room;
+  const wide = (z: number): number => 8 + 2.5 * Math.sin(z * 0.05 + 1);
+  // Crowns of giants may close in further, but their roots stay clear of the camera.
+  const half = room > 1 ? (z: number): number => Math.max(20, wide(z / room) * room * 0.7) : wide;
+  return { count, area, species, keep: (x, z) => Math.abs(x - gladeAt(z / room) * room) > half(z), scale: [0.78, 1.12] };
 }
+/** How much more room a forest with giants takes than any other. */
+const forestRoom = (plan: Pick<ForestPlan, "species">): number => Math.max(1, usualPitch(plan) / 9);
 const gladeAt = (z: number): number => 9 * Math.sin(z * 0.045);
 
 export interface ViewportOptions {
@@ -62,12 +73,13 @@ export class Viewport {
   private readonly velocity: VelocityUniforms | undefined;
   private readonly sky: ReturnType<typeof makeSky>;
   private readonly ground: ReturnType<typeof makeGround>;
-  private readonly human: THREE.Mesh;
+  private readonly human: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private readonly ruler: THREE.Group;
   private readonly rulerMaterial = new THREE.LineBasicMaterial({ color: 0xe7e1d4 });
   private tree: Tree | null = null;
   /** Takes the place of the single tree while it is there. */
   private forest: Forest | null = null;
+  private room = 1;
   private leafy = true;
   private showGrid = true;
   private showRuler = true;
@@ -476,6 +488,7 @@ export class Viewport {
 
   /** Swap the single tree for a forest of already grown ones, or change how many trees it has. */
   showForest(plan: ForestPlan, results?: Forest["results"]): void {
+    this.room = forestRoom(plan);
     if (this.forest && (!results || results === this.forest.results)) {
       this.forest.scatter(plan);
       this.frameForest();
@@ -496,8 +509,9 @@ export class Viewport {
     this.forest.prepare(this.renderer);
     this.treeRatio = this.maxRatio;
     this.slowness = 0;
-    this.camera.far = 900;
-    this.controls.maxDistance = 170;
+    this.camera.far = 900 * this.room;
+    this.controls.maxDistance = 170 * this.room;
+    this.stretchGround(this.room);
     this.setEnvironment(this.environment);
     this.frameForest();
   }
@@ -516,6 +530,7 @@ export class Viewport {
     this.slowness = 0;
     this.camera.far = 600;
     this.controls.maxDistance = 140;
+    this.stretchGround(1);
     this.setEnvironment(this.environment);
     this.human.visible = this.ruler.visible = this.showRuler;
     if (tree) {
@@ -549,9 +564,16 @@ export class Viewport {
     controls.maxPolarAngle = Math.PI * (free + (0.28 - free) * away);
   }
 
+  private stretchGround(times: number): void {
+    const { mesh } = this.ground;
+    mesh.material.map!.repeat.multiplyScalar(times / mesh.scale.x);
+    mesh.scale.setScalar(times);
+  }
+
   /** Stand in the glade and look along it. */
   private frameForest(): void {
     this.moved = false;
+    const { room } = this;
     const tall = this.camera.aspect < 1;
     const [from, to] = tall ? [52, 0] : [44, 2];
     const { controls, camera } = this;
@@ -560,9 +582,9 @@ export class Viewport {
     controls.enableDamping = false;
     controls.update();
     controls.enableDamping = damping;
-    camera.position.set(gladeAt(from) + 1, tall ? 5 : 4, from);
+    camera.position.set(gladeAt(from) * room + 1, tall ? 5 : 4, from * room);
     // Turning around a point nearby feels like looking around and keeps the camera out of the crowns.
-    const ahead = new THREE.Vector3(gladeAt(to), tall ? 8.5 : 6, to).sub(camera.position).setLength(FOREST_PIVOT);
+    const ahead = new THREE.Vector3(gladeAt(to) * room, (tall ? 8.5 : 6) * room, to * room).sub(camera.position).setLength(FOREST_PIVOT);
     controls.target.copy(camera.position).add(ahead);
     camera.updateProjectionMatrix();
     // The tilt allowed from afar would push the camera away from here.
@@ -586,7 +608,7 @@ export class Viewport {
     if (!this.tree || this.tree.result !== result) {
       this.clearTree();
       this.tree = Tree.fromResult(result, { quality: this.quality, velocity: this.velocity });
-      this.tree.object.rotation.y = FACING;
+      this.tree.object.rotation.y = facing(result.params.species);
       this.scene.add(this.tree.object);
       this.weather?.add(this.tree);
       this.fitShadow(result);
@@ -603,7 +625,7 @@ export class Viewport {
     else {
       this.clearTree();
       this.tree = Tree.fromResult(result, { quality: this.quality, velocity: this.velocity });
-      this.tree.object.rotation.y = FACING;
+      this.tree.object.rotation.y = facing(result.params.species);
       this.scene.add(this.tree.object);
       this.weather?.add(this.tree);
     }
@@ -640,24 +662,26 @@ export class Viewport {
 
   frameTree(year = this.tree?.growthProgress ?? 0): void {
     if (this.forest) return this.frameForest();
-    const turn = 0.42;
+    const turn = VIEW;
     this.framedYear = year;
     this.moved = false;
     const result = this.tree?.result;
     const share = this.tree && result ? (result.heights[Math.max(1, Math.round(year))] ?? result.height) / result.height : 1;
     // Long leaves and low bushes reach past the wood that the fit looks at.
-    const { look, habit } = SPECIES[result?.params.species ?? "sycamore"];
+    const species = result?.params.species ?? "sycamore";
+    const { look, habit } = SPECIES[species];
     const bush = habit?.form?.kind === "bush";
     const room = look.spray?.paired ? look.leafSize * 2 : bush ? look.spray!.length : 0;
     const h = (result?.height ?? this.heightM) * share + room;
     // Fit the crown as seen from this side, plus a little ground, in whichever direction is tighter.
+    const front = turn - facing(species);
     let low = 0;
     let high = 0;
     if (result) {
       const { count, position, death } = result.skeleton;
       for (let i = 0; i < count; i++) {
         if (death[i] !== Infinity) continue;
-        const across = position[i * 3] * Math.cos(turn - FACING) - position[i * 3 + 2] * Math.sin(turn - FACING);
+        const across = position[i * 3] * Math.cos(front) - position[i * 3 + 2] * Math.sin(front);
         low = Math.min(low, across);
         high = Math.max(high, across);
       }
@@ -671,7 +695,12 @@ export class Viewport {
     const tan = Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5));
     const dist = Math.max(4, (h * 0.58) / tan, (width * 0.55) / (tan * this.camera.aspect)) + width * 0.18;
     this.controls.target.set(middle * Math.cos(turn), h * 0.47, -middle * Math.sin(turn));
-    this.camera.position.set(Math.sin(turn) * dist, Math.max(1.6, h * 0.36), Math.cos(turn) * dist).add(this.controls.target).setY(Math.max(1.6, h * 0.36));
+    // A giant looks its size from below, and shows its boughs.
+    const eye = Math.max(1.6, h * (isGiant(species) ? 0.17 : 0.36));
+    this.camera.position.set(Math.sin(turn) * dist, eye, Math.cos(turn) * dist).add(this.controls.target).setY(eye);
+    this.controls.maxDistance = Math.max(140, dist * 1.5);
+    this.camera.far = Math.max(600, dist * 2.5 + 300);
+    this.camera.updateProjectionMatrix();
     this.controls.update();
     this.placeFog();
     this.placeBall();
@@ -688,10 +717,14 @@ export class Viewport {
     if (!(fog instanceof THREE.Fog)) return;
     if (this.forest && this.environment === "outdoor") {
       const back = Math.max(0, this.camera.position.distanceTo(this.controls.target) - 60);
-      [fog.near, fog.far] = FOREST_FOG.map((v) => v + back);
+      [fog.near, fog.far] = FOREST_FOG.map((v) => v * this.room + back);
       return;
     }
-    const extra = this.lite ? Math.max(0, this.camera.position.distanceTo(this.controls.target) - 45) : 0;
+    const away = this.camera.position.distanceTo(this.controls.target) - 45;
+    const result = this.tree?.result;
+    const giant = !this.forest && result !== undefined && isGiant(result.params.species);
+    // No haze between the near and the far side of a giant either.
+    const extra = giant ? Math.max(0, away + result.bounds.maxX - result.bounds.minX) : this.lite ? Math.max(0, away) : 0;
     const [near, far] = LOOKS[this.environment].fog;
     fog.near = near + extra;
     fog.far = far + extra;
@@ -785,6 +818,16 @@ export class Viewport {
     const crown = Math.max(result.bounds.maxX, -result.bounds.minX, result.bounds.maxZ, -result.bounds.minZ);
     this.rulerX = crown + 1.6;
     this.rebuildRuler();
+    const form = SPECIES[result.params.species].habit?.form;
+    const giant = form?.kind === "monument";
+    // Across the view, so that it is no nearer than the crown and its foot stays in the picture.
+    this.ruler.rotation.y = giant ? VIEW : 0;
+    // In the shade of such a crown a dark figure would not be seen.
+    this.human.material.color.setScalar(giant ? 7 : 1);
+    if (!giant) return;
+    // Out at the edge of such a crown nobody would notice the figure. It stands at the roots instead.
+    const foot = result.skeleton.radius[0] * (1.25 + form.trunk.relief.spread);
+    this.human.position.set(Math.sin(VIEW) * foot * 0.7 - Math.cos(VIEW) * foot, 0.85, Math.cos(VIEW) * foot * 0.7 + Math.sin(VIEW) * foot);
   }
 
   private rebuildRuler(): void {

@@ -39,7 +39,7 @@ export const PAGES = {
   species: {
     title: ["Species, growth and quality", "树种、生长与画质"],
     lead: ["The growth simulation and its parameters. Everything here works without a renderer.", "生长模拟及其参数。这里的所有内容都不需要渲染器。"],
-    names: ["growTree", "TreeParams", "SpeciesId", "defaultParams", "applySpecies", "cloneParams", "paramApplies", "clampParam", "PARAM_LIMITS", "GROWTH_KEYS", "SPECIES_IDS", "SPECIES", "SpeciesDef", "SpeciesLook", "SprayLook", "LeafForm", "GrowResult", "Skeleton", "Shoots", "Bounds", "sampleGrowth", "GrowthSample", "Quality", "QUALITY_BUDGET", "QualityBudget", "EFFECT_BUDGET", "EffectBudget"],
+    names: ["growTree", "TreeParams", "SpeciesId", "defaultParams", "applySpecies", "cloneParams", "paramApplies", "clampParam", "PARAM_LIMITS", "GROWTH_KEYS", "SPECIES_IDS", "SPECIES", "SpeciesDef", "SpeciesLook", "SprayLook", "FlowerLook", "LeafForm", "GrowResult", "Skeleton", "Shoots", "Bounds", "sampleGrowth", "GrowthSample", "Quality", "QUALITY_BUDGET", "QualityBudget", "EFFECT_BUDGET", "EffectBudget"],
   },
   simulation: {
     title: ["Simulation parts", "模拟模块"],

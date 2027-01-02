@@ -10,8 +10,9 @@ const context = new Proxy({}, {
 });
 globalThis.document = { createElement: () => ({ getContext: () => context }), createElementNS: () => ({ addEventListener() {}, removeEventListener() {} }) };
 
-const NEW = ["maple", "cherry", "silverBirch", "weepingWillow", "spruce", "palm", "shrub", "boxwood"];
-const EVERGREEN = ["spruce", "palm", "boxwood"];
+const NEW = ["maple", "cherry", "silverBirch", "weepingWillow", "spruce", "palm", "shrub", "boxwood", "grandSakura", "ancientSakura", "worldTree"];
+const EVERGREEN = ["spruce", "palm", "boxwood", "worldTree"];
+const CHERRIES = ["cherry", "grandSakura", "ancientSakura"];
 
 let server;
 let core;
@@ -130,7 +131,7 @@ test("evergreens keep their leaves and cherries flower before they have any", ()
   assert.equal(core.leafStage(0.28, traits, false).blossom, undefined, "other trees have no flowers");
 });
 
-test("a single tree of each preset goes through a year, and only a cherry sheds petals in spring", () => {
+test("a single tree of each preset goes through a year, and only cherries shed petals in spring", () => {
   for (const id of NEW) {
     const tree = new Tree(grown[id], { quality: "low" });
     const left = (time) => {
@@ -148,7 +149,7 @@ test("a single tree of each preset goes through a year, and only a cherry sheds 
       left(0.3 + i * 0.0004);
       air = Math.max(air, tree.getStats().fallingLeaves);
     }
-    assert.equal(air > 0, id === "cherry", `${id} has ${air} petals in the air`);
+    assert.equal(air > 0, CHERRIES.includes(id), `${id} has ${air} petals in the air`);
     tree.setYear(null);
     tree.dispose();
   }
@@ -168,7 +169,7 @@ test("forests are built from every preset within the budget", () => {
   const has = (form, name) => name in form.materials.card.defines;
   for (const form of grove.forms) {
     const id = form.result.params.species;
-    assert.equal(has(form, "CF_BLOSSOM"), id === "cherry", id);
+    assert.equal(has(form, "CF_BLOSSOM"), CHERRIES.includes(id), id);
     assert.equal(has(form, "CF_WHOLE"), id === "palm", id);
   }
   grove.setYear(0.28);

@@ -20,6 +20,10 @@ const OWN_COMPANIONS: Partial<Record<SpeciesId, [SpeciesId, number][]>> = {
   palm: [["shrub", 2]],
   shrub: [["boxwood", 2], ["silverBirch", 1]],
   boxwood: [["shrub", 2], ["cherry", 1]],
+  grandSakura: [["maple", 3], ["boxwood", 4]],
+  ancientSakura: [["maple", 3], ["boxwood", 4]],
+  // A few of them rise out of a common forest.
+  worldTree: [["maple", 60], ["silverBirch", 50]],
 };
 
 export interface ForestModeHost {
@@ -90,7 +94,7 @@ export class ForestMode {
   private plan(count: number): ForestPlan {
     const main = this.host.species();
     const others = (OWN_COMPANIONS[main] ?? COMPANIONS).filter(([species]) => species !== main).slice(0, 2);
-    return { ...demoForest(count), species: [{ species: main, weight: 5 }, ...others.map(([species, weight]) => ({ species, weight }))] };
+    return demoForest(count, [{ species: main, weight: 5 }, ...others.map(([species, weight]) => ({ species, weight }))]);
   }
 
   open(count: number): void {

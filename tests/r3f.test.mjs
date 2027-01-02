@@ -111,6 +111,21 @@ test("a tree grows once, follows its props and is freed in the end", async () =>
   await s.close();
 });
 
+test("a giant with vines can stand in a scene", async () => {
+  const s = await stage();
+  const ref = createRef();
+  await s.show(h(Tree, { ref, ...small, species: "worldTree", age: 30, wind: 9 }));
+  const { skeleton } = ref.current.result;
+  const vine = skeleton.hold.lastIndexOf(1);
+  assert.ok(vine > 0);
+  const rest = skeleton.position.slice(vine * 3, vine * 3 + 3);
+  for (let i = 0; i < 60; i++) await s.frame();
+  const now = ref.current.nodePositions().slice(vine * 3, vine * 3 + 3);
+  assert.ok(Math.hypot(...now.map((v, c) => v - rest[c])) > 0.1, "the vine swings");
+  await s.show();
+  await s.close();
+});
+
 test("settings made through the ref survive a render that does not mention them", async () => {
   const s = await stage();
   const ref = createRef();

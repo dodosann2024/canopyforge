@@ -16,7 +16,7 @@ hero:
       link: /zh/guide/examples
 features:
   - title: 生长而来，而非建模
-    details: 芽年复一年地争夺光照。同一个种子总是得到同一棵树，共有 13 个树种。
+    details: 芽年复一年地争夺光照。同一个种子总是得到同一棵树，共有 16 个树种。
     link: /zh/guide/species
   - title: 森林
     details: 数百棵树，多个细节层级，三角形数量有固定上限。

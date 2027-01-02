@@ -33,6 +33,7 @@ export type {
   WindClip,
   WindKeyframe,
   Quality,
+  FlowerLook,
   SpeciesLook,
   SprayLook,
 } from "./types";

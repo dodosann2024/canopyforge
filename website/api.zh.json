@@ -7,11 +7,11 @@
   "Round a value to the step of a parameter and keep it within its limits.": "按参数的步长取整，并限制在允许范围内。",
   "Sensible range and step of every numeric growth parameter, for sliders and for `clampParam`.": "每个数值型生长参数的合理范围和步长，供滑块和 `clampParam` 使用。",
   "Names of all growth parameters, in the order a user interface might show them.": "所有生长参数的名称，按适合界面显示的顺序排列。",
-  "Whether a growth parameter changes anything for a species. Palms, conifers, birches and shrubs follow their own rules.": "某个生长参数对某个树种是否有效。棕榈、针叶树、桦树和灌木有自己的生长规则。",
+  "Whether a growth parameter changes anything for a species. Palms, conifers, birches, shrubs and the giants follow their own rules.": "某个生长参数对某个树种是否有效。棕榈、针叶树、桦树、灌木和三种巨树有自己的生长规则。",
   "All species presets by name. Treat them as read-only.": "所有树种预设，按名称索引。请当作只读数据使用。",
   "Names of all species presets.": "所有树种预设的名称。",
   "Quality changes how the same tree is drawn. It never changes its shape.": "画质只改变同一棵树的绘制方式，不会改变它的形状。",
-  "Split a grown tree into joints and twigs for `SwaySolver`. More joints move in more detail and cost more CPU time.": "把长成的树拆分为关节和细枝，供 `SwaySolver` 使用。关节越多，运动越细致，CPU 开销也越大。",
+  "Split a grown tree into joints and twigs for `SwaySolver`. More joints move in more detail and cost more CPU time. A tree with vines may get some more than `maxJoints`.": "把长成的树拆分为关节和细枝，供 `SwaySolver` 使用。关节越多，运动越细致，CPU 开销也越大。带藤蔓的树可能会略多于 `maxJoints`。",
   "Branch dynamics. Every joint is a damped rotational spring. Drag on the leaf area above it pushes it downwind, thickness holds it back, and the rotation is inherited by everything further out. Torque uses the bent lever, so a branch that has already swung downwind is loaded less, the way real crowns streamline.": "枝条动力学。每个关节是一个带阻尼的旋转弹簧：上方叶面积受到的风阻把它推向下风，枝条的粗细产生抵抗，旋转会传递给更外侧的所有部分。力矩按弯曲后的力臂计算，因此已经被吹向下风的枝条受力更小，与真实树冠顺风收拢的现象一致。",
   "The rig it was built for.": "构建时使用的绑定数据。",
   "8 floats per joint: rotation quaternion xyzw, translation xyz, local wind speed. A rest-space point p moves to rotate(q, p) + t.": "每个关节 8 个浮点数：旋转四元数 xyzw、平移 xyz、局部风速。静止空间中的点 p 移动到 rotate(q, p) + t。",
@@ -627,5 +627,11 @@
   "Time of year that the leaves show, from 0 for 1 January to 1 for 31 December. `null` or nothing is plain summer.": "叶子呈现一年中哪个时刻的样子，0 为 1 月 1 日，1 为 12 月 31 日。`null` 或不设置为普通的夏季。",
   "More times of year in the same file, by name, as material variants. See `SEASONS`.": "同一文件中一年里的更多时刻，按名称保存为材质变体。参见 `SEASONS`。",
   "Bark as PNG or JPEG files. Needed outside of browsers for species that wear the bundled scan; they stay plain without it.": "PNG 或 JPEG 格式的树皮。在浏览器之外，使用内置树皮扫描的树种需要它；没有它，这些树种的树皮保持纯色。",
-  "Times of year for `TreeGlbOptions.variants`, one from the middle of each season.": "供 `TreeGlbOptions.variants` 使用的一年中的时刻，每个季节各取中段的一个。"
+  "Times of year for `TreeGlbOptions.variants`, one from the middle of each season.": "供 `TreeGlbOptions.variants` 使用的一年中的时刻，每个季节各取中段的一个。",
+  "How each node is held: 0 grows as wood, 1 hangs down freely like a vine, 2 clings to the trunk. Only species with vines have it.": "每个节点的固定方式：0 是正常生长的木质枝干，1 像藤蔓一样自由垂下，2 贴附在树干上。只有带藤蔓的树种才有。",
+  "Length in metres of what hangs below the parent of each joint, for the joints of vines. 0 for wood.": "藤蔓关节：其父关节以下垂挂部分的长度（米）。木质枝干为 0。",
+  "Flowers of a species that blossoms.": "开花树种的花。",
+  "Multiplied with the colour of the common cherry.": "与普通樱花的颜色相乘。",
+  "Length of a loose petal in metres.": "飘落花瓣的长度（米）。",
+  "Flowers that differ from those of the common cherry.": "与普通樱花不同的花。"
 }

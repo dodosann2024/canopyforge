@@ -1,11 +1,12 @@
 import * as THREE from "three";
 import { MESH_LEVELS, type ForestBudget } from "../core/forest";
 import { QUALITY_BUDGET, type QualityBudget } from "../core/quality";
+import { HOLD } from "../core/monument";
 import { Rng, hashSeed } from "../core/rng";
 import { SPECIES } from "../core/species";
 import type { GrowResult, SpeciesLook } from "../core/types";
 import { shootFrame } from "./foliage";
-import { RootFlare, tube, WoodBuffer, woodLight, type Ring } from "./wood";
+import { footOf, tube, WoodBuffer, woodLight, type Ring } from "./wood";
 
 /** Leaves along one side of a card. Cards are as large as real twigs, so leaves keep their size. */
 const CARD_LEAVES = 6;
@@ -101,6 +102,8 @@ function limbSway(result: GrowResult): LimbSway {
   const give = new Float32Array(s.count);
   for (let i = 1; i < s.count; i++) {
     const p = s.parent[i];
+    // A liana on the bark stays where the trunk is.
+    if (s.hold?.[i] === HOLD.cling) continue;
     const length = Math.hypot(s.position[i * 3] - s.position[p * 3], s.position[i * 3 + 1] - s.position[p * 3 + 1], s.position[i * 3 + 2] - s.position[p * 3 + 2]);
     give[i] = Math.min(1, give[p] + length * 3 * Math.min(1, (0.012 / s.radius[i]) ** 2));
     if (s.order[i] === 0) continue;
@@ -232,16 +235,29 @@ function buildForestWood(result: GrowResult, sway: LimbSway, light: Float32Array
   starts.sort((a, b) => s.radius[b] - s.radius[a] || a - b);
   const out = new WoodBuffer();
   const budget = { ...QUALITY_BUDGET.low, radial: RADIAL[kind] };
-  const flare = new RootFlare(new Rng(hashSeed(result.params.seed, 301)), SPECIES[result.params.species].habit?.roots ?? 1);
+  const flare = footOf(result, new Rng(hashSeed(result.params.seed, 301)));
   const ends: number[] = [];
   const order: number[] = [];
-  for (const first of [0, ...starts]) {
-    if (first !== 0 && out.index.length / 3 >= triangles) break;
+  // From below, leaves on a vine without a stem would hang in the air. The stems are the thinnest wood, so they get a share of their own, leafy ones first.
+  const hangs = (i: number): boolean => s.hold?.[i] === HOLD.hang;
+  const leafy = new Set(s.hold && kind === "fine" ? result.shoots.node : []);
+  const bears = (i: number): boolean => {
+    for (let k = i; k !== -1; k = s.next[k]) if (leafy.has(k)) return true;
+    return false;
+  };
+  const vines = kind === "fine" ? starts.filter(hangs) : [];
+  const stems = [...vines.filter(bears), ...vines.filter((i) => !bears(i))];
+  const limbs = stems.length ? starts.filter((i) => !hangs(i)) : starts;
+  const share = stems.length ? triangles * 0.8 : triangles;
+  for (const first of [0, ...limbs, ...stems]) {
+    if (first !== 0 && out.index.length / 3 >= (hangs(first) ? triangles : share)) continue;
     const rings = axis(first);
     if (rings.length < 2) continue;
+    // The grooves of a giant may take a third of the triangles.
+    if (first === 0 && flare.giant) budget.radial = [Math.max(3, Math.min(budget.radial[0], (triangles * 0.35) / ((2 * rings.length * flare.giant.relief.spec.strands) / 7))), ...RADIAL[kind].slice(1)] as QualityBudget["radial"];
     // `from` carries the place in the order, and is known only afterwards.
     order.push(out.size);
-    tube(out, rings, budget, first === 0 ? flare : null);
+    tube(out, rings, hangs(first) ? { ...budget, radial: [3, 3, 3, 3, 3] } : budget, first === 0 ? flare : null);
     ends.push(out.index.length);
   }
   const n = out.size;
@@ -283,7 +299,8 @@ function buildForestWood(result: GrowResult, sway: LimbSway, light: Float32Array
       rings.unshift({ ...foot, y: foot.y - 1.2 });
       if (rings[2] && rings[2].y > 1.2) {
         const [a, b] = [rings[1], rings[2]];
-        const cuts = (kind === "fine" ? [0.25, 0.7, 1.6] : [0.5]).filter((y) => y < b.y);
+        const foot = flare.giant ? flare.giant.relief.spec.rise * flare.giant.size : 0;
+        const cuts = (foot ? (kind === "fine" ? [0.12, 0.35, 0.8, 1.5, 2.5] : [0.3, 1.1]).map((y) => y * foot) : kind === "fine" ? [0.25, 0.7, 1.6] : [0.5]).filter((y) => y < b.y);
         rings.splice(2, 0, ...cuts.map((y) => ({ ...a, y, x: a.x + ((b.x - a.x) * y) / b.y, z: a.z + ((b.z - a.z) * y) / b.y, radius: a.radius + ((b.radius - a.radius) * y) / b.y })));
       }
     } else if (rings.length > 1) {
@@ -311,7 +328,7 @@ function buildForestWood(result: GrowResult, sway: LimbSway, light: Float32Array
       let worst = 0;
       let split = -1;
       for (let k = a + 1; k < b; k++) {
-        const slack = kind === "fine" ? s.radius[chain[k]] * 0.2 + 0.015 : s.radius[chain[k]] * 0.4 + 0.07;
+        const slack = hangs(chain[k]) ? 0.25 : kind === "fine" ? s.radius[chain[k]] * 0.2 + 0.015 : s.radius[chain[k]] * 0.4 + 0.07;
         const p = at(k);
         const off = p.distanceTo(line.closestPointToPoint(p, true, new THREE.Vector3())) / slack;
         if (off > Math.max(1, worst)) [worst, split] = [off, k];

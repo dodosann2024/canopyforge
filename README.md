@@ -14,7 +14,7 @@ CanopyForge is an MIT-licensed JavaScript library. It simulates how a tree grows
 
 ## Features
 
-- **Growth.** Buds compete for light, shaded limbs die off, and the wood thickens every year. The same seed and parameters always give the same tree. Presets are included for 13 species, from oak and maple to cherry, palm, spruce, and shrubs.
+- **Growth.** Buds compete for light, shaded limbs die off, and the wood thickens every year. The same seed and parameters always give the same tree. Presets are included for 16 species, from oak and maple to cherry, palm, spruce, and shrubs.
 - **Wind.** The trunk, limbs, and branches sway on springs, twigs bend along arcs, and every leaf flutters around its own stalk. Set a steady wind, or play a timeline of gusts.
 - **Seasons and leaf life cycle.** Each leaf has its own dates: it buds, unfolds, grows, turns yellow, orange, or red, dries, and drops. Hold any moment of the year or let the year play. Evergreens stay green.
 - **Falling leaves.** Leaves drop from where they hang, flutter and drift with the wind, and settle on the ground. Strong gusts bring them down early.
@@ -141,7 +141,7 @@ renderer.render(scene, camera);
 
 ![The species presets](https://raw.githubusercontent.com/dodosann2024/canopyforge/main/docs/preview/species.jpg)
 
-Thirteen presets work in `createTree` and `createForest` alike, with wind, seasons, snow, and every level of detail:
+Sixteen presets work in `createTree` and `createForest` alike, with wind, seasons, snow, and every level of detail:
 
 ```js
 const cherry = createTree({ species: "cherry", quality: "medium" });
@@ -159,9 +159,14 @@ cherry.setYear(0.28); // in full bloom, about 13 April
 | `"palm"` | Palm | One bare trunk with a crown of fronds. Evergreen. |
 | `"shrub"` | Shrub | Loose bush, about 2 m tall. Loses its leaves in winter. |
 | `"boxwood"` | Boxwood | Low, dense bush, about 1 m tall. Evergreen. |
+| `"grandSakura"` | Grand sakura | A monumental old cherry, 18 m tall and 37 m wide. Long dark boughs sweep low over the ground below an even dome of blossom. |
+| `"ancientSakura"` | Ancient sakura | A lopsided old cherry on purpose: a high, round dome on one side and a long, low wing of blossom on the other. |
+| `"worldTree"` | World tree | A giant, 44 m tall and 90 m wide, with a fluted trunk, buttress roots, and vines that swing in the wind. Evergreen. |
 | `"sycamore"`, `"oak"`, `"pine"`, `"birch"`, `"willow"` | Sycamore, oak, pine, birch, willow | The first five presets. This birch and willow have broad crowns, so for the classic slender and weeping shapes use `silverBirch` and `weepingWillow`. |
 
 Some presets, such as spruce and palm, follow growth rules of their own and ignore some parameters. `paramApplies(species, key)` tells which ones have an effect.
+
+The three giants need room: place the camera far enough away, and set `camera.far` to several hundred metres for the world tree. They have fewer triangles than a sycamore of the same quality.
 
 ### Forests
 

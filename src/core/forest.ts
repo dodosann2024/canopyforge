@@ -1,3 +1,4 @@
+import { monumentReach } from "./monument";
 import { defaultParams } from "./params";
 import { SPECIES } from "./species";
 import { Rng, hashSeed } from "./rng";
@@ -165,7 +166,9 @@ export function forestTrees(plan: ForestPlan = {}, quality: Quality = "medium"):
 /** Trees of the newer presets stand at their best around the age of the preset: a shrub at 8, a maple at 35. */
 function usualAge(species: SpeciesId): [number, number] {
   const { habit, params } = SPECIES[species];
-  return habit ? [Math.round(params.age * 0.72), Math.round(params.age * 1.15)] : DEFAULT_AGE;
+  if (!habit) return DEFAULT_AGE;
+  // The giants are at their full age already.
+  return [Math.round(params.age * 0.72), Math.round(params.age * (habit.form?.kind === "monument" ? 1 : 1.15))];
 }
 
 /** Split `total` by weight with at least one each. */
@@ -180,18 +183,27 @@ function share(total: number, weights: number[]): number[] {
 }
 
 /** Spread trees over an area. The same plan always gives the same forest. */
-export function scatterForest(plan: ForestPlan, trees: Pick<ForestTree, "weight" | "scale">[]): ForestLayout {
+export function scatterForest(plan: ForestPlan, trees: (Pick<ForestTree, "weight" | "scale"> & Partial<Pick<ForestTree, "params">>)[]): ForestLayout {
   const seed = plan.seed ?? 1;
   const spots = plan.placements ?? spread(plan, new Rng(hashSeed(seed, 4001)));
   const rng = new Rng(hashSeed(seed, 4003));
   const n = spots.length;
   const out: ForestLayout = { count: n, position: new Float32Array(n * 3), yaw: new Float32Array(n), scale: new Float32Array(n), tree: new Uint16Array(n), seed: new Float32Array(n) };
+  const reach = trees.map(({ params }) => {
+    const form = params && SPECIES[params.species].habit?.form;
+    return form?.kind === "monument" ? monumentReach(form) : 0;
+  });
+  const common = reach.flatMap((r, k) => (r === 0 ? k : []));
+  const giants: number[] = [];
   spots.forEach((spot: ForestPlacement, i) => {
     // Draw every number, so that fixing one property of a tree does not change the others.
     const [pick, yaw, size, own] = [rng.next(), rng.next(), rng.next(), rng.next()];
     let tree = 0;
     for (let left = pick; tree < trees.length - 1 && (left -= trees[tree].weight) > 0; ) tree++;
+    // Two giants do not grow into each other while something smaller can take the place.
+    if (reach[tree] > 0 && common.length > 0 && giants.some((k) => Math.hypot(spots[k].x - spot.x, spots[k].z - spot.z) < (reach[tree] + reach[out.tree[k]]) * 0.8)) tree = common[Math.floor(own * common.length)];
     if (spot.tree !== undefined) tree = Math.min(trees.length - 1, Math.max(0, Math.round(spot.tree)));
+    if (reach[tree] > 0) giants.push(i);
     const [small, large] = trees[tree]?.scale ?? plan.scale ?? DEFAULT_SCALE;
     out.position.set([spot.x, spot.y ?? plan.height?.(spot.x, spot.z) ?? 0, spot.z], i * 3);
     out.yaw[i] = spot.yaw ?? yaw * Math.PI * 2;
@@ -202,16 +214,25 @@ export function scatterForest(plan: ForestPlan, trees: Pick<ForestTree, "weight"
   return out;
 }
 
-/** Bushes alone stand closer together than trees. */
-function onlyBushes({ species }: ForestPlan): boolean {
-  const kinds = (Array.isArray(species) ? species : species ? [species] : []).map((kind) => SPECIES[typeof kind === "string" ? kind : kind.species]);
-  return kinds.length > 0 && kinds.every((kind) => kind.habit?.form?.kind === "bush");
+/** Usual distance between two trunks. Bushes alone stand closer together than trees, and giants need room. */
+export function usualPitch({ species }: Pick<ForestPlan, "species">): number {
+  const kinds = (Array.isArray(species) ? species : species ? [species] : []).map((kind) => (typeof kind === "string" ? { species: kind } : kind) as ForestSpecies);
+  const form = (kind: ForestSpecies) => SPECIES[kind.species].habit?.form;
+  if (kinds.length > 0 && kinds.every((kind) => form(kind)?.kind === "bush")) return 3;
+  let [surface, sum] = [0, 0];
+  for (const kind of kinds) {
+    const own = form(kind);
+    const weight = Math.max(0, kind.weight ?? 1);
+    surface += weight * (own?.kind === "monument" ? monumentReach(own) * 1.7 : 9) ** 2;
+    sum += weight;
+  }
+  return sum > 0 ? Math.sqrt(surface / sum) : 9;
 }
 
 /** Random points that keep their distance. Every prefix of the list covers the whole area evenly. */
 function spread(plan: ForestPlan, rng: Rng): { x: number; z: number }[] {
   const count = Math.max(0, Math.round(plan.count ?? DEFAULT_COUNT));
-  const area = plan.area ?? Math.sqrt(count) * (onlyBushes(plan) ? 3 : 9);
+  const area = plan.area ?? Math.sqrt(count) * usualPitch(plan);
   const round = typeof area === "object" && !Array.isArray(area) ? area.radius : null;
   const [width, depth] = round !== null ? [round * 2, round * 2] : Array.isArray(area) ? area : [area as number, area as number];
   if (!(width > 0 && depth > 0) || count === 0) return [];

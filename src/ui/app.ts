@@ -81,6 +81,9 @@ const TREE_TOOLS = new Set(["skeleton", "leafy", "grid", "ruler", "regrow"]);
 
 const isQuality = (value: string | null): value is Quality => value !== null && value in QUALITY_BUDGET;
 
+/** Trees that people come to see in flower. */
+const isSakura = (species: SpeciesId): boolean => species === "grandSakura" || species === "ancientSakura";
+
 export function startApp(root: HTMLElement): void {
   const i18n = new I18n();
   const asked = new URLSearchParams(location.search).get("species") ?? "";
@@ -668,6 +671,7 @@ export function startApp(root: HTMLElement): void {
       doc.name = `${doc.params.species}${CANOPY_EXT}`;
       rebuildDetails();
       renderChrome();
+      weather.greet(isSakura(doc.params.species));
       requestGrow(true);
       return;
     }
@@ -1010,6 +1014,7 @@ export function startApp(root: HTMLElement): void {
     if (boot.has("settle")) viewport.settleSeason();
   }
   weather.boot(boot);
+  if (!boot.has("season") && !boot.has("fall")) weather.greet(isSakura(doc.params.species));
   if (boot.has("touch")) setTouch(true);
   if (boot.get("panel") === "weather") {
     showTab("weather");

@@ -53,7 +53,7 @@ const browser = await chromium.launch({
   args: (process.env.GL_FLAGS ?? "--use-gl=angle --use-angle=gl-egl --ignore-gpu-blocklist").split(" "),
 });
 // All species on one sheet, each under the name that the API uses.
-const sheet = await browser.newPage({ viewport: { width: 1824, height: 1424 } });
+const sheet = await browser.newPage({ viewport: { width: 1824, height: 1832 } });
 const tiles = shots.filter(({ name }) => name.startsWith("species-")).map(({ name }) => {
   const image = readFileSync(join(work, `${name}.jpg`)).toString("base64");
   return `<figure style="background-image:url(data:image/jpeg;base64,${image})"><figcaption>${name.slice(8)}</figcaption></figure>`;
@@ -62,9 +62,10 @@ await sheet.setContent(`<style>
   body { margin: 0; background: #f6f7f4; }
   div { display: grid; gap: 8px; margin-bottom: 8px; grid: 500px 500px / repeat(4, 1fr); }
   div + div { grid: 408px / repeat(5, 1fr); }
+  div + div + div { grid: 400px / repeat(3, 1fr); }
   figure { margin: 0; position: relative; background-size: cover; background-position: center; }
   figcaption { position: absolute; left: 12px; bottom: 12px; padding: 4px 11px; border-radius: 8px; background: #18201c; color: #fff; font: 19px monospace; }
-</style><div>${tiles.slice(0, 8).join("")}</div><div>${tiles.slice(8).join("")}</div>`, { waitUntil: "load" });
+</style><div>${tiles.slice(0, 8).join("")}</div><div>${tiles.slice(8, 13).join("")}</div><div>${tiles.slice(13).join("")}</div>`, { waitUntil: "load" });
 await sheet.screenshot({ path: join(out, "species.jpg"), type: "jpeg", quality: 86 });
 await sheet.close();
 

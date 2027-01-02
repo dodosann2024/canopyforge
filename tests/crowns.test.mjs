@@ -18,6 +18,9 @@ const AGES = {
   palm: [8, 16, 30],
   shrub: [3, 5, 8],
   boxwood: [4, 8, 12],
+  grandSakura: [15, 30, 60],
+  ancientSakura: [15, 30, 60],
+  worldTree: [20, 45, 80],
 };
 const SEEDS = [1, 2, 3, 4, 5, 6];
 

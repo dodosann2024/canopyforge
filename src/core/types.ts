@@ -12,7 +12,10 @@ export type SpeciesId =
   | "silverBirch"
   | "weepingWillow"
   | "shrub"
-  | "boxwood";
+  | "boxwood"
+  | "grandSakura"
+  | "ancientSakura"
+  | "worldTree";
 /** Foliage kind stored with a preset. Saved by the demo, but not read by the current engine. */
 export type LeafForm = "cards" | "needles" | "clusters";
 /** How much detail is drawn. The shape of the tree is the same at every level. */
@@ -116,6 +119,8 @@ export interface Skeleton {
   birth: Float32Array;
   /** Year in which the branch was shed; Infinity while it is alive. */
   death: Float32Array;
+  /** How each node is held: 0 grows as wood, 1 hangs down freely like a vine, 2 clings to the trunk. Only species with vines have it. */
+  hold?: Uint8Array;
 }
 
 /** Leaf-bearing shoot. One spray of leaves is attached at `node`. */
@@ -208,6 +213,16 @@ export interface SpeciesLook {
   barkPattern?: "birch" | "cherry" | "palm";
   /** How leaves sit on a shoot and shoots on a branch. Without it they fan out all round. */
   spray?: SprayLook;
+  /** Flowers that differ from those of the common cherry. */
+  flower?: FlowerLook;
+}
+
+/** Flowers of a species that blossoms. */
+export interface FlowerLook {
+  /** Multiplied with the colour of the common cherry. */
+  tint: [number, number, number];
+  /** Length of a loose petal in metres. */
+  petal: number;
 }
 
 /** Arrangement of leaves and shoots for species that do not fan out all round. */

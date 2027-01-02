@@ -13,6 +13,9 @@ export const TWIG = {
   whipMax: 0.3,
 } as const;
 
+/** Lean of a vine in strong wind in radians, how soon it gets there, per (m/s)², how much a stretch follows the one above, and how far it swings about its lean. */
+const VINE = { lean: 0.75, flex: 0.0075, follow: 0.45, swing: 0.3 } as const;
+
 const AIR = 0.6;
 const DRAG = 0.42;
 /** Effective stiffness of green wood in bending, Pa. */
@@ -56,7 +59,7 @@ export class SwaySolver {
   /** @internal What pushes the branches aside. Unset means nothing ever has. */
   touch: BranchTouch | null = null;
 
-  /** @internal Rotation of each joint relative to its parent, in the parent's frame, and its speed. */
+  /** @internal Rotation of each joint relative to its parent, in the parent's frame, and its speed. Vines have theirs in the space of the tree. */
   readonly theta: Float32Array;
   /** @internal */
   readonly omega: Float32Array;
@@ -102,6 +105,14 @@ export class SwaySolver {
       this.rate[j] = hertz * Math.PI * 2;
       // Large limbs average out small eddies.
       this.calm[j] = 1 / (1 + rig.sail[j] * 0.05);
+      const hang = rig.hang?.[j] ?? 0;
+      if (hang > 0) {
+        // A vine is a chain of pendulums. Its own weight brings it back, and the lower end is the liveliest.
+        this.compliance[j] = 0.006 / length;
+        this.limit[j] = 0.5;
+        this.rate[j] = Math.PI * 2 * Math.min(0.9, Math.max(0.15, 0.5 / Math.sqrt(hang)));
+        this.calm[j] = 0.8;
+      }
     }
     this.reset();
   }
@@ -198,6 +209,7 @@ export class SwaySolver {
     const wz = direction[2];
     this.lag = 1 / (Math.max(5, speed) * HISTORY_STEP);
     const air = this.air ? this.felt : null;
+    const { hang } = rig;
 
     for (let j = 1; j < rig.jointCount; j++) {
       const p = rig.parent[j];
@@ -232,7 +244,17 @@ export class SwaySolver {
       let mx = by * wz * force;
       const my = (bz * wx - bx * wz) * force;
       let mz = -by * wx * force;
-      if (this.weight) {
+      const hangs = hang !== undefined && hang[j] > 0;
+      if (hangs) {
+        const phase = rig.rest[j3] * 1.9 + rig.rest[j3 + 2] * 2.7;
+        const lean = VINE.lean * (1 - Math.exp(-u * u * VINE.flex)) * (0.85 + 0.15 * Math.sin(phase * 3.1)) * scale;
+        // It never hangs still in moving air, and the lower end comes after the upper one.
+        const beat = this.flow * (1.5 + 0.25 * Math.sin(phase)) + phase + rig.rest[j3 + 1] * 0.25;
+        const along = lean * (1 + VINE.swing * Math.sin(beat)) + 0.004 * u * Math.sin(beat * 0.7);
+        const aside = (lean * VINE.swing + 0.004 * u) * Math.sin(beat * 0.83 + phase);
+        mx = -wz * along - wx * aside;
+        mz = wx * along - wz * aside;
+      } else if (this.weight) {
         mx += bz * this.weight[j];
         mz -= bx * this.weight[j];
       }
@@ -240,14 +262,21 @@ export class SwaySolver {
       tx = 2 * (-qy * mz + qz * my);
       ty = 2 * (-qz * mx + qx * mz);
       tz = 2 * (-qx * my + qy * mx);
-      const cx = mx + qw * tx - qy * tz + qz * ty;
-      const cy = my + qw * ty - qz * tx + qx * tz;
-      const cz = mz + qw * tz - qx * ty + qy * tx;
+      let cx = mx + qw * tx - qy * tz + qz * ty;
+      let cy = my + qw * ty - qz * tx + qx * tz;
+      let cz = mz + qw * tz - qx * ty + qy * tx;
+      if (hangs) {
+        // It leans out of the vertical, whatever the bough it hangs from does, so its angle is not relative to that.
+        const follow = hang[p] > 0 ? VINE.follow : 0;
+        cx = mx + (theta[p3] - mx) * follow;
+        cy = theta[p3 + 1] * follow;
+        cz = mz + (theta[p3 + 2] - mz) * follow;
+      }
 
       const k = this.compliance[j] * scale;
       const goal = Math.hypot(cx, cy, cz) * k;
       const limit = this.limit[j];
-      const soft = goal > 1e-9 ? (k * limit) / (limit + goal) : 0;
+      const soft = hangs ? 1 : goal > 1e-9 ? (k * limit) / (limit + goal) : 0;
 
       const w = this.rate[j];
       const damping = 2 * w * (0.16 + Math.min(0.3, u * 0.008));
@@ -264,10 +293,10 @@ export class SwaySolver {
       const ex = theta[j3] * 0.5;
       const ey = theta[j3 + 1] * 0.5;
       const ez = theta[j3 + 2] * 0.5;
-      let nx = qw * ex + qx + qy * ez - qz * ey;
-      let ny = qw * ey + qy + qz * ex - qx * ez;
-      let nz = qw * ez + qz + qx * ey - qy * ex;
-      let nw = qw - qx * ex - qy * ey - qz * ez;
+      let nx = hangs ? ex : qw * ex + qx + qy * ez - qz * ey;
+      let ny = hangs ? ey : qw * ey + qy + qz * ex - qx * ez;
+      let nz = hangs ? ez : qw * ez + qz + qx * ey - qy * ex;
+      let nw = hangs ? 1 : qw - qx * ex - qy * ey - qz * ez;
       const inl = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz + nw * nw);
       nx *= inl;
       ny *= inl;

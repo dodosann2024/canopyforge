@@ -95,11 +95,22 @@ export class BranchTouch {
 
   private bendBranches(body: Body, t: number): void {
     const { rig, current, compliance } = this.sway;
-    const { parent, rest, radius } = rig;
+    const { parent, rest, radius, hang } = rig;
     for (let j = 1; j < rig.jointCount; j++) {
-      const [x, y, z] = at(current, j, rest[j * 3], rest[j * 3 + 1], rest[j * 3 + 2]);
+      let [x, y, z] = at(current, j, rest[j * 3], rest[j * 3 + 1], rest[j * 3 + 2]);
       const reach = body.radius + radius[j];
-      const l = fromAxis(body, t, x, y, z, away);
+      let l = fromAxis(body, t, x, y, z, away);
+      if (hang && hang[j] > 0) {
+        // The joints of a vine are far apart, so the places in between are tested as well.
+        const [px, py, pz] = pivot(current, rest, parent[j]);
+        const [ex, ey, ez] = [x, y, z];
+        for (const s of [0.4, 0.7]) {
+          const [sx, sy, sz] = [px + (ex - px) * s, py + (ey - py) * s, pz + (ez - pz) * s];
+          const near = fromAxis(body, t, sx, sy, sz, away);
+          if (near < l) [x, y, z, l] = [sx, sy, sz, near];
+        }
+        fromAxis(body, t, x, y, z, away);
+      }
       const depth = reach - l;
       if (depth <= 0) continue;
       const inv = 1 / Math.max(l, 1e-4);

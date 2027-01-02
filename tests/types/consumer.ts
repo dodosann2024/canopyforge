@@ -13,6 +13,7 @@ import {
   SPECIES,
   SPECIES_IDS,
   Tree,
+  type FlowerLook,
   type Forest,
   type ForestOptions,
   type ForestStats,
@@ -64,9 +65,11 @@ const stats: TreeStats = tree.getStats();
 check<Equal<typeof stats.height, number>>();
 check<Equal<ReturnType<Tree["getYear"]>, number | null>>();
 
-const ids: SpeciesId[] = ["sycamore", "oak", "willow", "birch", "pine", "spruce", "maple", "cherry", "silverBirch", "weepingWillow", "palm", "shrub", "boxwood"];
+const ids: SpeciesId[] = ["sycamore", "oak", "willow", "birch", "pine", "spruce", "maple", "cherry", "silverBirch", "weepingWillow", "palm", "shrub", "boxwood", "grandSakura", "ancientSakura", "worldTree"];
 check<Equal<(typeof ids)[number], (typeof SPECIES_IDS)[number]>>();
 const definition: SpeciesDef = SPECIES.palm;
+const petals: FlowerLook | undefined = SPECIES.grandSakura.look.flower;
+const giants: ForestOptions = { species: [{ species: "worldTree", weight: 1 }, { species: "maple", weight: 20 }] };
 const levels: Record<Quality, number> = { mobile: 0, low: 1, medium: 2, high: 3 };
 for (const level of Object.keys(levels) as Quality[]) QUALITY_BUDGET[level].leafScale.toFixed();
 PARAM_LIMITS.age.max.toFixed();
@@ -139,4 +142,4 @@ weather.set({ rain: "heavy" });
 // @ts-expect-error read-only
 tree.quality = "low";
 
-export { blades, counted, crown, felt, plain, saved, definition, ids, sample, state };
+export { blades, counted, crown, felt, plain, saved, definition, petals, giants, ids, sample, state };

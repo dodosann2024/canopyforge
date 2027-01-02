@@ -66,6 +66,7 @@ export function lookDefines(species: SpeciesId): Record<string, string> {
     Object.assign(out, { CF_YELLOW: rgb(autumn.yellow), CF_ORANGE: rgb(autumn.orange), CF_RED: rgb(autumn.red), CF_GOLD: rgb(gold), CF_RUST: rgb(rust) });
   }
   if (blossom) out.CF_BLOSSOM = float(look.leafAspect);
+  if (look.flower) out.CF_FLOWER = rgb(look.flower.tint);
   return out;
 }
 
@@ -680,6 +681,9 @@ if (cfVar.z > 0.5) {
     if (cfLife.y < 0.0) {
       // Closed buds are a deeper pink.
       now = mix(vec3(0.70, 0.16, 0.32), vec3(0.95, 0.96, 1.05), smoothstep(0.3, 1.0, grown)) * (0.82 + 0.22 * cfVar.y);
+#ifdef CF_FLOWER
+      now *= CF_FLOWER;
+#endif
       through = now * vec3(0.20, 0.25, 0.46);
     }
 #endif
