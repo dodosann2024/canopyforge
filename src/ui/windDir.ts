@@ -52,7 +52,7 @@ export class WindDirControl {
   }
 
   render(): void {
-    const { t } = this.i18n;
+    const t = (key: string): string => this.i18n.t(key);
     this.host.innerHTML = `
       <button type="button" class="wind-dial" id="windDial" aria-label="${t("windDirDial")}">
         <svg viewBox="0 0 48 48" aria-hidden="true">
