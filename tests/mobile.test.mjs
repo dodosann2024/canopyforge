@@ -15,6 +15,7 @@ let core;
 let Tree;
 let device;
 let wind;
+let windDir;
 let hero;
 
 before(async () => {
@@ -23,6 +24,7 @@ before(async () => {
   ({ Tree } = await server.ssrLoadModule("/src/three/Tree.ts"));
   device = await server.ssrLoadModule("/src/ui/device.ts");
   wind = await server.ssrLoadModule("/src/ui/windTouch.ts");
+  windDir = await server.ssrLoadModule("/src/ui/windDir.ts");
   hero = core.growTree(core.defaultParams("sycamore"));
 });
 after(() => server.close());
@@ -110,4 +112,17 @@ test("an empty stretch of the timeline grabs no gust", () => {
   const clip = core.defaultWindClip();
   clip.gusts.length = 1;
   assert.equal(wind.hitGust(clip, plot, null, wind.plotX(clip, plot, clip.gusts[0].time) + 80, 40), null);
+});
+
+test("wind heading wraps and keeps the default demo direction", () => {
+  assert.ok(Math.abs(windDir.DEFAULT_HEADING - windDir.headingOf(-1, 0.18)) < 1e-9);
+  assert.equal(windDir.wrapHeading(-10), 350);
+  assert.equal(windDir.wrapHeading(370), 10);
+  const [x, , z] = windDir.vectorOf(0);
+  assert.ok(Math.abs(x - 1) < 1e-9 && Math.abs(z) < 1e-9);
+  const left = windDir.vectorOf(180);
+  assert.ok(left[0] < -0.999 && Math.abs(left[2]) < 1e-9);
+  const back = windDir.vectorOf(windDir.DEFAULT_HEADING);
+  const n = Math.hypot(-1, 0.18);
+  assert.ok(Math.abs(back[0] + 1 / n) < 1e-9 && Math.abs(back[2] - 0.18 / n) < 1e-9);
 });
