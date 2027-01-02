@@ -359,7 +359,7 @@ export function growTree(params: TreeParams, onYear?: (year: number, age: number
   function growTip(i: number, v: number, light: number, year: number): void {
     if (nodes.order[i] > 0) {
       // A limb that stands out of the crown slows down, and fills its side with side shoots instead.
-      const out = year > YOUNG ? Math.hypot(nodes.pos[i * 3], nodes.pos[i * 3 + 2]) / (FAR * meanReach) : 0;
+      const out = year > YOUNG ? Math.hypot(nodes.pos[i * 3], nodes.pos[i * 3 + 2]) / ((habit.far ?? FAR) * meanReach) : 0;
       v *= evenness > 0 && out > 1 ? Math.min(1, needAt(i)) / (out * out) : needAt(i);
     }
     const steps = Math.min(p.growNodes + (nodes.order[i] === 0 ? 1 : 0), Math.floor(v + rng.next() * 0.6));

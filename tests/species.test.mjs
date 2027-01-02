@@ -50,9 +50,9 @@ function widthAt(r, from, to) {
 }
 
 test("the first five species keep their shape from one version to the next", () => {
-  // The sycamore is as in the first release. The others have had fuller, more even crowns since 0.2.0.
+  // Oak, pine, birch and willow have had fuller, more even crowns since 0.2.0. The sycamore joined them later.
   const before = {
-    sycamore: ["2a47eec0c6dd29b3", "d4d99e8472867204"],
+    sycamore: ["18cf02335dd66349", "3f7298435618ea4e"],
     oak: ["1e49f518d9e8ff04", "039c2744970a4dfa"],
     pine: ["321f21cd7117de06", "e6700b3ab4b1e03c"],
     birch: ["22ff4ef92ed8e259", "4997f64cad792fb5"],

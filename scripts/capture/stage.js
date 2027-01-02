@@ -88,6 +88,7 @@ const api = {
     view.setResult(result, shot.view !== "skeleton");
     if (shot.yaw !== undefined) view.tree.object.rotation.y = shot.yaw;
     view.setRuler(shot.ruler ?? false);
+    view.setWindDirection(shot.windDir ?? [-1, 0, 0.18]);
     if (shot.autumn !== undefined) {
       view.setLeafFall(true, "autumn");
       view.setSeason(shot.autumn);

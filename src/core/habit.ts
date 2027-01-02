@@ -19,6 +19,8 @@ export interface Habit {
   browseLine?: number;
   /** How strongly a simulated tree fills the thin sides of its crown, 0 to 1. */
   evenness?: number;
+  /** How far a limb may reach past the mean before it slows, relative to that mean. */
+  far?: number;
   /** Years a shoot stays leafy in the finished crown of a simulated tree. */
   crownYears?: number;
   /** Years a shoot carries leaves. */

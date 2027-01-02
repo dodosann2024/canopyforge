@@ -166,7 +166,8 @@ export function forestTrees(plan: ForestPlan = {}, quality: Quality = "medium"):
 /** Trees of the newer presets stand at their best around the age of the preset: a shrub at 8, a maple at 35. */
 function usualAge(species: SpeciesId): [number, number] {
   const { habit, params } = SPECIES[species];
-  if (!habit) return DEFAULT_AGE;
+  // The first five presets keep the forest ages of 0.1, even when a habit fills the crown.
+  if (!habit || species === "sycamore") return DEFAULT_AGE;
   // The giants are at their full age already.
   return [Math.round(params.age * 0.72), Math.round(params.age * (habit.form?.kind === "monument" ? 1 : 1.15))];
 }

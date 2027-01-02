@@ -72,6 +72,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
       needle: false,
       twigSize: 0.2,
     },
+    habit: { evenness: 1, far: 2.4 },
   },
   oak: {
     id: "oak",
