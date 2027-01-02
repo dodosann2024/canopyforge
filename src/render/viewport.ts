@@ -84,6 +84,8 @@ export class Viewport {
   private showGrid = true;
   private showRuler = true;
   private windEnabled = true;
+  /** Horizontal wind the demo is blowing, toward this world direction. */
+  private windDir: [number, number, number] = [...WIND];
   private motionBlur = true;
   private heightM = 16;
   private rulerX = 5.2;
@@ -445,6 +447,14 @@ export class Viewport {
   setWindEnabled(v: boolean): void {
     this.windEnabled = v;
     this.tree?.setWind({ enabled: v });
+    this.forest?.setWind({ enabled: v });
+  }
+
+  /** Aim the wind. Trees, forests, falling leaves and weather pick it up on the next frame. */
+  setWindDirection(direction: [number, number, number]): void {
+    this.windDir = [direction[0], 0, direction[2]];
+    this.tree?.setWind({ direction: this.windDir });
+    this.forest?.setWind({ direction: this.windDir });
   }
 
   setMotionBlur(v: boolean): void {
@@ -611,6 +621,7 @@ export class Viewport {
       this.tree.object.rotation.y = facing(result.params.species);
       this.scene.add(this.tree.object);
       this.weather?.add(this.tree);
+      this.tree.setWind({ enabled: this.windEnabled, direction: this.windDir });
       this.fitShadow(result);
     }
     this.tree.setGrowthTime(year);
@@ -636,7 +647,7 @@ export class Viewport {
     if (this.lite) this.tree.releasePlayback();
     this.leafy = leafy;
     this.tree.setDisplay(leafy ? "leafy" : "skeleton");
-    this.tree.setWind({ enabled: this.windEnabled, direction: WIND });
+    this.tree.setWind({ enabled: this.windEnabled, direction: this.windDir });
     this.heightM = Math.max(2, result.height + 1.4);
     this.placeRuler(result);
     this.fitShadow(result);
@@ -752,13 +763,13 @@ export class Viewport {
     this.weather?.update(dt, this.camera);
     this.applyWeather(dt);
     if (forest) {
-      forest.setWind({ enabled: this.windEnabled, strength: windSpeed, direction: WIND });
+      forest.setWind({ enabled: this.windEnabled, strength: windSpeed, direction: this.windDir });
       forest.aimShadow(this.sun, this.camera);
       forest.update(dt, this.camera, time);
       return;
     }
     if (!this.tree) return;
-    this.tree.setWind({ enabled: this.windEnabled, strength: windSpeed, time: windTime, direction: WIND });
+    this.tree.setWind({ enabled: this.windEnabled, strength: windSpeed, time: windTime, direction: this.windDir });
     this.tree.update(dt, time);
   }
 

@@ -17,7 +17,7 @@ html, body, #app { margin: 0; height: 100%; background: var(--bg); color: var(--
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 
-.shell { display: grid; grid-template-rows: 28px 34px 1fr 148px 24px; height: 100%; }
+.shell { display: grid; grid-template-rows: 28px 34px 1fr 196px 24px; height: 100%; }
 .menubar, .toolbar, .status, .timeline { background: var(--bg2); border-color: var(--line); }
 .menubar { display: flex; align-items: center; gap: 2px; padding: 0 8px; border-bottom: 1px solid var(--line); font-size: 12px; }
 .menu { position: relative; }
@@ -78,15 +78,34 @@ button { cursor: pointer; }
 .row input[type="number"] { text-align: right; font-variant-numeric: tabular-nums; }
 .log { padding: 8px 10px; font-size: 12px; color: var(--muted); white-space: pre-wrap; }
 
-.timeline { border-top: 1px solid var(--line); display: grid; grid-template-columns: 92px 1fr 88px; min-height: 0; overflow: hidden; height: 148px; }
+.timeline { border-top: 1px solid var(--line); display: grid; grid-template-columns: 92px 1fr 88px; grid-template-rows: minmax(0, 1fr) 48px; min-height: 0; overflow: hidden; height: 196px; }
 .workspace, .viewport-wrap, .side, .panel { min-height: 0; }
-.tl-tools { display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 8px; }
+.tl-tools { display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 8px; grid-column: 1; grid-row: 1; }
 .tl-tools .rowbtns { display: flex; gap: 4px; }
 .tl-tools button { width: 26px; height: 24px; background: #2a2e34; border: 1px solid var(--line); border-radius: 4px; }
 .gust-readout { font-size: 11px; color: var(--accent2); min-height: 28px; }
-.tl-canvas { width: 100%; height: 100%; display: block; max-height: 148px; }
-.tl-scale { display: flex; flex-direction: column; justify-content: space-between; padding: 10px 8px; font-size: 11px; color: var(--muted); }
+.tl-canvas { width: 100%; height: 100%; display: block; grid-column: 2; grid-row: 1; }
+.tl-scale { display: flex; flex-direction: column; justify-content: space-between; padding: 10px 8px; font-size: 11px; color: var(--muted); grid-column: 3; grid-row: 1; }
 .tl-readout { position: absolute; }
+.wind-dir { grid-column: 1 / -1; grid-row: 2; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 10px 8px; }
+.wind-dial { flex: none; width: 40px; height: 40px; padding: 0; border: 1px solid #3a404a; border-radius: 50%; background: #1a1c20; color: #d8a24a; touch-action: none; }
+.wind-dial svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.wind-dial circle { stroke: #4a5160; }
+.wind-tick { stroke: #6a717c; stroke-width: 1.4; }
+.wind-dial:hover, .wind-dial:focus-visible { border-color: #6b9150; }
+.wind-dir-meta { display: grid; grid-template-columns: auto minmax(80px, 1fr); gap: 8px 12px; align-items: center; flex: 1; min-width: 0; }
+.wind-dir-read { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+.wind-dir-name { color: var(--muted); font-size: 12px; }
+.wind-dir output { min-width: 3.2em; color: var(--text); font-variant-numeric: tabular-nums; font-size: 13px; }
+.wind-dir input[type="range"] { --fill: 0%; appearance: none; -webkit-appearance: none; width: 100%; height: 20px; margin: 0; background: none; cursor: pointer; }
+.wind-dir input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: #3a4049; }
+.wind-dir input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: #3a4049; }
+.wind-dir input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: #f1ede3; box-shadow: 0 1px 3px rgba(0,0,0,.5); }
+.wind-dir input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #f1ede3; }
+.wind-dir-flips { display: flex; gap: 4px; flex: none; }
+.wind-dir-flips button { width: 28px; height: 26px; background: #2a2e34; border: 1px solid var(--line); border-radius: 4px; }
+.wind-dir-flips button.active { border-color: #4d6140; background: #303a2d; color: #e9f3e1; }
+.wind-dir button:focus-visible, .wind-dir input:focus-visible { outline: 2px solid var(--accent2); outline-offset: 1px; }
 
 .status { display: flex; align-items: center; justify-content: space-between; padding: 0 10px; border-top: 1px solid var(--line); font-size: 11px; color: var(--muted); }
 .hidden { display: none !important; }
@@ -172,7 +191,7 @@ button { cursor: pointer; }
 .compact .tool:hover:not(.active) { background: none; border-color: transparent; }
 .compact .tool.active { color: #e9f3e1; background: #303a2d; border-color: #4d6140; }
 
-.compact .timeline { grid-area: time; height: auto; grid-template: "tools read" 46px "curve curve" 76px / auto minmax(0, 1fr); column-gap: 8px; padding: 0 8px 6px; }
+.compact .timeline { grid-area: time; height: auto; grid-template: "dir dir" 44px "tools read" 46px "curve curve" 76px / auto minmax(0, 1fr); column-gap: 8px; padding: 4px 8px 6px; }
 .compact .tl-tools { display: contents; }
 .compact .tl-tools .rowbtns { grid-area: tools; align-items: center; gap: 6px; }
 .compact .tl-tools button { width: 44px; height: 40px; border-radius: 10px; font-size: 16px; }
@@ -183,6 +202,13 @@ button { cursor: pointer; }
 .compact .tl-scale { display: block; align-self: start; padding-top: 6px; color: #b9bdc4; }
 .compact #stormLbl, .compact #windyLbl { display: none; }
 .compact .tl-canvas { grid-area: curve; height: 100%; min-height: 0; border-radius: 8px; touch-action: none; }
+.compact .wind-dir { grid-area: dir; padding: 0; gap: 8px; }
+.compact .wind-dial { width: 40px; height: 40px; }
+.compact .wind-dir-name { font-size: 13px; }
+.compact .wind-dir output { font-size: 14px; }
+.compact .wind-dir input[type="range"] { height: 40px; touch-action: pan-y; }
+.compact .wind-dir input[type="range"]::-webkit-slider-thumb { width: 22px; height: 22px; margin-top: -9px; }
+.compact .wind-dir-flips button { width: 40px; height: 40px; border-radius: 10px; font-size: 16px; }
 
 .compact .side { display: none; grid-template-rows: 48px minmax(0, 1fr); border: 0; }
 .compact .tabs button { font-size: 15px; }
@@ -225,10 +251,14 @@ button { cursor: pointer; }
   .compact .menu > button, .compact .sheet-btn { height: 36px; }
   .compact .toolbar { flex-direction: column; width: 60px; padding: 2px 3px; border: 0; border-right: 1px solid var(--line); }
   .compact .tool { width: 100%; max-width: none; max-height: 64px; height: auto; min-height: 0; }
-  .compact .timeline { grid-template: "tools curve read" 56px / auto minmax(0, 1fr) 126px; padding: 4px 8px; }
+  .compact .timeline { grid-template: "dir tools curve read" 56px / auto auto minmax(0, 1fr) 126px; padding: 4px 8px; }
+  .compact .wind-dir { gap: 4px; }
+  .compact .wind-dir-name, .compact .wind-dir input[type="range"] { display: none; }
+  .compact .wind-dir-meta { display: flex; grid-template-columns: none; }
+  .compact .wind-dir-flips button { width: 36px; height: 36px; }
   .compact .gust-readout, .compact .tl-scale { font-size: 11px; }
   .compact.sheet-open .side { display: grid; grid-area: side; width: min(340px, 44vw); border-left: 1px solid var(--line); animation: slide .2s ease-out; }
-  .compact.sheet-open .timeline { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "tools curve"; }
+  .compact.sheet-open .timeline { grid-template-columns: auto auto minmax(0, 1fr); grid-template-areas: "dir tools curve"; }
   .compact.sheet-open .gust-readout, .compact.sheet-open .tl-scale { display: none; }
 }
 @media (orientation: landscape) and (max-height: 480px) {
@@ -250,10 +280,12 @@ button { cursor: pointer; }
   .compact .forest-count > span { display: none; }
   .compact .tl-tools .rowbtns { gap: 4px; }
   .compact .tl-tools button { width: 38px; }
+  .compact .wind-dir-name { display: none; }
+  .compact .wind-dir-flips button { width: 36px; }
 }
 /* Tablets have the height for a taller curve. */
 @media (min-width: 700px) and (min-height: 700px) {
-  .compact .timeline, .compact.sheet-open .timeline { grid-template: "tools read" 48px "curve curve" 110px / auto minmax(0, 1fr); }
+  .compact .timeline, .compact.sheet-open .timeline { grid-template: "dir dir" 48px "tools read" 48px "curve curve" 110px / auto minmax(0, 1fr); }
   .compact.sheet-open .gust-readout, .compact.sheet-open .tl-scale { display: block; }
 }
 @keyframes rise { from { transform: translateY(40%); } }

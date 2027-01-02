@@ -19,6 +19,7 @@ import { ForestMode } from "./forestMode";
 import { I18n } from "./i18n";
 import { svgIcon } from "./icons";
 import { WeatherPanel } from "./weatherPanel";
+import { DEFAULT_HEADING, vectorOf, WindDirControl } from "./windDir";
 import { dragGust, hitGust, touchScale, type WindHit, type WindPlot } from "./windTouch";
 
 type NumKey = Exclude<keyof TreeParams, "species" | "leafForm">;
@@ -143,6 +144,7 @@ export function startApp(root: HTMLElement): void {
         </div>
         <canvas class="tl-canvas" id="windCanvas"></canvas>
         <div class="tl-scale"><span id="stormLbl"></span><span id="windReadout"></span><span id="windyLbl"></span></div>
+        <div class="wind-dir" id="windDir"></div>
       </div>
       <div class="status"><span id="statusLeft"></span><span id="statusRight"></span></div>
     </div>
@@ -151,6 +153,10 @@ export function startApp(root: HTMLElement): void {
 
   const viewportEl = root.querySelector("#viewport") as HTMLElement;
   const viewport = new Viewport(viewportEl, { lite: device.touch });
+  const windDir = new WindDirControl(root.querySelector("#windDir") as HTMLElement, i18n, (heading) => {
+    viewport.setWindDirection(vectorOf(heading));
+  });
+  viewport.setWindDirection(vectorOf(windDir.heading));
   const weather = new WeatherPanel(root.querySelector("#weather") as HTMLElement, viewport, i18n, () => {
     // The seasons bring their own autumn.
     autumnOn = false;
@@ -450,6 +456,7 @@ export function startApp(root: HTMLElement): void {
     $("#touchHint").innerHTML = i18n.t(device.touch ? "touchHintFinger" : "touchHint");
     $("#stormLbl").textContent = i18n.t("storm");
     $("#windyLbl").textContent = i18n.t("windy");
+    windDir.render();
     weather.render();
     forest.render();
     syncPlay();
@@ -1014,6 +1021,9 @@ export function startApp(root: HTMLElement): void {
     if (boot.has("settle")) viewport.settleSeason();
   }
   weather.boot(boot);
+  const askedDir = Number(boot.get("windDir"));
+  if (boot.has("windDir") && Number.isFinite(askedDir)) windDir.setHeading(askedDir);
+  else windDir.setHeading(DEFAULT_HEADING, false);
   if (!boot.has("season") && !boot.has("fall")) weather.greet(isSakura(doc.params.species));
   if (boot.has("touch")) setTouch(true);
   if (boot.get("panel") === "weather") {
