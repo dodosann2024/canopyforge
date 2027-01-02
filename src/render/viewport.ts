@@ -84,6 +84,7 @@ export class Viewport {
   private showGrid = true;
   private showRuler = true;
   private windEnabled = true;
+  private windDir: [number, number, number] = WIND;
   private motionBlur = true;
   private heightM = 16;
   private rulerX = 5.2;
@@ -447,6 +448,11 @@ export class Viewport {
     this.tree?.setWind({ enabled: v });
   }
 
+  /** Horizontal wind direction. Capture uses this to blow across the tree either way. */
+  setWindDirection(dir: [number, number, number]): void {
+    this.windDir = dir;
+  }
+
   setMotionBlur(v: boolean): void {
     this.motionBlur = v;
   }
@@ -636,7 +642,7 @@ export class Viewport {
     if (this.lite) this.tree.releasePlayback();
     this.leafy = leafy;
     this.tree.setDisplay(leafy ? "leafy" : "skeleton");
-    this.tree.setWind({ enabled: this.windEnabled, direction: WIND });
+    this.tree.setWind({ enabled: this.windEnabled, direction: this.windDir });
     this.heightM = Math.max(2, result.height + 1.4);
     this.placeRuler(result);
     this.fitShadow(result);
@@ -752,13 +758,13 @@ export class Viewport {
     this.weather?.update(dt, this.camera);
     this.applyWeather(dt);
     if (forest) {
-      forest.setWind({ enabled: this.windEnabled, strength: windSpeed, direction: WIND });
+      forest.setWind({ enabled: this.windEnabled, strength: windSpeed, direction: this.windDir });
       forest.aimShadow(this.sun, this.camera);
       forest.update(dt, this.camera, time);
       return;
     }
     if (!this.tree) return;
-    this.tree.setWind({ enabled: this.windEnabled, strength: windSpeed, time: windTime, direction: WIND });
+    this.tree.setWind({ enabled: this.windEnabled, strength: windSpeed, time: windTime, direction: this.windDir });
     this.tree.update(dt, time);
   }
 

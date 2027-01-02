@@ -2,6 +2,16 @@
 
 Versions follow [semantic versioning](https://semver.org). Before 1.0, a new minor version may change existing behaviour. Such changes are listed under "When you upgrade".
 
+## Unreleased
+
+### When you upgrade
+
+- **Sycamores grow differently.** The same seed gives another tree than before. While they grow, sycamores fill thin sides of the crown, so the top no longer opens into a missing chunk, including in a strong wind. They stay broad and leafy.
+
+### Fixed
+
+- The default sycamore no longer has a recessed split at the top of the crown.
+
 ## [0.3.0] - 2027-01-02
 
 ### When you upgrade
