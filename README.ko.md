@@ -68,7 +68,7 @@ npm install github:dodosann2024/canopyforge three
 
 `three`는 피어 의존성(peer dependency)이며 0.160 이상이 필요합니다. 개발에는 0.188을 사용합니다. ESM 형식만 제공하며 TypeScript 타입 선언이 들어 있습니다.
 
-이 페이지는 0.2.0 버전을 설명합니다. 맨 위 배지에 더 낮은 버전이 표시되면 GitHub에서 설치하세요. 버전별 변경 사항은 [변경 이력](CHANGELOG.md)(영어)에 있습니다.
+이 페이지는 0.3.0 버전을 설명합니다. 맨 위 배지에 더 낮은 버전이 표시되면 GitHub에서 설치하세요. 버전별 변경 사항은 [변경 이력](CHANGELOG.md)(영어)에 있습니다.
 
 ## 빠른 시작
 

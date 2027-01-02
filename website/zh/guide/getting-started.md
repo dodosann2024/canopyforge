@@ -8,8 +8,8 @@ npm install canopyforge three
 
 `three` 需为 0.160 或更高版本。本包仅提供 ESM，并自带 TypeScript 类型声明。
 
-::: tip 0.2.0 版
-本文档介绍的是 0.2.0 版。如果 [npm](https://www.npmjs.com/package/canopyforge) 上仍是较旧的版本，请从 GitHub 安装，安装过程中会自动构建：
+::: tip 0.3.0 版
+本文档介绍的是 0.3.0 版。如果 [npm](https://www.npmjs.com/package/canopyforge) 上仍是较旧的版本，请从 GitHub 安装，安装过程中会自动构建：
 
 ```bash
 npm install github:dodosann2024/canopyforge three

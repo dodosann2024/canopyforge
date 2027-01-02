@@ -68,7 +68,7 @@ npm install github:dodosann2024/canopyforge three
 
 `three` is a peer dependency (0.160 or newer; development uses 0.188). The package is ESM only and includes TypeScript declarations.
 
-This page describes version 0.2.0. If the badge at the top still shows an older version, install from GitHub. The [changelog](CHANGELOG.md) lists what each version added.
+This page describes version 0.3.0. If the badge at the top still shows an older version, install from GitHub. The [changelog](CHANGELOG.md) lists what each version added.
 
 ## Quick start
 

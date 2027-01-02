@@ -68,7 +68,7 @@ npm install github:dodosann2024/canopyforge three
 
 `three` 是對等相依套件（peer dependency），需要 0.160 或更新版本，開發時使用 0.188。本套件僅提供 ESM 格式，並附有 TypeScript 型別宣告。
 
-本頁介紹的是 0.2.0 版。如果頁首的徽章仍顯示較舊的版本，請從 GitHub 安裝。各版本的變更請見[更新日誌](CHANGELOG.md)（英文）。
+本頁介紹的是 0.3.0 版。如果頁首的徽章仍顯示較舊的版本，請從 GitHub 安裝。各版本的變更請見[更新日誌](CHANGELOG.md)（英文）。
 
 ## 快速開始
 

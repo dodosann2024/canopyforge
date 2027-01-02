@@ -8,8 +8,8 @@ npm install canopyforge three
 
 `three` has to be 0.160 or newer. The package is ESM only and brings its own TypeScript declarations.
 
-::: tip Version 0.2.0
-This documentation describes version 0.2.0. If [npm](https://www.npmjs.com/package/canopyforge) still shows an older version, install from GitHub. This builds the library during installation:
+::: tip Version 0.3.0
+This documentation describes version 0.3.0. If [npm](https://www.npmjs.com/package/canopyforge) still shows an older version, install from GitHub. This builds the library during installation:
 
 ```bash
 npm install github:dodosann2024/canopyforge three

@@ -68,7 +68,7 @@ npm install github:dodosann2024/canopyforge three
 
 `three` est une dépendance homologue (*peer dependency*), en version 0.160 ou ultérieure ; le développement utilise la version 0.188. Le paquet est fourni uniquement au format ESM, avec ses déclarations TypeScript.
 
-Cette page décrit la version 0.2.0. Si le badge en haut de page affiche encore une version plus ancienne, installez la bibliothèque depuis GitHub. Le [journal des modifications](CHANGELOG.md) (en anglais) indique ce que chaque version a apporté.
+Cette page décrit la version 0.3.0. Si le badge en haut de page affiche encore une version plus ancienne, installez la bibliothèque depuis GitHub. Le [journal des modifications](CHANGELOG.md) (en anglais) indique ce que chaque version a apporté.
 
 ## Démarrage rapide
 
